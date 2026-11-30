@@ -32,8 +32,8 @@ CREATE TABLE IF NOT EXISTS difficulty (
 -- 対応言語
 CREATE TABLE IF NOT EXISTS languages (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    language varchar(255) NOT NULL UNIQUE, -- 言語名
-    language_version varchar(255), -- 言語のバージョン
+    name varchar(255) NOT NULL UNIQUE, -- 言語名
+    version varchar(255), -- 言語のバージョン
     judge0_language_id integer NOT NULL UNIQUE -- judge0の言語ID
 );
 

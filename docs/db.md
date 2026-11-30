@@ -128,8 +128,8 @@
 | カラム | 型 | 制約・既定値 | 備考 |
 | --- | --- | --- | --- |
 | id | integer | PK | |
-| language | varchar(255) | NN, UNIQUE | 言語名 |
-| language_version | varchar(255) | | バージョン |
+| name | varchar(255) | NN, UNIQUE | 言語名 |
+| version | varchar(255) | | バージョン |
 | judge0_language_id | integer | NN, UNIQUE | Judge0 側の言語 ID |
 
 ### templates / template_sections（問題文のテンプレート）
