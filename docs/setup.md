@@ -36,9 +36,14 @@ DATABASE_USERNAME=postgres
 DATABASE_PASSWORD=your-password-here
 JUDGE0_REDIS_PASSWORD=your-redis-password
 JUDGE0_POSTGRES_PASSWORD=your-postgres-password
+JUDGE0_MAX_MEMORY_LIMIT=
+JUDGE0_MEMORY_LIMIT_DEFAULT=
+JUDGE0_MEMORY_LIMIT_JAVA=
+JUDGE0_MEMORY_LIMIT_JAVASCRIPT=
 ```
 
-`JUDGE0_` で始まる2行は、Judge0 の中だけで使うパスワードです。ランダムな英数字を、2つ別々に書きます。
+- `JUDGE0_REDIS_PASSWORD` と `JUDGE0_POSTGRES_PASSWORD` は、Judge0 の中だけで使うパスワードです。ランダムな英数字を、2つ別々に書きます。
+- `MEMORY_LIMIT` を含む4行は、Judge0 とアプリが使うメモリの上限（KB）です。値はリポジトリに書いていないので、チームで決めた値を書きます。値の意味は [judge0_setup_guide.md](judge0_setup_guide.md) の「言語ごとの値」にあります。
 
 ## 手順5
 
