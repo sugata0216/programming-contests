@@ -1,5 +1,5 @@
 # 開発用の Judge0（採点）。プロジェクト直下で docker compose up -d を実行すると起動する。
-# パスワードはプロジェクト直下の .env に書く（docs/judge0_setup_guide.md を参照）。
+# パスワードとメモリの上限はプロジェクト直下の .env に書く（docs/judge0_setup_guide.md を参照）。
 name: judge0
 
 x-logging: &default-logging
@@ -12,12 +12,17 @@ x-judge0-passwords: &judge0-passwords
   REDIS_PASSWORD: ${JUDGE0_REDIS_PASSWORD:?.env に JUDGE0_REDIS_PASSWORD を書いてください}
   POSTGRES_PASSWORD: ${JUDGE0_POSTGRES_PASSWORD:?.env に JUDGE0_POSTGRES_PASSWORD を書いてください}
 
+x-judge0-limits: &judge0-limits
+  MEMORY_LIMIT: ${JUDGE0_MEMORY_LIMIT_DEFAULT:?.env に JUDGE0_MEMORY_LIMIT_DEFAULT を書いてください}
+  MAX_MEMORY_LIMIT: ${JUDGE0_MAX_MEMORY_LIMIT:?.env に JUDGE0_MAX_MEMORY_LIMIT を書いてください}
+
 services:
   server:
     image: judge0/judge0:1.13.1
     volumes:
       - ./docker/judge0/judge0.conf:/judge0.conf:ro
-    environment: *judge0-passwords
+    environment:
+      <<: [*judge0-passwords, *judge0-limits]
     ports:
       - "2358:2358"
     privileged: true
@@ -34,7 +39,8 @@ services:
     command: ["./scripts/workers"]
     volumes:
       - ./docker/judge0/judge0.conf:/judge0.conf:ro
-    environment: *judge0-passwords
+    environment:
+      <<: [*judge0-passwords, *judge0-limits]
     privileged: true
     depends_on:
       db:
