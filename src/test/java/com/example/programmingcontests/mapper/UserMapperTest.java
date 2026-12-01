@@ -1,0 +1,83 @@
+package com.example.programmingcontests.mapper;
+
+import com.example.programmingcontests.entity.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+// H2 に対して実行する。各テストはロールバックされる
+@MybatisTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ActiveProfiles("h2")
+class UserMapperTest {
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    private int userId;
+    private int adminId;
+
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.update("DELETE FROM users");
+        jdbcTemplate.update("INSERT INTO users (mail, name, password) VALUES ('user@example.com', 'user', 'x')");
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_admin, is_active) VALUES ('admin@example.com', 'admin', 'x', true, false)");
+        userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE mail = 'user@example.com'", Integer.class);
+        adminId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE mail = 'admin@example.com'", Integer.class);
+    }
+
+    @Test
+    void 一覧はid順で無効なユーザーも含みパスワードは取らない() {
+        List<User> users = userMapper.getAllUsers();
+
+        assertEquals(2, users.size());
+        User user = users.get(0);
+        User admin = users.get(1);
+
+        assertEquals(userId, user.getId());
+        assertEquals("user@example.com", user.getMail());
+        assertEquals("user", user.getName());
+        assertFalse(user.isAdmin());
+        assertFalse(user.isOrganizer());
+        assertTrue(user.isActive());
+        assertNull(user.getAuthenticatedAt());
+        assertNotNull(user.getCreatedAt());
+        assertNull(user.getPassword());
+
+        assertEquals(adminId, admin.getId());
+        assertTrue(admin.isAdmin());
+        assertFalse(admin.isActive());
+    }
+
+    @Test
+    void ロールを更新すると2つのフラグが変わり1件と返る() {
+        User user = new User();
+        user.setId(userId);
+        user.setOrganizer(true);
+        user.setAdmin(false);
+
+        assertEquals(1, userMapper.updateRole(user));
+
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject("SELECT is_organizer FROM users WHERE id = ?", Boolean.class, userId));
+        assertEquals(Boolean.FALSE, jdbcTemplate.queryForObject("SELECT is_admin FROM users WHERE id = ?", Boolean.class, userId));
+        // ほかのユーザーは変わらない
+        assertEquals(Boolean.TRUE, jdbcTemplate.queryForObject("SELECT is_admin FROM users WHERE id = ?", Boolean.class, adminId));
+    }
+
+    @Test
+    void いないユーザーなら0件と返る() {
+        User user = new User();
+        user.setId(-1);
+        assertEquals(0, userMapper.updateRole(user));
+    }
+}
