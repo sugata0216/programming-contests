@@ -1,0 +1,97 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   共通ヘッダー(左サイドバー) header-user
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+.header-user {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --header-user-width: 12rem;
+  --header-user-bg: #1266AA;
+  /* ホバー時背景色 */
+  --header-user-active-bg: #00447B;
+  --header-user-text: #ffffff;
+  --header-user-divider: rgba(255, 255, 255, 0.7);
+  --header-user-focus: #ffd54a;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: var(--header-user-bg);
+  color: var(--header-user-text);
+  overflow-y: auto;
+}
+
+/* ---------- ロゴ + アプリ名 ---------- */
+.header-user__brand {
+  margin: 0 1rem;
+  padding: 1.5rem 0 1rem;
+  text-align: center;
+  border-bottom: 2px solid var(--header-user-divider);
+}
+
+.header-user__logo {
+  object-fit: contain;
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 0.5rem;
+}
+
+.header-user__app-name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* ---------- ナビゲーション ---------- */
+.header-user__nav {
+  padding: 1.25rem 0.75rem;
+}
+
+.header-user__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.header-user__link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  transition: background-color 0.15s ease;
+}
+
+.header-user__link:hover {
+  background: var(--header-user-active-bg);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.header-user__link:focus-visible {
+  outline: 3px solid var(--header-user-focus);
+  outline-offset: 2px;
+}
+
+.header-user__icon {
+  object-fit: contain;
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+}
