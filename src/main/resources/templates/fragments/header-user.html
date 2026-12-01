@@ -1,10 +1,51 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>利用者側ヘッダー</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>共通ヘッダー(確認用)</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/fragments/header-user.css">
 </head>
 <body>
+
+<!-- ▼ 共通ヘッダー(ここから) -->
+<aside class="header-user" aria-label="メインメニュー">
+
+  <div class="header-user__brand">
+    <!-- 画像は仮置き: 差し替え先 static/images/logo.png -->
+    <img class="header-user__logo" src="../../static/images/logo.png" alt="本来はトロフィーのアイコンが出ます">
+    <p class="header-user__app-name">FABulider</p>
+  </div>
+
+  <nav class="header-user__nav">
+    <ul class="header-user__list">
+      <li>
+        <a class="header-user__link" href="../user/top.html">
+          <!-- 画像は仮置き: static/images/icon-home.png -->
+          <img class="header-user__icon" src="../../static/images/icon-home.png" alt="本来は家のアイコンが出ます">
+          <span class="header-user__label">ホーム</span>
+        </a>
+      </li>
+      <li>
+        <a class="header-user__link" href="../user/history-list.html">
+          <!-- 画像は仮置き: static/images/icon-trophy.png -->
+          <img class="header-user__icon" src="../../static/images/logo.png" alt="本来はトロフィーのアイコンが出ます">
+          <span class="header-user__label">過去の大会</span>
+        </a>
+      </li>
+      <li>
+        <a class="header-user__link" href="../shared/settings.html">
+          <!-- 画像は仮置き: static/images/icon-settings.png -->
+          <img class="header-user__icon" src="../../static/images/icon-settings.png" alt="本来は歯車のアイコンが出ます">
+          <span class="header-user__label">設定</span>
+        </a>
+      </li>
+    </ul>
+  </nav>
+
+</aside>
+<!-- ▲ 共通ヘッダー(ここまで) -->
 
 </body>
 </html>
