@@ -1,0 +1,24 @@
+package com.example.programmingcontests.repository;
+
+import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.mapper.UserMapper;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public class UserRepository {
+    private final UserMapper userMapper;
+
+    public UserRepository(UserMapper userMapper) {
+        this.userMapper = userMapper;
+    }
+
+    public List<User> getAllUsers() {
+        return userMapper.getAllUsers();
+    }
+
+    public int updateRole(User user) {
+        return userMapper.updateRole(user);
+    }
+}
