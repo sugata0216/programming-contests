@@ -1,0 +1,147 @@
+@charset "utf-8";
+
+body {
+    background-color: #E9F1FE;
+}
+
+.page-title {
+    font-size: 38px;
+    border-bottom: 2px solid #D5D5D5;
+    width: 90%;
+    margin: 0 auto;
+    margin-top: 70px;
+    margin-bottom: 30px;
+    position: relative;
+    padding-left: 15px;
+    padding-bottom: 10px;
+}
+
+.page-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 10px;
+    height: 90%;
+    background-color: #4285ff;
+    border-radius: 8px;
+}
+
+.search-area {
+    display: flex;
+    gap: 15px;
+    width: 90%;
+    margin: 0 auto 15px;
+}
+
+.search-input,
+.year-select {
+    width: 270px;
+    height: 40px;
+    padding: 0 15px;
+    border: none;
+    border-radius: 12px;
+    background-color: white;
+    box-shadow: 0 2px 3px rgba(0, 0, 0, 0.15);
+    font-size: 18px;
+    color: #555;
+    box-sizing: border-box;
+}
+
+.search-input {
+    outline: none;
+}
+
+.search-input:focus,
+.year-select:focus {
+    outline: 2px solid #4285ff;
+}
+
+.year-select {
+    cursor: pointer;
+}
+
+.profile-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 90%;
+    margin: 0 auto;
+}
+
+.profile-card {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+    background-color: white;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.profile-card img {
+    width: 200px;
+    height: 180px;
+}
+
+.profile-info h3 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.description {
+    color: #555;
+    font-size: 23px;
+    font-weight: bold;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.profile-info h2 {
+    margin: 0;
+    font-size: 32px;
+    color: #000000;
+}
+
+.role {
+    display: inline-block;
+    background-color: #DD0000;
+    color: #ffffff;
+    font-size: 14px;
+    line-height: 1;
+    padding: 8px 24px;
+    border-radius: 999px;
+    margin: 0;
+    margin-bottom: 5px;
+}
+
+.date {
+    display: flex;
+    align-items: center;
+}
+
+.date img {
+    width: 60px;
+    height: 55px;
+    margin-right: 8px;
+}
+
+.detail-button {
+    width: 180px;
+    height: 60px;
+    margin-left: auto;
+    flex-shrink: 0;
+    align-self: center;
+    border: 2px solid #2563EB;
+    border-radius: 8px;
+    background: #fff;
+    color: #2563EB;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.detail-button:hover {
+    background: #2563EB;
+    color: #fff;
+}
