@@ -1,10 +1,51 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>大会運営・管理者側ヘッダー</title>
+    <title>共通ヘッダー</title>
+    <link rel="stylesheet" href="../../static/css/fragments/header-admin.css">
 </head>
 <body>
+
+<header class="site-header" th:fragment="siteHeader(active)">
+    <a class="brand" th:href="@{/admin/menu}">FABuilder</a>
+
+    <nav>
+        <a th:href="@{/admin/questions}" th:classappend="${active == 'problems'} ? 'active'">問題一覧</a>
+        <a th:href="@{/admin/contests}" th:classappend="${active == 'contests'} ? 'active'">大会一覧</a>
+        <a th:href="@{/history}" th:classappend="${active == 'history'} ? 'active'">大会履歴</a>
+        <a th:if="${loginUser.role == 'ADMIN'}" th:href="@{/admin/users}"
+           th:classappend="${active == 'users'} ? 'active'">ユーザー管理</a>
+    </nav>
+
+    <div class="user">
+        <span class="badge" th:text="${loginUser.roleLabel}">管理者</span>
+
+        <details>
+            <summary><span th:text="${loginUser.name}">猿舘 風人</span> さん ▾</summary>
+            <div class="menu">
+                <a th:href="@{/password/change}">
+                    <svg class="menu__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    <span>パスワード変更</span>
+                </a>
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit">
+                        <svg class="menu__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        <span>ログアウト</span>
+                    </button>
+                </form>
+            </div>
+        </details>
+    </div>
+</header>
 
 </body>
 </html>
