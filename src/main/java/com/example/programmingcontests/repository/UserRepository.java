@@ -18,6 +18,10 @@ public class UserRepository {
         return userMapper.getAllUsers();
     }
 
+    public User getUserByMail(String mail) {
+        return userMapper.getUserByMail(mail);
+    }
+
     public int updateRole(User user) {
         return userMapper.updateRole(user);
     }

@@ -84,4 +84,31 @@ class UserServiceTest {
         when(userRepository.updateRole(any())).thenReturn(0);
         assertThrows(UserNotFoundException.class, () -> userService.changeRole(99, form("admin"), 1));
     }
+
+    @Test
+    void getUserByMail_returnsUser() {
+        User user = new User();
+        when(userRepository.getUserByMail("a@example.com")).thenReturn(user);
+        assertSame(user, userService.getUserByMail("a@example.com"));
+    }
+
+    @Test
+    void getUserByMail_stripsSurroundingSpaces() {
+        when(userRepository.getUserByMail("a@example.com")).thenReturn(new User());
+        userService.getUserByMail("  a@example.com  ");
+        verify(userRepository).getUserByMail("a@example.com");
+    }
+
+    @Test
+    void getUserByMail_notFound_throws() {
+        when(userRepository.getUserByMail("a@example.com")).thenReturn(null);
+        UserNotFoundException e = assertThrows(UserNotFoundException.class, () -> userService.getUserByMail("a@example.com"));
+        assertEquals("ユーザーが見つかりません。", e.getMessage());
+    }
+
+    @Test
+    void getUserByMail_null_throws() {
+        assertThrows(UserNotFoundException.class, () -> userService.getUserByMail(null));
+        verify(userRepository, never()).getUserByMail(any());
+    }
 }
