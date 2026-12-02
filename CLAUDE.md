@@ -5,7 +5,8 @@
 Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラスがないパッケージには、ディレクトリを残すために `.gitkeep` を置いています。
 
 - 主な依存: Spring Web MVC、Thymeleaf、Spring JDBC、MyBatis（4.0.1）、PostgreSQL ドライバ、Spring Mail、Bean Validation、springboot4-dotenv、Lombok、DevTools
-- Spring Security と `thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトで残っていて、まだ有効ではありません。
+- Spring Security は有効です（設定は `security/SecurityConfig`）。`thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトのまま残っています。
+- URL ごとのアクセス制御は `security/SecurityConfig.java` に、コメント付きでまとめています。
 - パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`exception`（`exception/handler`）。
 - 採点（提出コードの実行）には Judge0 を使います。開発時は各自の PC の Docker で動かし（プロジェクト直下の `compose.yaml` と `docker/judge0/judge0.conf`。パスワードとメモリの上限は `judge0.conf` に書かず、`.env` の `JUDGE0_REDIS_PASSWORD`、`JUDGE0_POSTGRES_PASSWORD`、`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MAX_MEMORY_LIMIT` を `compose.yaml` が渡す）、アプリからは `http://localhost:2358` の API を呼ぶ想定です。Judge0 を呼ぶコードと接続先の設定は、まだありません。提出時の `memory_limit` は言語ごとに `application.properties` の `judge0.memory-limit.*`（`default`、`java`、`javascript`）で読み、Judge0 を呼ぶコードはこの値を使います（Java と JavaScript は大きい値が必要）。値はリポジトリに入れないため、`application.properties` に既定値を書かず、環境変数で渡します。
 - データアクセスは MyBatis を使います。`mybatis.configuration.map-underscore-to-camel-case=true` なので、`snake_case` のカラムは `camelCase` のフィールドに自動で対応します。
