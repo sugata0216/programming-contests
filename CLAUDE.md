@@ -48,6 +48,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
 - ハンドラは `exception/handler` に置き、例外ごと、かつ画面用と API 用で別のクラスにします（例: `NotFoundPageExceptionHandler` と `NotFoundApiExceptionHandler`）。1つのクラスは、1つの例外と1つの返し方だけを受け持ちます。
 - 画面用: `@ControllerAdvice` で「見つからない」「権限がない」を受け、一覧ページなどへリダイレクトし、フラッシュ属性でエラーの文言を表示させます。
+- URL 単位のロール制御で権限がない場合は、`SecurityConfig` により Spring Boot 標準の 403 になります。service が投げる独自の例外をリダイレクトで受けるこの決まりの対象外です。
 - API 用: `@RestControllerAdvice(annotations = RestController.class)` で受け、`new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND)` のように、文言の文字列とステータスコードを返します。入力エラーは 400 です。
 - 画面用のハンドラは対象を絞らないので、`@RestController` の例外も受け取れてしまいます。API 用のハンドラには `@Order(Ordered.HIGHEST_PRECEDENCE)` を付け、API の例外は必ず API 用が先に受け取るようにします。API 用の `annotations = RestController.class` は、API 用が画面の例外を受け取らないために必要なので、外さないでください。
 - `Exception` をまとめて受け取る処理は書きません。予期しないエラーは Spring Boot の標準の動き（エラーページや標準のエラー JSON）に任せます。

@@ -220,6 +220,33 @@ class SecurityConfigTest {
     }
 
     @Test
+    void admin_cannotOpenTop() throws Exception {
+        mockMvc.perform(get("/top").with(user(loginAdmin())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void user_cannotOpenAdminUsers() throws Exception {
+        mockMvc.perform(get("/admin/users/x").with(user(loginUser())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void user_cannotCallAdminApi() throws Exception {
+        mockMvc.perform(get("/api/admin/x").with(user(loginUser())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymous_sharedPages_redirectToLogin() throws Exception {
+        for (String url : new String[]{"/settings", "/password/change", "/history/x"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(result -> assertTrue(result.getResponse().getRedirectedUrl().endsWith("/login")));
+        }
+    }
+
+    @Test
     void admin_canOpenSharedPages() throws Exception {
         for (String url : new String[]{"/history/x", "/password/change", "/settings"}) {
             mockMvc.perform(get(url).with(user(loginAdmin())))

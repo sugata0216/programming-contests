@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,5 +56,7 @@ class AdminUserControllerTest {
                 .andExpect(view().name("admin/user-management"))
                 .andExpect(model().attribute("loginUser", viewModel))
                 .andExpect(model().attribute("users", users));
+
+        verify(userService).toViewModel(argThat(u -> u != null && u.getId() == 1));
     }
 }
