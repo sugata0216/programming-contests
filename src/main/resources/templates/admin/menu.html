@@ -1,10 +1,116 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>運営メニュー</title>
+    <link rel="stylesheet" th:href="@{/css/fragments/header-admin.css}"
+        href="../../static/css/fragments/header-admin.css">
+    <link rel="stylesheet" th:href="@{/css/admin-menu.css}" href="../../static/css/admin/menu.css">
 </head>
-<body>
 
+<body>
+    <header th:replace="~{fragments/header-admin :: siteHeader('')}"></header>
+
+    <main class="menu-page">
+        <h1 class="menu-page__title">運営メニュー</h1>
+        <p class="menu-page__lead">行いたい操作を選んでください。</p>
+
+        <ul class="menu-grid">
+            <li>
+                <a class="menu-card" th:href="@{/admin/questions}" href="#">
+                    <span class="menu-card__icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+                            <path d="M14 2v6h6" />
+                            <path d="M8 13h8M8 17h8M8 9h2" />
+                        </svg>
+                    </span>
+                    <span class="menu-card__body">
+                        <span class="menu-card__title">問題一覧</span>
+                        <span class="menu-card__text">問題の作成・確認依頼・承認状況を管理します。</span>
+                    </span>
+                    <svg class="menu-card__arrow" width="28" height="12" viewBox="0 0 28 12" fill="none"
+                        stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M1 6h26M22 1l5 5-5 5" />
+                    </svg>
+                </a>
+            </li>
+            <li>
+                <a class="menu-card" th:href="@{/admin/contests}" href="#">
+                    <span class="menu-card__icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                            <path d="M4 22h16" />
+                            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                        </svg>
+                    </span>
+                    <span class="menu-card__body">
+                        <span class="menu-card__title">大会一覧</span>
+                        <span class="menu-card__text">大会の作成・公開・開催を管理します。</span>
+                    </span>
+                    <svg class="menu-card__arrow" width="28" height="12" viewBox="0 0 28 12" fill="none"
+                        stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M1 6h26M22 1l5 5-5 5" />
+                    </svg>
+                </a>
+            </li>
+            <li>
+                <a class="menu-card" th:href="@{/history}" href="#">
+                    <span class="menu-card__icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                            <path d="M3 3v5h5" />
+                            <path d="M12 7v5l4 2" />
+                        </svg>
+                    </span>
+                    <span class="menu-card__body">
+                        <span class="menu-card__title">大会履歴</span>
+                        <span class="menu-card__text">過去の大会の順位や出題問題を確認できます。</span>
+                    </span>
+                    <svg class="menu-card__arrow" width="28" height="12" viewBox="0 0 28 12" fill="none"
+                        stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M1 6h26M22 1l5 5-5 5" />
+                    </svg>
+                </a>
+            </li>
+            <li th:if="${loginUser.role == 'ADMIN'}">
+                <a class="menu-card" th:href="@{/admin/users}" href="#">
+                    <span class="menu-card__icon">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                    </span>
+                    <span class="menu-card__body">
+                        <span class="menu-card__title">
+                            ユーザー管理画面
+                            <span class="menu-card__tag">管理者のみ</span>
+                        </span>
+                        <span class="menu-card__text">ユーザーのロールを管理します。</span>
+                    </span>
+                    <svg class="menu-card__arrow" width="28" height="12" viewBox="0 0 28 12" fill="none"
+                        stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <path d="M1 6h26M22 1l5 5-5 5" />
+                    </svg>
+                </a>
+            </li>
+        </ul>
+    </main>
 </body>
+
 </html>
