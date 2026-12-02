@@ -1,11 +1,40 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/src/main/resources/static/css/user/top.css">
     <title>TOPページ(大会一覧)</title>
 </head>
 <body>
-    <h1>TOPページ(大会一覧)</h1>
+    <h1 class="page-title">大会一覧</h1>
 
+    <div class="profile-list">
+        <div class="profile-card">
+            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
+            <div class="profile-info">
+                <p class="role-blue">開催中</p>
+                <p class="role-yellow">参加予定</p>
+                <h2>第111回校内プログラミング大会</h2>
+                <div class="date">
+                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
+                    <p class="description">2026年8月3日(木)</p>
+                </div>
+            </div>
+            <button class="detail-button" onclick="">詳細を見る ></button>
+        </div>
+
+        <div class="profile-card">
+            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
+            <div class="profile-info">
+                <p class="role-green">開催予定</p>
+                <h2>第110回校内プログラミング大会</h2>
+                <div class="date">
+                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
+                    <p class="description">2025年1月10日(木)</p>
+                </div>
+            </div>
+            <button class="detail-button" onclick="">詳細を見る ></button>
+        </div>
+    </div>
 </body>
 </html>
