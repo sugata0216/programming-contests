@@ -5,13 +5,12 @@
 Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラスがないパッケージには、ディレクトリを残すために `.gitkeep` を置いています。
 
 - 主な依存: Spring Web MVC、Thymeleaf、Spring JDBC、MyBatis（4.0.1）、PostgreSQL ドライバ、Spring Mail、Bean Validation、springboot4-dotenv、Lombok、DevTools
-- Spring Security は有効です（設定は `security/SecurityConfig`）。`thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトのまま残っています。
-- URL ごとのアクセス制御は `security/SecurityConfig.java` に、コメント付きでまとめています。
-- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`exception`（`exception/handler`）。
+- Spring Security は有効です。URL ごとのアクセス制御は `security/SecurityConfig.java` に、コメント付きでまとめています。`thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトのまま残っています。
+- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`viewmodel`、`exception`（`exception/handler`）。ビューモデルは entity 名 + `ViewModel` で、画面に表示するためだけの値を持ち、service で詰め替えます。
 - 採点（提出コードの実行）には Judge0 を使います。開発時は各自の PC の Docker で動かし（プロジェクト直下の `compose.yaml` と `docker/judge0/judge0.conf`。パスワードとメモリの上限は `judge0.conf` に書かず、`.env` の `JUDGE0_REDIS_PASSWORD`、`JUDGE0_POSTGRES_PASSWORD`、`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MAX_MEMORY_LIMIT` を `compose.yaml` が渡す）、アプリからは `http://localhost:2358` の API を呼ぶ想定です。Judge0 を呼ぶコードと接続先の設定は、まだありません。提出時の `memory_limit` は言語ごとに `application.properties` の `judge0.memory-limit.*`（`default`、`java`、`javascript`）で読み、Judge0 を呼ぶコードはこの値を使います（Java と JavaScript は大きい値が必要）。値はリポジトリに入れないため、`application.properties` に既定値を書かず、環境変数で渡します。
 - データアクセスは MyBatis を使います。`mybatis.configuration.map-underscore-to-camel-case=true` なので、`snake_case` のカラムは `camelCase` のフィールドに自動で対応します。
 - `spring.sql.init.mode=always` なので、起動のたびに `src/main/resources/schema.sql` が実行されます（`@SpringBootTest` のテストでも実行されます）。各テーブルは `CREATE TABLE IF NOT EXISTS` で作るため、既存のテーブルの定義は変わりません。定義を変えた場合は、`ALTER TABLE` かテーブルの作り直しが必要です。テーブル定義を変えるときは、`schema.sql` と [docs/db.md](docs/db.md) の両方を直します。
-- テスト: JUnit 5 を使います。mapper は `@MybatisTest` と H2（`h2` プロファイル、`src/test/resources/application-h2.properties`）で、service は Mockito で repository をモックしてテストします。`@SpringBootTest` のテストは、コンテキストの起動の確認だけです。
+- テスト: JUnit 5 を使います。mapper は `@MybatisTest` と H2（`h2` プロファイル、`src/test/resources/application-h2.properties`）で、service は Mockito で repository をモックしてテストします。controller と security は `@WebMvcTest` で、service を `@MockitoBean` にしてテストします（DB は使いません）。`@SpringBootTest` のテストは、コンテキストの起動の確認だけです。
 
 ## 実装の決まり
 
@@ -32,6 +31,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 - `@RestController` のクラスには、必ず `/api` で始まるパスの `@RequestMapping` を付けます（例: `@RequestMapping("/api/submissions")`）。
 - `@RestController` のメソッドは `ResponseEntity` を返し、ステータスコードを明示します（例: `ResponseEntity.ok(...)`、`ResponseEntity.status(HttpStatus.CREATED).body(...)`）。「見つからない」などのエラーは controller で返さず、service が例外を投げ、API 用のハンドラが返します。
 - `@RestController` は REST の原則に沿って、取得は `@GetMapping`、作成は `@PostMapping`、更新は `@PutMapping`、削除は `@DeleteMapping` を使います。論理削除（`is_deleted` を `true` にする）も、SQL は `@Update` で書きますが、エンドポイントは `@DeleteMapping` にします。
+- ヘッダーのある画面を返すメソッドは、`@AuthenticationPrincipal LoginUserDetails` を受け取り、`UserService#toViewModel` の結果を `loginUser` という名前で `Model` に入れます。
 
 ### form・dto
 

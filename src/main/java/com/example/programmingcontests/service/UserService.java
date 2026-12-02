@@ -6,6 +6,8 @@ import com.example.programmingcontests.exception.SelfRoleChangeException;
 import com.example.programmingcontests.exception.UserNotFoundException;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
+import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -55,5 +57,18 @@ public class UserService {
         if (userRepository.updateRole(user) == 0) {
             throw new UserNotFoundException("ユーザーが見つかりません。");
         }
+    }
+
+    // ヘッダーに表示するための値に詰め替える
+    public UserViewModel toViewModel(LoginUserDetails loginUser) {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName(loginUser.getName());
+        viewModel.setRole(loginUser.getRole());
+        switch (loginUser.getRole()) {
+            case "ADMIN" -> viewModel.setRoleLabel("管理者");
+            case "ORGANIZER" -> viewModel.setRoleLabel("大会運営");
+            default -> viewModel.setRoleLabel("利用者");
+        }
+        return viewModel;
     }
 }
