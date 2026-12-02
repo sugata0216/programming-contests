@@ -1,10 +1,50 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>ログイン</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ログイン</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/auth/login.css">
 </head>
-<body>
+<body class="login-page">
 
+  <main class="login">
+    <h1 class="login__title">FABuilder</h1>
+    <h2 class="login__subtitle">ログイン</h2>
+
+    <!-- action / method は仮。バックエンド連携時に設定する -->
+    <form class="login__form" action="#" method="post" novalidate>
+
+      <div class="login__field">
+        <label class="login__label" for="email">メールアドレス</label>
+        <input class="login__input" type="email" id="email" name="email"
+               autocomplete="email" required aria-describedby="login-error">
+      </div>
+
+      <div class="login__field">
+        <label class="login__label" for="password">パスワード</label>
+        <input class="login__input" type="password" id="password" name="password"
+               autocomplete="current-password" required aria-describedby="login-error">
+        <a class="login__forgot" href="password-reset-request.html">&gt; パスワードをお忘れの方はこちら</a>
+      </div>
+
+      <button class="login__submit" type="submit">ログイン(Login)</button>
+
+      <!--
+        エラーメッセージ表示欄(通常は hidden で非表示)。
+        入力チェックのエラーは login.js が文言を入れて表示する。
+        「メールアドレスまたはパスワードが違います」はサーバーで認証した結果なので、
+        バックエンド連携時にサーバー側から受け取った文言をここに表示する。
+      -->
+      <p class="login__error" id="login-error" role="alert" hidden></p>
+    </form>
+
+    <p class="login__signup">
+      アカウントをまだお持ちではないですか?<a class="login__signup-link" href="signup-email.html">新規登録</a>
+    </p>
+  </main>
+
+  <script src="../../static/js/auth/login.js"></script>
 </body>
 </html>
