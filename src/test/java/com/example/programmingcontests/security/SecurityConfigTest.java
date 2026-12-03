@@ -3,6 +3,7 @@ package com.example.programmingcontests.security;
 import com.example.programmingcontests.controller.LoginController;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.UserNotFoundException;
+import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

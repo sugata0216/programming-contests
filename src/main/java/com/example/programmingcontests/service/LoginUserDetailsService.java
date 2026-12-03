@@ -1,8 +1,8 @@
-package com.example.programmingcontests.security;
+package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.UserNotFoundException;
-import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.security.LoginUserDetails;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
