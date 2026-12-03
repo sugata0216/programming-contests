@@ -2,15 +2,15 @@
 
 ## プロジェクト概要
 
-Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。アプリのコードはまだメインクラスだけで、パッケージとディレクトリの枠だけを `.gitkeep` で用意しています。
+Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラスがないパッケージには、ディレクトリを残すために `.gitkeep` を置いています。
 
 - 主な依存: Spring Web MVC、Thymeleaf、Spring JDBC、MyBatis（4.0.1）、PostgreSQL ドライバ、Spring Mail、Bean Validation、springboot4-dotenv、Lombok、DevTools
-- Spring Security、`thymeleaf-extras-springsecurity6`、JWT（jjwt）は pom.xml にコメントアウトで残っていて、まだ有効ではありません。
-- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`exception`（`exception/handler`）。
+- Spring Security は有効です。URL ごとのアクセス制御は `security/SecurityConfig.java` に、コメント付きでまとめています。`thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトのまま残っています。
+- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`viewmodel`、`exception`（`exception/handler`）。ビューモデルは entity 名 + `ViewModel` で、画面に表示するためだけの値を持ち、service で詰め替えます。
 - 採点（提出コードの実行）には Judge0 を使います。開発時は各自の PC の Docker で動かし（プロジェクト直下の `compose.yaml` と `docker/judge0/judge0.conf`。パスワードとメモリの上限は `judge0.conf` に書かず、`.env` の `JUDGE0_REDIS_PASSWORD`、`JUDGE0_POSTGRES_PASSWORD`、`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MAX_MEMORY_LIMIT` を `compose.yaml` が渡す）、アプリからは `http://localhost:2358` の API を呼ぶ想定です。Judge0 を呼ぶコードと接続先の設定は、まだありません。提出時の `memory_limit` は言語ごとに `application.properties` の `judge0.memory-limit.*`（`default`、`java`、`javascript`）で読み、Judge0 を呼ぶコードはこの値を使います（Java と JavaScript は大きい値が必要）。値はリポジトリに入れないため、`application.properties` に既定値を書かず、環境変数で渡します。
 - データアクセスは MyBatis を使います。`mybatis.configuration.map-underscore-to-camel-case=true` なので、`snake_case` のカラムは `camelCase` のフィールドに自動で対応します。
 - `spring.sql.init.mode=always` なので、起動のたびに `src/main/resources/schema.sql` が実行されます（`@SpringBootTest` のテストでも実行されます）。各テーブルは `CREATE TABLE IF NOT EXISTS` で作るため、既存のテーブルの定義は変わりません。定義を変えた場合は、`ALTER TABLE` かテーブルの作り直しが必要です。テーブル定義を変えるときは、`schema.sql` と [docs/db.md](docs/db.md) の両方を直します。
-- テスト: JUnit 5 + `@SpringBootTest`（現状はコンテキスト起動の確認だけ）
+- テスト: JUnit 5 を使います。mapper は `@MybatisTest` と H2（`h2` プロファイル、`src/test/resources/application-h2.properties`）で、service は Mockito で repository をモックしてテストします。controller と security は `@WebMvcTest` で、service を `@MockitoBean` にしてテストします（DB は使いません）。`@SpringBootTest` のテストは、コンテキストの起動の確認だけです。
 
 ## 実装の決まり
 
@@ -31,6 +31,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。アプリの�
 - `@RestController` のクラスには、必ず `/api` で始まるパスの `@RequestMapping` を付けます（例: `@RequestMapping("/api/submissions")`）。
 - `@RestController` のメソッドは `ResponseEntity` を返し、ステータスコードを明示します（例: `ResponseEntity.ok(...)`、`ResponseEntity.status(HttpStatus.CREATED).body(...)`）。「見つからない」などのエラーは controller で返さず、service が例外を投げ、API 用のハンドラが返します。
 - `@RestController` は REST の原則に沿って、取得は `@GetMapping`、作成は `@PostMapping`、更新は `@PutMapping`、削除は `@DeleteMapping` を使います。論理削除（`is_deleted` を `true` にする）も、SQL は `@Update` で書きますが、エンドポイントは `@DeleteMapping` にします。
+- ヘッダーのある画面を返すメソッドは、`@AuthenticationPrincipal LoginUserDetails` を受け取り、`UserService#toViewModel` の結果を `loginUser` という名前で `Model` に入れます。
 
 ### form・dto
 
@@ -47,6 +48,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。アプリの�
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
 - ハンドラは `exception/handler` に置き、例外ごと、かつ画面用と API 用で別のクラスにします（例: `NotFoundPageExceptionHandler` と `NotFoundApiExceptionHandler`）。1つのクラスは、1つの例外と1つの返し方だけを受け持ちます。
 - 画面用: `@ControllerAdvice` で「見つからない」「権限がない」を受け、一覧ページなどへリダイレクトし、フラッシュ属性でエラーの文言を表示させます。
+- URL 単位のロール制御で権限がない場合は、`SecurityConfig` により Spring Boot 標準の 403 になります。service が投げる独自の例外をリダイレクトで受けるこの決まりの対象外です。
 - API 用: `@RestControllerAdvice(annotations = RestController.class)` で受け、`new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND)` のように、文言の文字列とステータスコードを返します。入力エラーは 400 です。
 - 画面用のハンドラは対象を絞らないので、`@RestController` の例外も受け取れてしまいます。API 用のハンドラには `@Order(Ordered.HIGHEST_PRECEDENCE)` を付け、API の例外は必ず API 用が先に受け取るようにします。API 用の `annotations = RestController.class` は、API 用が画面の例外を受け取らないために必要なので、外さないでください。
 - `Exception` をまとめて受け取る処理は書きません。予期しないエラーは Spring Boot の標準の動き（エラーページや標準のエラー JSON）に任せます。
@@ -84,3 +86,8 @@ lint やフォーマッタの設定はありません。
 - `.gitignore` は許可リスト方式です。先頭の `*` ですべて無視し、`!` で指定したファイル（`pom.xml`、`src/`、`mvnw` など）だけを追跡します。`src/` 配下は `!/src/**` でまとめて許可しているので、新しいファイルも自動で追跡されます。一方、トップレベル、`docs/`、`docker/`（どれもファイルを1つずつ指定）に作ったファイルやディレクトリは、`.gitignore` に `!/<パス>` を追加しない限り追跡されません。
 - ユーザーが明示的に指示しない限り、`.gitignore` に新しいファイルやディレクトリを追加しないでください。
 - `.gitattributes` で改行コードを固定しています（`mvnw` と `docker/judge0/judge0.conf` は LF、`*.cmd` は CRLF）。`judge0.conf` は Judge0 が bash で読み込むので、CRLF だと値の末尾に `\r` が付き、server が起動できなくなります。
+
+## 作業の進め方
+- 場所が分からない調査や広い範囲の検索は Explore に任せ、返ってきた `パス:行番号` の箇所だけ読む
+- 場所が分かっている小さな確認は直接読んでよい
+- 実装が終わったら checker でレビューし、「修正必須」がなくなってから完了とする

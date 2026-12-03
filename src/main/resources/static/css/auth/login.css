@@ -116,10 +116,6 @@
 }
 
 /* ---------- エラーメッセージ ---------- */
-.login__error[hidden] {
-  display: none;
-}
-
 .login__error {
   margin: 1.25rem 0 0;
   color: var(--login-error);

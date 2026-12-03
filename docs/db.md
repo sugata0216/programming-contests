@@ -30,7 +30,7 @@
 | password | varchar(60) | NN | bcrypt のハッシュ（60文字） |
 | is_admin | boolean | NN, 既定 false | 管理者フラグ |
 | is_organizer | boolean | NN, 既定 false | 大会運営者フラグ |
-| is_active | boolean | NN, 既定 true | 有効フラグ |
+| is_active | boolean | NN, 既定 true | false の利用者は、大会へのエントリー時にメール認証が必要になる。ログインの可否には関係しない |
 | authenticated_at | timestamptz | 既定 null | 最後にメール認証した日時 |
 | created_at | timestamptz | NN | 登録日時 |
 
