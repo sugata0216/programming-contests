@@ -10,60 +10,52 @@ import java.util.Collection;
 import java.util.List;
 
 public class LoginUserDetails implements UserDetails, CredentialsContainer {
-    private final int id;
-    private final String mail;
-    private final String name;
-    private final String role;
-    private String password;
+    private final User user;
 
     public LoginUserDetails(User user) {
-        this.id = user.getId();
-        this.mail = user.getMail();
-        this.name = user.getName();
-        this.password = user.getPassword();
-        // 管理者と大会運営の両方が true なら管理者
-        if (user.isAdmin()) {
-            this.role = "ADMIN";
-        } else if (user.isOrganizer()) {
-            this.role = "ORGANIZER";
-        } else {
-            this.role = "USER";
-        }
+        this.user = user;
     }
 
     public int getId() {
-        return id;
+        return user.getId();
     }
 
     public String getMail() {
-        return mail;
+        return user.getMail();
     }
 
     public String getName() {
-        return name;
+        return user.getName();
     }
 
     public String getRole() {
-        return role;
+        // 管理者と大会運営の両方が true なら管理者
+        if (user.isAdmin()) {
+            return "ADMIN";
+        }
+        if (user.isOrganizer()) {
+            return "ORGANIZER";
+        }
+        return "USER";
     }
 
     @Override
     public String getPassword() {
-        return password;
+        return user.getPassword();
     }
 
     @Override
     public String getUsername() {
-        return mail;
+        return user.getMail();
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role));
+        return List.of(new SimpleGrantedAuthority("ROLE_" + getRole()));
     }
 
     @Override
     public void eraseCredentials() {
-        this.password = null;
+        user.setPassword(null);
     }
 }
