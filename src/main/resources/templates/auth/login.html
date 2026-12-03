@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -30,6 +30,10 @@
       </div>
 
       <button class="login__submit" type="submit">ログイン(Login)</button>
+
+      <!-- サーバーでの認証に失敗したとき（/login?error）とログアウト後（/login?logout）の文言 -->
+      <p class="login__error" role="alert" th:if="${param.error}">メールアドレスまたはパスワードが正しくありません</p>
+      <p role="status" th:if="${param.logout}">ログアウトしました</p>
 
       <!--
         エラーメッセージ表示欄(通常は hidden で非表示)。
