@@ -16,7 +16,7 @@
     <p role="status" th:if="${param.logout}">ログアウトしました</p>
 
     <!-- フォームは /login（Spring Security）に POST する。メールアドレス入力欄の name は mail -->
-    <form class="login__form" action="#" th:action="@{/login}" method="post" novalidate>
+    <form class="login__form" action="#" th:action="@{/login}" method="post">
 
       <div class="login__field">
         <label class="login__label" for="email">メールアドレス</label>
@@ -50,6 +50,5 @@
     </p>
   </main>
 
-  <script src="../../static/js/auth/login.js"></script>
 </body>
 </html>
