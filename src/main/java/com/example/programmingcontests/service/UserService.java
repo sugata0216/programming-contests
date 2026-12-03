@@ -24,17 +24,6 @@ public class UserService {
         return userRepository.getAllUsers();
     }
 
-    public User getUserByMail(String mail) {
-        if (mail == null) {
-            throw new UserNotFoundException("ユーザーが見つかりません。");
-        }
-        User user = userRepository.getUserByMail(mail.strip());
-        if (user == null) {
-            throw new UserNotFoundException("ユーザーが見つかりません。");
-        }
-        return user;
-    }
-
     // ロールは3つから1つ。管理者と大会運営は兼ねない
     // loginUserId はログイン中のユーザー（操作している管理者）の ID
     public void changeRole(int userId, UserRoleForm form, int loginUserId) {

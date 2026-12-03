@@ -50,7 +50,8 @@ class LoginUserDetailsServiceTest {
     void loadUserByUsername_notFound_throwsUsernameNotFound() {
         when(userRepository.getUserByMail("x@example.com")).thenReturn(null);
 
-        assertThrows(UsernameNotFoundException.class, () -> loginUserDetailsService.loadUserByUsername("x@example.com"));
+        UsernameNotFoundException e = assertThrows(UsernameNotFoundException.class, () -> loginUserDetailsService.loadUserByUsername("x@example.com"));
+        assertEquals("ユーザーが見つかりません。", e.getMessage());
     }
 
     @Test
