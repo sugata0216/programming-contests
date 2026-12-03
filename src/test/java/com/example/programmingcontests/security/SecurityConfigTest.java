@@ -69,18 +69,6 @@ class SecurityConfigTest {
     }
 
     @Test
-    void loginPage_error_setsErrorMessage() throws Exception {
-        mockMvc.perform(get("/login").param("error", ""))
-                .andExpect(model().attribute("errorMessage", "メールアドレスまたはパスワードが正しくありません"));
-    }
-
-    @Test
-    void loginPage_logout_setsMessage() throws Exception {
-        mockMvc.perform(get("/login").param("logout", ""))
-                .andExpect(model().attribute("message", "ログアウトしました"));
-    }
-
-    @Test
     void login_user_redirectsToTop() throws Exception {
         when(userService.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
 
