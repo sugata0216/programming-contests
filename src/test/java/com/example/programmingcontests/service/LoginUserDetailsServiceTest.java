@@ -1,23 +1,24 @@
 package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.entity.User;
-import com.example.programmingcontests.exception.UserNotFoundException;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class LoginUserDetailsServiceTest {
-    private UserService userService;
+    private UserRepository userRepository;
     private LoginUserDetailsService loginUserDetailsService;
 
     @BeforeEach
     void setUp() {
-        userService = mock(UserService.class);
-        loginUserDetailsService = new LoginUserDetailsService(userService);
+        userRepository = mock(UserRepository.class);
+        loginUserDetailsService = new LoginUserDetailsService(userRepository);
     }
 
     @Test
@@ -27,7 +28,7 @@ class LoginUserDetailsServiceTest {
         user.setMail("a@example.com");
         user.setName("太郎");
         user.setPassword("hash");
-        when(userService.getUserByMail("a@example.com")).thenReturn(user);
+        when(userRepository.getUserByMail("a@example.com")).thenReturn(user);
 
         LoginUserDetails details = (LoginUserDetails) loginUserDetailsService.loadUserByUsername("a@example.com");
 
@@ -37,9 +38,24 @@ class LoginUserDetailsServiceTest {
     }
 
     @Test
+    void loadUserByUsername_stripsSurroundingSpaces() {
+        when(userRepository.getUserByMail("a@example.com")).thenReturn(new User());
+
+        loginUserDetailsService.loadUserByUsername("  a@example.com  ");
+
+        verify(userRepository).getUserByMail("a@example.com");
+    }
+
+    @Test
     void loadUserByUsername_notFound_throwsUsernameNotFound() {
-        when(userService.getUserByMail("x@example.com")).thenThrow(new UserNotFoundException("ユーザーが見つかりません。"));
+        when(userRepository.getUserByMail("x@example.com")).thenReturn(null);
 
         assertThrows(UsernameNotFoundException.class, () -> loginUserDetailsService.loadUserByUsername("x@example.com"));
+    }
+
+    @Test
+    void loadUserByUsername_null_throwsUsernameNotFound() {
+        assertThrows(UsernameNotFoundException.class, () -> loginUserDetailsService.loadUserByUsername(null));
+        verify(userRepository, never()).getUserByMail(any());
     }
 }

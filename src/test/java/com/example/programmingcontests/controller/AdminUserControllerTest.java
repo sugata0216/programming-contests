@@ -1,9 +1,10 @@
 package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
-import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.security.SecurityConfig;
+import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class AdminUserControllerTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Test
     void list_addsLoginUser() throws Exception {

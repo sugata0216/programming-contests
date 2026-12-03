@@ -2,9 +2,8 @@ package com.example.programmingcontests.security;
 
 import com.example.programmingcontests.controller.LoginController;
 import com.example.programmingcontests.entity.User;
-import com.example.programmingcontests.exception.UserNotFoundException;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.service.LoginUserDetailsService;
-import com.example.programmingcontests.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -34,7 +33,7 @@ class SecurityConfigTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private UserService userService;
+    private UserRepository userRepository;
 
     private User createUser(String mail, boolean isAdmin, boolean isOrganizer) {
         User user = new User();
@@ -70,7 +69,7 @@ class SecurityConfigTest {
 
     @Test
     void login_user_redirectsToTop() throws Exception {
-        when(userService.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
+        when(userRepository.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("user@example.com").password("password1"))
                 .andExpect(redirectedUrl("/top"));
@@ -78,7 +77,7 @@ class SecurityConfigTest {
 
     @Test
     void login_organizer_redirectsToAdminMenu() throws Exception {
-        when(userService.getUserByMail("organizer@example.com")).thenReturn(createUser("organizer@example.com", false, true));
+        when(userRepository.getUserByMail("organizer@example.com")).thenReturn(createUser("organizer@example.com", false, true));
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("organizer@example.com").password("password1"))
                 .andExpect(redirectedUrl("/admin/menu"));
@@ -86,7 +85,7 @@ class SecurityConfigTest {
 
     @Test
     void login_admin_redirectsToAdminMenu() throws Exception {
-        when(userService.getUserByMail("admin@example.com")).thenReturn(createUser("admin@example.com", true, false));
+        when(userRepository.getUserByMail("admin@example.com")).thenReturn(createUser("admin@example.com", true, false));
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("admin@example.com").password("password1"))
                 .andExpect(redirectedUrl("/admin/menu"));
@@ -94,7 +93,7 @@ class SecurityConfigTest {
 
     @Test
     void login_wrongPassword_redirectsToError() throws Exception {
-        when(userService.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
+        when(userRepository.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("user@example.com").password("wrong"))
                 .andExpect(redirectedUrl("/login?error"))
@@ -103,7 +102,7 @@ class SecurityConfigTest {
 
     @Test
     void login_unknownMail_redirectsToError() throws Exception {
-        when(userService.getUserByMail("none@example.com")).thenThrow(new UserNotFoundException("ユーザーが見つかりません。"));
+        when(userRepository.getUserByMail("none@example.com")).thenReturn(null);
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("none@example.com").password("password1"))
                 .andExpect(redirectedUrl("/login?error"))
@@ -118,7 +117,7 @@ class SecurityConfigTest {
 
     @Test
     void login_success_erasesPassword() throws Exception {
-        when(userService.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
+        when(userRepository.getUserByMail("user@example.com")).thenReturn(createUser("user@example.com", false, false));
 
         mockMvc.perform(formLogin("/login").userParameter("mail").user("user@example.com").password("password1"))
                 .andExpect(authenticated().withAuthentication(auth ->
