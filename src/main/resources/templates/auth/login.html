@@ -13,6 +13,8 @@
     <h1 class="login__title">FABuilder</h1>
     <h2 class="login__subtitle">ログイン</h2>
 
+    <p role="status" th:if="${param.logout}">ログアウトしました</p>
+
     <!-- action / method は仮。バックエンド連携時に設定する -->
     <form class="login__form" action="#" method="post" novalidate>
 
@@ -33,7 +35,6 @@
 
       <!-- サーバーでの認証に失敗したとき（/login?error）とログアウト後（/login?logout）の文言 -->
       <p class="login__error" role="alert" th:if="${param.error}">メールアドレスまたはパスワードが正しくありません</p>
-      <p role="status" th:if="${param.logout}">ログアウトしました</p>
 
       <!--
         エラーメッセージ表示欄(通常は hidden で非表示)。
