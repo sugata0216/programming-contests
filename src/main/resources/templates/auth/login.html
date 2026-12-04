@@ -32,15 +32,11 @@
       </div>
 
       <button class="login__submit" type="submit">ログイン(Login)</button>
-
-      <!-- サーバーでの認証に失敗したとき（/login?error）の文言 -->
-      <p class="login__error" id="login-error" role="alert" th:if="${param.error}">メールアドレスまたはパスワードが正しくありません</p>
     </form>
 
     <p class="login__signup">
       アカウントをまだお持ちではないですか?<a class="login__signup-link" href="signup-email.html">新規登録</a>
     </p>
   </main>
-
 </body>
 </html>
