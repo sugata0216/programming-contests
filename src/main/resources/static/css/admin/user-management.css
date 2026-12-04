@@ -1,0 +1,232 @@
+@charset "UTF-8";
+
+:root {
+    --color-primary: #0876a3;
+    --color-primary-dark: #05678f;
+    --color-page: #eaf6fc;
+    --color-surface: #ffffff;
+    --color-text: #18384b;
+    --color-muted: #607989;
+    --color-border: #d7e0e5;
+    --color-organizer: #b7e9fc;
+    --color-admin: #0876a3;
+    --space-small: 8px;
+    --space-medium: 16px;
+    --space-large: 32px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--color-page);
+    color: var(--color-text);
+    font-family: sans-serif;
+}
+
+.user-management {
+    width: min(100% - 64px, 1100px);
+    margin: 0 auto;
+    padding: 48px 0 24px;
+}
+
+.user-management__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-large);
+    margin-bottom: var(--space-medium);
+}
+
+.user-management h1 {
+    margin: 0 0 var(--space-small);
+    color: #111f27;
+    font-size: 32px;
+}
+
+.user-management__heading p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 13px;
+}
+
+.role-summary {
+    display: flex;
+    gap: var(--space-medium);
+    margin: 0;
+}
+
+.role-summary__item {
+    min-width: 88px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+    text-align: center;
+}
+
+.role-summary dt {
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.role-summary dd {
+    margin: 4px 0 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.user-table-wrapper {
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--color-surface);
+}
+
+.user-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.user-table th {
+    padding: 14px 16px;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-size: 12px;
+    text-align: left;
+}
+
+.user-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.user-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.user-table__name {
+    font-weight: 700;
+}
+
+.user-table__self {
+    display: inline-block;
+    margin-left: var(--space-small);
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font-size: 11px;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.role-badge--admin {
+    background: var(--color-admin);
+    color: var(--color-surface);
+}
+
+.role-badge--organizer {
+    background: var(--color-organizer);
+    color: var(--color-primary-dark);
+}
+
+.role-change {
+    display: flex;
+    align-items: center;
+    gap: var(--space-small);
+}
+
+.role-change select {
+    min-width: 120px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.role-change select:disabled {
+    background: #f0f2f3;
+    color: #8a969d;
+}
+
+.role-change button,
+.pagination button,
+.back-link {
+    border: 0;
+    border-radius: 7px;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font: inherit;
+    font-weight: 700;
+}
+
+.role-change button {
+    padding: 8px 18px;
+}
+
+.role-change button:disabled {
+    background: #aab8bf;
+}
+
+.user-table__notice {
+    margin: 5px 0 0;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-small);
+    margin: 40px 0 24px;
+}
+
+.pagination button {
+    min-width: 32px;
+    padding: 8px 10px;
+}
+
+.pagination button:disabled {
+    background: transparent;
+    color: var(--color-muted);
+}
+
+.pagination button[aria-current="page"] {
+    background: var(--color-primary);
+}
+
+.back-link {
+    display: inline-block;
+    padding: 10px 14px;
+    font-size: 12px;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    background: var(--color-primary-dark);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.role-badge--organizer {
+    background: var(--color-organizer);
+    color: var(--color-primary-dark);
+}
