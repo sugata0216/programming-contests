@@ -6,6 +6,8 @@ import com.example.programmingcontests.exception.SelfRoleChangeException;
 import com.example.programmingcontests.exception.UserNotFoundException;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
+import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -83,5 +85,40 @@ class UserServiceTest {
     void ユーザーがいなければ見つからない() {
         when(userRepository.updateRole(any())).thenReturn(0);
         assertThrows(UserNotFoundException.class, () -> userService.changeRole(99, form("admin"), 1));
+    }
+
+    private LoginUserDetails loginUserDetails(boolean isAdmin, boolean isOrganizer) {
+        User user = new User();
+        user.setId(1);
+        user.setMail("a@example.com");
+        user.setName("太郎");
+        user.setPassword("hash");
+        user.setAdmin(isAdmin);
+        user.setOrganizer(isOrganizer);
+        return new LoginUserDetails(user);
+    }
+
+    @Test
+    void toViewModel_admin() {
+        UserViewModel viewModel = userService.toViewModel(loginUserDetails(true, false));
+        assertEquals("太郎", viewModel.getName());
+        assertEquals("ADMIN", viewModel.getRole());
+        assertEquals("管理者", viewModel.getRoleLabel());
+    }
+
+    @Test
+    void toViewModel_organizer() {
+        UserViewModel viewModel = userService.toViewModel(loginUserDetails(false, true));
+        assertEquals("太郎", viewModel.getName());
+        assertEquals("ORGANIZER", viewModel.getRole());
+        assertEquals("大会運営", viewModel.getRoleLabel());
+    }
+
+    @Test
+    void toViewModel_user() {
+        UserViewModel viewModel = userService.toViewModel(loginUserDetails(false, false));
+        assertEquals("太郎", viewModel.getName());
+        assertEquals("USER", viewModel.getRole());
+        assertEquals("利用者", viewModel.getRoleLabel());
     }
 }

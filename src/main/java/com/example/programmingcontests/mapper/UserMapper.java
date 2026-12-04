@@ -13,6 +13,9 @@ public interface UserMapper {
     @Select("SELECT id, mail, name, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users ORDER BY id")
     List<User> getAllUsers();
 
+    @Select("SELECT id, mail, name, password, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users WHERE mail = #{mail}")
+    User getUserByMail(String mail);
+
     @Update("UPDATE users SET is_admin = #{isAdmin}, is_organizer = #{isOrganizer} WHERE id = #{id}")
     int updateRole(User user);
 }

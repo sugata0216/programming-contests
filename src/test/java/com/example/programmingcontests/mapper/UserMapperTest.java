@@ -80,4 +80,26 @@ class UserMapperTest {
         user.setId(-1);
         assertEquals(0, userMapper.updateRole(user));
     }
+
+    @Test
+    void getUserByMail_returnsUserWithPassword() {
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer) VALUES ('org@example.com', 'org', 'hashed', true)");
+
+        User org = userMapper.getUserByMail("org@example.com");
+        assertEquals("org@example.com", org.getMail());
+        assertEquals("org", org.getName());
+        assertEquals("hashed", org.getPassword());
+        assertFalse(org.isAdmin());
+        assertTrue(org.isOrganizer());
+
+        User admin = userMapper.getUserByMail("admin@example.com");
+        assertEquals("x", admin.getPassword());
+        assertTrue(admin.isAdmin());
+        assertFalse(admin.isOrganizer());
+    }
+
+    @Test
+    void getUserByMail_unknownMail_returnsNull() {
+        assertNull(userMapper.getUserByMail("none@example.com"));
+    }
 }

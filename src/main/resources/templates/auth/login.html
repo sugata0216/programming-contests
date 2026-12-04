@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,12 +13,14 @@
     <h1 class="login__title">FABuilder</h1>
     <h2 class="login__subtitle">ログイン</h2>
 
-    <!-- action / method は仮。バックエンド連携時に設定する -->
-    <form class="login__form" action="#" method="post" novalidate>
+    <p role="status" th:if="${param.logout}">ログアウトしました</p>
+
+    <!-- フォームは /login（Spring Security）に POST する。メールアドレス入力欄の name は mail -->
+    <form class="login__form" action="#" th:action="@{/login}" method="post">
 
       <div class="login__field">
         <label class="login__label" for="email">メールアドレス</label>
-        <input class="login__input" type="email" id="email" name="email"
+        <input class="login__input" type="email" id="email" name="mail"
                autocomplete="email" required aria-describedby="login-error">
       </div>
 
