@@ -1,10 +1,103 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
 <head>
     <meta charset="UTF-8">
-    <title>ユーザー管理(管理者のみ)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ユーザー管理</title>
+    <link rel="stylesheet" th:href="@{/css/fragments/header-admin.css}"
+        href="../../static/css/fragments/header-admin.css">
+    <link rel="stylesheet" th:href="@{/css/admin/user-management.css}"
+        href="../../static/css/admin/user-management.css">
 </head>
-<body>
 
+<body>
+    <header th:replace="~{fragments/header-admin :: siteHeader('users')}"></header>
+
+    <main class="user-management">
+        <section class="user-management__heading">
+            <div>
+                <h1>ユーザー管理</h1>
+                <p>ユーザーのロール（利用者・大会運営・管理者）を変更できます。管理者のみ利用できます。</p>
+            </div>
+
+            <dl class="role-summary" aria-label="ロール別ユーザー数">
+                <div class="role-summary__item">
+                    <dt>利用者</dt>
+                    <dd>1人</dd>
+                </div>
+                <div class="role-summary__item">
+                    <dt>大会運営</dt>
+                    <dd>3人</dd>
+                </div>
+                <div class="role-summary__item">
+                    <dt>管理者</dt>
+                    <dd>3人</dd>
+                </div>
+            </dl>
+        </section>
+
+        <div class="user-table-wrapper">
+            <table class="user-table">
+                <thead>
+                    <tr>
+                        <th scope="col">ユーザー名</th>
+                        <th scope="col">メールアドレス</th>
+                        <th scope="col">現在のロール</th>
+                        <th scope="col">ロール変更</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <span class="user-table__name">空条 承太郎</span>
+                            <span class="user-table__self">あなた</span>
+                        </td>
+                        <td>j.kujo.desi27@morijyobi.ac.jp</td>
+                        <td><span class="role-badge role-badge--admin">管理者</span></td>
+                        <td>
+                            <div class="role-change">
+                                <label class="visually-hidden" for="sample-role">空条 承太郎のロール</label>
+                                <select id="sample-role" disabled>
+                                    <option selected>管理者</option>
+                                    <option>大会運営</option>
+                                    <option>利用者</option>
+                                </select>
+                                <button type="button" disabled>変更</button>
+                            </div>
+                            <p class="user-table__notice">自分自身のロールは変更できません。</p>
+                        </td>
+                    </tr>
+                </tbody>
+                <tr>
+                    <td><span class="user-table__name">花京 院典明</span></td>
+                    <td>i.kakyo.sys27@morijyobi.ac.jp </td>
+                    <td><span class="role-badge role-badge--organizer">大会運営</span></td>
+                    <td>
+                        <div class="role-change">
+                            <label class="visually-hidden" for="sample-role-2">花京 院典明のロール</label>
+                            <select id="sample-role-2">
+                                <option>管理者</option>
+                                <option selected>大会運営</option>
+                                <option>利用者</option>
+                            </select>
+                            <button type="button">変更</button>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <nav class="pagination" aria-label="ページ送り">
+            <button type="button" aria-current="page">1</button>
+            <button type="button" disabled>2</button>
+            <button type="button" disabled>3</button>
+            <span aria-hidden="true">…</span>
+            <button type="button" disabled>次へ</button>
+        </nav>
+
+        <a class="back-link">管理者TOP画面へ戻る</a>
+    </main>
 </body>
+
 </html>
