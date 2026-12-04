@@ -30,21 +30,11 @@
       </div>
 
       <button class="login__submit" type="submit">ログイン(Login)</button>
-
-      <!--
-        エラーメッセージ表示欄(通常は hidden で非表示)。
-        入力チェックのエラーは login.js が文言を入れて表示する。
-        「メールアドレスまたはパスワードが違います」はサーバーで認証した結果なので、
-        バックエンド連携時にサーバー側から受け取った文言をここに表示する。
-      -->
-      <p class="login__error" id="login-error" role="alert" hidden></p>
     </form>
 
     <p class="login__signup">
       アカウントをまだお持ちではないですか?<a class="login__signup-link" href="signup-email.html">新規登録</a>
     </p>
   </main>
-
-  <script src="../../static/js/auth/login.js"></script>
 </body>
 </html>

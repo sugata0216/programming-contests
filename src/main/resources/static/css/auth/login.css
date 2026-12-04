@@ -115,17 +115,6 @@
   background: var(--login-primary-hover);
 }
 
-/* ---------- エラーメッセージ ---------- */
-.login__error[hidden] {
-  display: none;
-}
-
-.login__error {
-  margin: 1.25rem 0 0;
-  color: var(--login-error);
-  font-size: 1rem;
-  text-align: center;
-}
 
 /* ---------- 新規登録への導線 ---------- */
 .login__signup {
