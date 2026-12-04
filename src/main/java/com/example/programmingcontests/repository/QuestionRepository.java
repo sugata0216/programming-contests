@@ -1,0 +1,36 @@
+package com.example.programmingcontests.repository;
+
+import com.example.programmingcontests.entity.Question;
+import com.example.programmingcontests.mapper.QuestionMapper;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public class QuestionRepository {
+    private final QuestionMapper questionMapper;
+
+    public QuestionRepository(QuestionMapper questionMapper) {
+        this.questionMapper = questionMapper;
+    }
+
+    public List<Question> getApprovedQuestions() {
+        return questionMapper.getApprovedQuestions();
+    }
+
+    public List<Question> getDraftQuestions() {
+        return questionMapper.getDraftQuestions();
+    }
+
+    public List<Question> getDraftQuestionsByCreatedUserId(int createdUserId) {
+        return questionMapper.getDraftQuestionsByCreatedUserId(createdUserId);
+    }
+
+    public List<Question> getRequestedQuestions() {
+        return questionMapper.getRequestedQuestions();
+    }
+
+    public List<Question> getRequestedQuestionsByCreatedUserId(int createdUserId) {
+        return questionMapper.getRequestedQuestionsByCreatedUserId(createdUserId);
+    }
+}
