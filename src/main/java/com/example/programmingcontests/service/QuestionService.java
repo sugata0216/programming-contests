@@ -91,10 +91,6 @@ public class QuestionService {
         return questionRepository.getRequestedQuestionsByCreatedUserId(loginUser.getId());
     }
 
-    public List<Difficulty> getAllDifficulties() {
-        return difficultyRepository.getAllDifficulties();
-    }
-
     // 入力チェックのあと、問題・セクション・テストケース・模範解答・画像を保存し、作った問題の id を返す
     @Transactional
     public int createQuestion(QuestionForm form, LoginUserDetails loginUser) {

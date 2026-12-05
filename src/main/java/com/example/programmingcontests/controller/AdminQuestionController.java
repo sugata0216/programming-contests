@@ -2,6 +2,7 @@ package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.UserService;
@@ -23,12 +24,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminQuestionController {
     private final QuestionService questionService;
     private final LanguageService languageService;
+    private final DifficultyService difficultyService;
     private final UserService userService;
 
     public AdminQuestionController(QuestionService questionService, LanguageService languageService,
-                                   UserService userService) {
+                                   DifficultyService difficultyService, UserService userService) {
         this.questionService = questionService;
         this.languageService = languageService;
+        this.difficultyService = difficultyService;
         this.userService = userService;
     }
 
@@ -73,7 +76,7 @@ public class AdminQuestionController {
 
     private void addFormAttributes(LoginUserDetails loginUser, Model model) {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
-        model.addAttribute("difficulties", questionService.getAllDifficulties());
+        model.addAttribute("difficulties", difficultyService.getAllDifficulties());
         model.addAttribute("languages", languageService.getAllLanguages());
     }
 }

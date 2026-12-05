@@ -12,6 +12,7 @@ import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
@@ -57,6 +58,9 @@ class AdminQuestionControllerTest {
 
     @MockitoBean
     private QuestionService questionService;
+
+    @MockitoBean
+    private DifficultyService difficultyService;
 
     @MockitoBean
     private LanguageService languageService;
@@ -146,7 +150,7 @@ class AdminQuestionControllerTest {
         when(userService.toViewModel(any())).thenReturn(viewModel);
         List<Difficulty> difficulties = List.of(new Difficulty());
         List<Language> languages = List.of(new Language());
-        when(questionService.getAllDifficulties()).thenReturn(difficulties);
+        when(difficultyService.getAllDifficulties()).thenReturn(difficulties);
         when(languageService.getAllLanguages()).thenReturn(languages);
 
         mockMvc.perform(get("/admin/questions/new").with(user(loginUser(2, false, true))))
@@ -234,7 +238,7 @@ class AdminQuestionControllerTest {
         when(userService.toViewModel(any())).thenReturn(viewModel);
         List<Difficulty> difficulties = List.of(new Difficulty());
         List<Language> languages = List.of(new Language());
-        when(questionService.getAllDifficulties()).thenReturn(difficulties);
+        when(difficultyService.getAllDifficulties()).thenReturn(difficulties);
         when(languageService.getAllLanguages()).thenReturn(languages);
         QuestionForm form = new QuestionForm();
         form.setStatement("入力した問題文");

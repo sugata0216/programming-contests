@@ -558,11 +558,4 @@ class QuestionServiceTest {
         when(imageFileStorage.load(name + ".png")).thenReturn(Optional.empty());
         assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage(name));
     }
-
-    @Test
-    void getAllDifficulties_returnsRepositoryResult() {
-        List<Difficulty> difficulties = List.of(new Difficulty());
-        when(difficultyRepository.getAllDifficulties()).thenReturn(difficulties);
-        assertSame(difficulties, questionService.getAllDifficulties());
-    }
 }
