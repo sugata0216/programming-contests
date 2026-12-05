@@ -150,7 +150,9 @@ class QuestionServiceTest {
         form.setExplanationInput("入力の説明");
         form.setExplanationOutput("出力の説明");
         form.getSections().add(section("名前", "内容"));
-        form.getTestcases().add(testcase("1 2", "3", false));
+        form.getTestcases().add(testcase("1 2", "3", true));
+        form.getTestcases().add(testcase("2 3", "5", true));
+        form.getTestcases().add(testcase("4 5", "9", false));
         form.getModelAnswers().add(modelAnswer(1, "print(3)"));
         return form;
     }
@@ -181,6 +183,14 @@ class QuestionServiceTest {
         return new MockMultipartFile("images", fileName, "image/png", PNG);
     }
 
+    private void assertInvalidWithMessage(QuestionForm form, String message) {
+        InvalidQuestionInputException e = assertThrows(InvalidQuestionInputException.class,
+                () -> questionService.createQuestion(form, admin()));
+        assertEquals(message, e.getMessage());
+        verify(questionRepository, never()).insertQuestion(any());
+        verify(testcaseRepository, never()).insertTestcase(any());
+    }
+
     private void assertInvalid(QuestionForm form) {
         assertThrows(InvalidQuestionInputException.class, () -> questionService.createQuestion(form, admin()));
         verify(questionRepository, never()).insertQuestion(any());
@@ -197,13 +207,17 @@ class QuestionServiceTest {
         ArgumentCaptor<ModelAnswer> modelAnswer = ArgumentCaptor.forClass(ModelAnswer.class);
         inOrder.verify(questionRepository).insertQuestion(question.capture());
         inOrder.verify(sectionRepository).insertSection(section.capture());
-        inOrder.verify(testcaseRepository).insertTestcase(testcase.capture());
+        inOrder.verify(testcaseRepository, times(3)).insertTestcase(testcase.capture());
         inOrder.verify(modelAnswerRepository).insertModelAnswer(modelAnswer.capture());
         assertEquals(2, question.getValue().getCreatedUserId());
         assertEquals(10, section.getValue().getQuestionId());
         assertEquals(1, section.getValue().getDisplayOrder());
-        assertEquals(10, testcase.getValue().getQuestionId());
-        assertEquals(1, testcase.getValue().getDisplayOrder());
+        assertEquals(10, testcase.getAllValues().get(0).getQuestionId());
+        assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
+        assertEquals(3, testcase.getAllValues().get(2).getDisplayOrder());
+        assertTrue(testcase.getAllValues().get(0).isSample());
+        assertTrue(testcase.getAllValues().get(1).isSample());
+        assertFalse(testcase.getAllValues().get(2).isSample());
         assertEquals(10, modelAnswer.getValue().getQuestionId());
         assertEquals(2, modelAnswer.getValue().getCreatedUserId());
     }
@@ -310,7 +324,26 @@ class QuestionServiceTest {
     void createQuestion_noTestcases_throws() {
         QuestionForm form = validForm();
         form.getTestcases().clear();
-        assertInvalid(form);
+        form.getTestcases().add(testcase("", "", true));
+        assertInvalidWithMessage(form, "入力例と出力例を2つ以上入力してください");
+    }
+
+    @Test
+    void createQuestion_onlyOneSample_throws() {
+        QuestionForm form = validForm();
+        form.getTestcases().clear();
+        form.getTestcases().add(testcase("1 2", "3", true));
+        form.getTestcases().add(testcase("4 5", "9", false));
+        assertInvalidWithMessage(form, "入力例と出力例を2つ以上入力してください");
+    }
+
+    @Test
+    void createQuestion_noJudgeTestcase_throws() {
+        QuestionForm form = validForm();
+        form.getTestcases().clear();
+        form.getTestcases().add(testcase("1 2", "3", true));
+        form.getTestcases().add(testcase("2 3", "5", true));
+        assertInvalidWithMessage(form, "採点用のテストケースを1つ以上入力してください");
     }
 
     @Test
@@ -324,9 +357,11 @@ class QuestionServiceTest {
     void createQuestion_testcaseBlankStdin_ok() {
         QuestionForm form = validForm();
         form.getTestcases().clear();
+        form.getTestcases().add(testcase("", "出力", true));
+        form.getTestcases().add(testcase("", "出力", true));
         form.getTestcases().add(testcase("", "出力", false));
         assertEquals(10, questionService.createQuestion(form, admin()));
-        verify(testcaseRepository).insertTestcase(any(Testcase.class));
+        verify(testcaseRepository, times(3)).insertTestcase(any(Testcase.class));
     }
 
     @Test
@@ -363,9 +398,9 @@ class QuestionServiceTest {
         verify(sectionRepository, times(1)).insertSection(any());
         verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
         ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
-        verify(testcaseRepository, times(2)).insertTestcase(testcase.capture());
+        verify(testcaseRepository, times(4)).insertTestcase(testcase.capture());
         assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
-        assertEquals(2, testcase.getAllValues().get(1).getDisplayOrder());
+        assertEquals(4, testcase.getAllValues().get(3).getDisplayOrder());
     }
 
     @Test
@@ -382,9 +417,9 @@ class QuestionServiceTest {
 
         verify(sectionRepository, times(2)).insertSection(any());
         ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
-        verify(testcaseRepository, times(2)).insertTestcase(testcase.capture());
+        verify(testcaseRepository, times(4)).insertTestcase(testcase.capture());
         assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
-        assertEquals(2, testcase.getAllValues().get(1).getDisplayOrder());
+        assertEquals(4, testcase.getAllValues().get(3).getDisplayOrder());
         verify(modelAnswerRepository, times(2)).insertModelAnswer(any());
     }
 

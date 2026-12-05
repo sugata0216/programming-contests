@@ -248,14 +248,19 @@ public class QuestionService {
         }
     }
 
+    // 各行の期待出力 → 入力例と出力例（サンプル）が2つ以上 → 採点用（サンプルでない）が1つ以上、の順に調べる
     private void validateTestcases(List<TestcaseForm> testcases) {
-        if (testcases.isEmpty()) {
-            throw new InvalidQuestionInputException("テストケースを1つ以上入力してください");
-        }
         for (TestcaseForm testcase : testcases) {
             if (isBlank(testcase.getExpectedOutput())) {
                 throw new InvalidQuestionInputException("テストケースの期待出力を入力してください");
             }
+        }
+        long sampleCount = testcases.stream().filter(TestcaseForm::isSample).count();
+        if (sampleCount < 2) {
+            throw new InvalidQuestionInputException("入力例と出力例を2つ以上入力してください");
+        }
+        if (testcases.size() - sampleCount < 1) {
+            throw new InvalidQuestionInputException("採点用のテストケースを1つ以上入力してください");
         }
     }
 
