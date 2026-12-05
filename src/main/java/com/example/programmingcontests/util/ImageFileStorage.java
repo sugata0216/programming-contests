@@ -40,6 +40,11 @@ public class ImageFileStorage {
             Files.createDirectories(dir);
             Files.write(path, content);
         } catch (IOException e) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException deleteError) {
+                e.addSuppressed(deleteError);
+            }
             throw new UncheckedIOException(e);
         }
     }

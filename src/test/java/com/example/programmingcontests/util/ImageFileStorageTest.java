@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -106,5 +107,18 @@ class ImageFileStorageTest {
     @Test
     void save_pathTraversal_throws() {
         assertThrows(IllegalArgumentException.class, () -> storage.save("../x.png", new byte[] {1}));
+    }
+
+    @Test
+    void save_writeFails_leavesNoFile() throws Exception {
+        // 保存先の名前が中身のあるディレクトリだと、書き込みも後始末の削除も失敗する
+        Path target = Files.createDirectory(dir.resolve("blocked"));
+        Files.writeString(target.resolve("keep.txt"), "x");
+
+        UncheckedIOException e = assertThrows(UncheckedIOException.class,
+                () -> storage.save("blocked", new byte[] {1, 2, 3}));
+
+        assertFalse(Files.isRegularFile(target));
+        assertTrue(e.getCause().getSuppressed().length > 0);
     }
 }
