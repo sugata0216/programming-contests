@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -114,5 +115,23 @@ class QuestionMapperTest {
     void いない作成者で絞ると空のリストを返す() {
         assertTrue(questionMapper.getDraftQuestionsByCreatedUserId(-1).isEmpty());
         assertTrue(questionMapper.getRequestedQuestionsByCreatedUserId(-1).isEmpty());
+    }
+
+    @Test
+    void insertQuestion_setsGeneratedId() {
+        Question q = new Question();
+        q.setName("new-question"); q.setDifficulty(difficultyId); q.setStatement("s");
+        q.setExplanationInput("i"); q.setExplanationOutput("o"); q.setCreatedUserId(ownerId);
+        questionMapper.insertQuestion(q);
+        assertTrue(q.getId() > 0);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT is_draft, is_approved FROM questions WHERE id = ?", q.getId());
+        assertEquals(true, row.get("is_draft"));
+        assertEquals(false, row.get("is_approved"));
+    }
+
+    @Test
+    void existsQuestionByName_includesDeleted() {
+        assertTrue(questionMapper.existsQuestionByName("approved-deleted"));
+        assertFalse(questionMapper.existsQuestionByName("no-such-question"));
     }
 }
