@@ -9,6 +9,7 @@ import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.service.LanguageService;
@@ -43,11 +44,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = AdminQuestionController.class)
-@Import({SecurityConfig.class, LoginUserDetailsService.class, QuestionImageNotFoundExceptionHandler.class})
+@Import({SecurityConfig.class, LoginUserDetailsService.class, QuestionImageNotFoundExceptionHandler.class,
+        InvalidQuestionInputExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -204,26 +207,49 @@ class AdminQuestionControllerTest {
     }
 
     @Test
-    void create_invalid_redisplaysFormWithInput() throws Exception {
+    void create_invalid_redirectsToFormWithErrorAndInput() throws Exception {
         when(questionService.createQuestion(any(), any()))
                 .thenThrow(new InvalidQuestionInputException("問題名を入力してください"));
-        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+
+        mockMvc.perform(multipart("/admin/questions")
+                        .file(new MockMultipartFile("images", "a.png", "image/png", new byte[]{1, 2, 3}))
+                        .param("statement", "入力した問題文")
+                        .param("sections[0].name", "制約")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions/new"))
+                .andExpect(flash().attribute("errorMessage", "問題名を入力してください"))
+                .andExpect(flash().attribute("questionForm", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.hasProperty("statement", org.hamcrest.Matchers.is("入力した問題文")),
+                        org.hamcrest.Matchers.hasProperty("sections", org.hamcrest.Matchers.hasItem(
+                                org.hamcrest.Matchers.hasProperty("name", org.hamcrest.Matchers.is("制約")))),
+                        org.hamcrest.Matchers.hasProperty("images", org.hamcrest.Matchers.empty()))));
+    }
+
+    @Test
+    void newForm_withFlashedForm_keepsInput() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
         List<Difficulty> difficulties = List.of(new Difficulty());
         List<Language> languages = List.of(new Language());
         when(questionService.getAllDifficulties()).thenReturn(difficulties);
         when(languageService.getAllLanguages()).thenReturn(languages);
+        QuestionForm form = new QuestionForm();
+        form.setStatement("入力した問題文");
 
-        mockMvc.perform(multipart("/admin/questions")
-                        .param("statement", "入力した問題文")
-                        .with(csrf())
+        mockMvc.perform(get("/admin/questions/new")
+                        .flashAttr("questionForm", form)
+                        .flashAttr("errorMessage", "x")
                         .with(user(loginUser(2, false, true))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/question-form"))
-                .andExpect(model().attribute("errorMessage", "問題名を入力してください"))
-                .andExpect(model().attribute("questionForm", org.hamcrest.Matchers.hasProperty("statement", org.hamcrest.Matchers.is("入力した問題文"))))
+                .andExpect(model().attribute("questionForm", org.hamcrest.Matchers.sameInstance(form)))
+                .andExpect(model().attribute("errorMessage", "x"))
                 .andExpect(model().attribute("difficulties", difficulties))
                 .andExpect(model().attribute("languages", languages))
-                .andExpect(model().attributeExists("loginUser"));
+                .andExpect(model().attribute("loginUser", viewModel));
     }
 
     @Test

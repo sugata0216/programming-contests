@@ -1,6 +1,5 @@
 package com.example.programmingcontests.controller;
 
-import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.service.LanguageService;
@@ -45,7 +44,10 @@ public class AdminQuestionController {
 
     @GetMapping("/new")
     public String newForm(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
-        model.addAttribute("questionForm", new QuestionForm());
+        // 入力エラーのあとは、フラッシュ属性の form がすでに model に入っている
+        if (!model.containsAttribute("questionForm")) {
+            model.addAttribute("questionForm", new QuestionForm());
+        }
         addFormAttributes(loginUser, model);
         return "admin/question-form";
     }
@@ -53,14 +55,8 @@ public class AdminQuestionController {
     @PostMapping
     public String create(@AuthenticationPrincipal LoginUserDetails loginUser,
                          @ModelAttribute QuestionForm questionForm,
-                         Model model, RedirectAttributes redirectAttributes) {
-        try {
-            questionService.createQuestion(questionForm, loginUser);
-        } catch (InvalidQuestionInputException e) {
-            model.addAttribute("errorMessage", e.getMessage());
-            addFormAttributes(loginUser, model);
-            return "admin/question-form";
-        }
+                         RedirectAttributes redirectAttributes) {
+        questionService.createQuestion(questionForm, loginUser);
         redirectAttributes.addFlashAttribute("successMessage", "問題を登録しました");
         return "redirect:/admin/questions";
     }

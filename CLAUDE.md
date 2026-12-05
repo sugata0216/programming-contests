@@ -43,13 +43,13 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 ### 入力チェック
 
 - 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
-- 画面のフォームでの入力エラーは、controller で例外を try-catch し、エラーの文言を `Model` に入れて同じフォームを表示し直します（入力値は form に残ります）。
+- 画面のフォームでの入力エラーは、service が独自の例外を投げ、`@ControllerAdvice` のハンドラが受けます。ハンドラはフォームの画面へリダイレクトし、エラーの文言と入力値（ファイルを除く）をフラッシュ属性で渡します。controller では try-catch しません。
 
 ### 例外処理
 
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
 - ハンドラは `exception/handler` に置き、例外ごと、かつ画面用と API 用で別のクラスにします（例: `NotFoundPageExceptionHandler` と `NotFoundApiExceptionHandler`）。1つのクラスは、1つの例外と1つの返し方だけを受け持ちます。
-- 画面用: `@ControllerAdvice` で「見つからない」「権限がない」を受け、一覧ページなどへリダイレクトし、フラッシュ属性でエラーの文言を表示させます。
+- 画面用: `@ControllerAdvice` で「見つからない」「権限がない」「入力エラー」を受け、一覧ページやフォームの画面などへリダイレクトし、フラッシュ属性でエラーの文言を表示させます（入力エラーでは入力値も渡します）。
 - URL 単位のロール制御で権限がない場合は、`SecurityConfig` により Spring Boot 標準の 403 になります。service が投げる独自の例外をリダイレクトで受けるこの決まりの対象外です。
 - API 用: `@RestControllerAdvice(annotations = RestController.class)` で受け、`new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND)` のように、文言の文字列とステータスコードを返します。入力エラーは 400 です。
 - 画面用のハンドラは対象を絞らないので、`@RestController` の例外も受け取れてしまいます。API 用のハンドラには `@Order(Ordered.HIGHEST_PRECEDENCE)` を付け、API の例外は必ず API 用が先に受け取るようにします。API 用の `annotations = RestController.class` は、API 用が画面の例外を受け取らないために必要なので、外さないでください。
