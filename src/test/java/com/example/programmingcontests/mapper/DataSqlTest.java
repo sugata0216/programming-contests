@@ -15,10 +15,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-// H2 に対して実行する。各テストはロールバックされる
+// PostgreSQL のテスト専用 DB に対して実行する。各テストはロールバックされる
 @MybatisTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ActiveProfiles("h2")
+@ActiveProfiles("test")
 class DataSqlTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -50,10 +50,5 @@ class DataSqlTest {
         runDataSql();
         assertEquals(4, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM difficulty", Integer.class));
         assertEquals(7, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM languages", Integer.class));
-    }
-
-    @Test
-    void h2Profile_doesNotLoadDataSqlAutomatically() {
-        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM languages", Integer.class));
     }
 }

@@ -14,10 +14,10 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// H2 に対して実行する。各テストはロールバックされる
+// PostgreSQL のテスト専用 DB に対して実行する。各テストはロールバックされる
 @MybatisTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ActiveProfiles("h2")
+@ActiveProfiles("test")
 class QuestionMapperTest {
     @Autowired
     private QuestionMapper questionMapper;
