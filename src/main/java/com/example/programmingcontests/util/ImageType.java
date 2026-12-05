@@ -1,8 +1,11 @@
 package com.example.programmingcontests.util;
 
+import lombok.Getter;
+
 import java.util.Arrays;
 import java.util.Optional;
 
+@Getter
 public enum ImageType {
     JPEG("image/jpeg", "jpg"),
     PNG("image/png", "png"),
@@ -15,14 +18,6 @@ public enum ImageType {
     ImageType(String mimetype, String extension) {
         this.mimetype = mimetype;
         this.extension = extension;
-    }
-
-    public String getMimetype() {
-        return mimetype;
-    }
-
-    public String getExtension() {
-        return extension;
     }
 
     public static Optional<ImageType> fromMimetype(String mimetype) {
