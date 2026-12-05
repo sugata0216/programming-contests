@@ -40,10 +40,12 @@ JUDGE0_MAX_MEMORY_LIMIT=
 JUDGE0_MEMORY_LIMIT_DEFAULT=
 JUDGE0_MEMORY_LIMIT_JAVA=
 JUDGE0_MEMORY_LIMIT_JAVASCRIPT=
+QUESTION_IMAGE_DIR=
 ```
 
 - `JUDGE0_REDIS_PASSWORD` と `JUDGE0_POSTGRES_PASSWORD` は、Judge0 の中だけで使うパスワードです。ランダムな英数字を、2つ別々に書きます。
 - `MEMORY_LIMIT` を含む4行は、Judge0 とアプリが使うメモリの上限（KB）です。値はリポジトリに書いていないので、チームで決めた値を書きます。値の意味は [judge0_setup_guide.md](judge0_setup_guide.md) の「言語ごとの値」にあります。
+- `QUESTION_IMAGE_DIR` は、問題の画像を保存するディレクトリです。自分の PC の好きな場所を書きます（例: `C:/programming-contests/images`）。ディレクトリがなければ、保存するときに作られます。アプリの起動と `@SpringBootTest` のテストに必要です。
 
 ## 手順5
 

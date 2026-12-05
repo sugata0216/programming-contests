@@ -71,7 +71,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 Maven Wrapper（Maven 3.10.1）を使います。cmd では `mvnw`、Git Bash では `./mvnw` を使ってください。
 
-DB の接続先は環境変数で渡します（`DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_NAME`、`DATABASE_USERNAME`、`DATABASE_PASSWORD`）。springboot4-dotenv が入っているので、プロジェクト直下の `.env` に書いても読み込まれます（`.env` は `.gitignore` で追跡対象外）。起動や `@SpringBootTest` のテストには、これらの環境変数と、接続できる PostgreSQL が必要です。Judge0 に渡すメモリの上限も環境変数で渡します（`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MEMORY_LIMIT_JAVA`、`JUDGE0_MEMORY_LIMIT_JAVASCRIPT`）。Judge0 を呼ぶコードができたら、この3つも起動に必要になります。手順の詳細は [docs/setup.md](docs/setup.md) にあります。採点を動かすには Judge0 も必要です。立ち上げ方は [docs/judge0_setup_guide.md](docs/judge0_setup_guide.md) にあります（現状のアプリの起動やテストには不要です）。
+DB の接続先は環境変数で渡します（`DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_NAME`、`DATABASE_USERNAME`、`DATABASE_PASSWORD`）。springboot4-dotenv が入っているので、プロジェクト直下の `.env` に書いても読み込まれます（`.env` は `.gitignore` で追跡対象外）。起動や `@SpringBootTest` のテストには、これらの環境変数と、接続できる PostgreSQL が必要です。Judge0 に渡すメモリの上限も環境変数で渡します（`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MEMORY_LIMIT_JAVA`、`JUDGE0_MEMORY_LIMIT_JAVASCRIPT`）。Judge0 を呼ぶコードができたら、この3つも起動に必要になります。問題の画像を保存するディレクトリも環境変数で渡し（`QUESTION_IMAGE_DIR`）、起動と `@SpringBootTest` のテストに必要です。手順の詳細は [docs/setup.md](docs/setup.md) にあります。採点を動かすには Judge0 も必要です。立ち上げ方は [docs/judge0_setup_guide.md](docs/judge0_setup_guide.md) にあります（現状のアプリの起動やテストには不要です）。
 
 ```bash
 ./mvnw spring-boot:run                 # アプリを起動
