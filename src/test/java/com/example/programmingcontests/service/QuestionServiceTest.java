@@ -350,7 +350,16 @@ class QuestionServiceTest {
     void createQuestion_testcaseMissingExpectedOutput_throws() {
         QuestionForm form = validForm();
         form.getTestcases().add(testcase("入力だけ", "", false));
-        assertInvalid(form);
+        assertInvalidWithMessage(form, "テストケースの期待出力を入力してください");
+    }
+
+    // 件数が足りないときも、期待出力の欠けた行を先に知らせる
+    @Test
+    void createQuestion_testcaseMissingExpectedOutput_checkedBeforeCounts() {
+        QuestionForm form = validForm();
+        form.getTestcases().clear();
+        form.getTestcases().add(testcase("入力だけ", "", true));
+        assertInvalidWithMessage(form, "テストケースの期待出力を入力してください");
     }
 
     @Test

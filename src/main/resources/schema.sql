@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS testcases (
     question_id integer NOT NULL REFERENCES questions (id) ON DELETE CASCADE, -- 問題
     stdin text, -- 標準入力
     expected_output text NOT NULL, -- 想定される標準出力
-    is_sample boolean NOT NULL DEFAULT false, -- サンプルとして問題文に表示するか
+    is_sample boolean NOT NULL DEFAULT false, -- サンプルとして問題文に表示するか。サンプルも採点に使う
     display_order integer NOT NULL, -- 表示順
     UNIQUE (question_id, display_order) -- 同じ問題において同じ表示順を拒否する
 );

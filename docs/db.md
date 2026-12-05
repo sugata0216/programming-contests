@@ -107,7 +107,7 @@
 | question_id | integer | NN | → questions.id（ON DELETE CASCADE） |
 | stdin | text | | 標準入力 |
 | expected_output | text | NN | 期待出力 |
-| is_sample | boolean | NN, 既定 false | 問題文にサンプルとして出すか |
+| is_sample | boolean | NN, 既定 false | 問題文に入力例・出力例として出すか。サンプルも採点に使う |
 | display_order | integer | NN | UNIQUE(question_id, display_order) |
 
 ### model_answers（模範解答）
