@@ -1,22 +1,35 @@
 package com.example.programmingcontests.controller;
 
+import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin/questions")
 public class AdminQuestionController {
     private final QuestionService questionService;
+    private final LanguageService languageService;
     private final UserService userService;
 
-    public AdminQuestionController(QuestionService questionService, UserService userService) {
+    public AdminQuestionController(QuestionService questionService, LanguageService languageService,
+                                   UserService userService) {
         this.questionService = questionService;
+        this.languageService = languageService;
         this.userService = userService;
     }
 
@@ -28,5 +41,43 @@ public class AdminQuestionController {
         model.addAttribute("draftQuestions", questionService.getDraftQuestions(loginUser));
         model.addAttribute("requestedQuestions", questionService.getRequestedQuestions(loginUser));
         return "admin/question-list";
+    }
+
+    @GetMapping("/new")
+    public String newForm(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("questionForm", new QuestionForm());
+        addFormAttributes(loginUser, model);
+        return "admin/question-form";
+    }
+
+    @PostMapping
+    public String create(@AuthenticationPrincipal LoginUserDetails loginUser,
+                         @ModelAttribute QuestionForm questionForm,
+                         Model model, RedirectAttributes redirectAttributes) {
+        try {
+            questionService.createQuestion(questionForm, loginUser);
+        } catch (InvalidQuestionInputException e) {
+            model.addAttribute("errorMessage", e.getMessage());
+            addFormAttributes(loginUser, model);
+            return "admin/question-form";
+        }
+        redirectAttributes.addFlashAttribute("successMessage", "問題を登録しました");
+        return "redirect:/admin/questions";
+    }
+
+    // <img> から読み込まれる。保存した画像を、スクリプトとして解釈されないようにして返す
+    @GetMapping("/images/{name}")
+    public ResponseEntity<byte[]> image(@PathVariable String name) {
+        QuestionImageViewModel image = questionService.getQuestionImage(name);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.getMimetype()))
+                .header("X-Content-Type-Options", "nosniff")
+                .body(image.getContent());
+    }
+
+    private void addFormAttributes(LoginUserDetails loginUser, Model model) {
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        model.addAttribute("difficulties", questionService.getAllDifficulties());
+        model.addAttribute("languages", languageService.getAllLanguages());
     }
 }
