@@ -1,18 +1,73 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.entity.Difficulty;
+import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Question;
+import com.example.programmingcontests.entity.QuestionImage;
+import com.example.programmingcontests.entity.Section;
+import com.example.programmingcontests.entity.Testcase;
+import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.form.ModelAnswerForm;
+import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.form.SectionForm;
+import com.example.programmingcontests.form.TestcaseForm;
+import com.example.programmingcontests.repository.DifficultyRepository;
+import com.example.programmingcontests.repository.LanguageRepository;
+import com.example.programmingcontests.repository.ModelAnswerRepository;
+import com.example.programmingcontests.repository.QuestionImageRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.SectionRepository;
+import com.example.programmingcontests.repository.TestcaseRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.util.ImageFileStorage;
+import com.example.programmingcontests.util.ImageType;
+import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class QuestionService {
-    private final QuestionRepository questionRepository;
+    private static final int NAME_MAX_LENGTH = 255;
+    private static final int TEXT_MAX_LENGTH = 49_999;
+    private static final int IMAGE_MAX_COUNT = 10;
+    private static final int IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
-    public QuestionService(QuestionRepository questionRepository) {
+    private final QuestionRepository questionRepository;
+    private final SectionRepository sectionRepository;
+    private final TestcaseRepository testcaseRepository;
+    private final ModelAnswerRepository modelAnswerRepository;
+    private final QuestionImageRepository questionImageRepository;
+    private final DifficultyRepository difficultyRepository;
+    private final LanguageRepository languageRepository;
+    private final ImageFileStorage imageFileStorage;
+
+    public QuestionService(QuestionRepository questionRepository,
+                           SectionRepository sectionRepository,
+                           TestcaseRepository testcaseRepository,
+                           ModelAnswerRepository modelAnswerRepository,
+                           QuestionImageRepository questionImageRepository,
+                           DifficultyRepository difficultyRepository,
+                           LanguageRepository languageRepository,
+                           ImageFileStorage imageFileStorage) {
         this.questionRepository = questionRepository;
+        this.sectionRepository = sectionRepository;
+        this.testcaseRepository = testcaseRepository;
+        this.modelAnswerRepository = modelAnswerRepository;
+        this.questionImageRepository = questionImageRepository;
+        this.difficultyRepository = difficultyRepository;
+        this.languageRepository = languageRepository;
+        this.imageFileStorage = imageFileStorage;
     }
 
     // 承認済みの問題は、大会運営も管理者もすべて見られる
@@ -34,5 +89,253 @@ public class QuestionService {
             return questionRepository.getRequestedQuestions();
         }
         return questionRepository.getRequestedQuestionsByCreatedUserId(loginUser.getId());
+    }
+
+    public List<Difficulty> getAllDifficulties() {
+        return difficultyRepository.getAllDifficulties();
+    }
+
+    // 入力チェックのあと、問題・セクション・テストケース・模範解答・画像を保存し、作った問題の id を返す
+    @Transactional
+    public int createQuestion(QuestionForm form, LoginUserDetails loginUser) {
+        List<SectionForm> sections = nonEmptySections(form.getSections());
+        List<TestcaseForm> testcases = nonEmptyTestcases(form.getTestcases());
+        List<ModelAnswerForm> modelAnswers = nonEmptyModelAnswers(form.getModelAnswers());
+
+        validateQuestion(form);
+        validateSections(sections);
+        validateTestcases(testcases);
+        validateModelAnswers(modelAnswers);
+        List<ImageData> images = validateImages(form.getImages());
+
+        Question question = new Question();
+        question.setName(form.getName());
+        question.setDifficulty(form.getDifficulty());
+        question.setNotes(form.getNotes());
+        question.setStatement(form.getStatement());
+        question.setExplanationInput(form.getExplanationInput());
+        question.setExplanationOutput(form.getExplanationOutput());
+        question.setCreatedUserId(loginUser.getId());
+        questionRepository.insertQuestion(question);
+        int questionId = question.getId();
+
+        int order = 1;
+        for (SectionForm sectionForm : sections) {
+            Section section = new Section();
+            section.setQuestionId(questionId);
+            section.setName(sectionForm.getName());
+            section.setContent(sectionForm.getContent());
+            section.setDisplayOrder(order++);
+            sectionRepository.insertSection(section);
+        }
+
+        order = 1;
+        for (TestcaseForm testcaseForm : testcases) {
+            Testcase testcase = new Testcase();
+            testcase.setQuestionId(questionId);
+            // 標準入力がなければ NULL
+            testcase.setStdin(isBlank(testcaseForm.getStdin()) ? null : testcaseForm.getStdin());
+            testcase.setExpectedOutput(testcaseForm.getExpectedOutput());
+            testcase.setSample(testcaseForm.isSample());
+            testcase.setDisplayOrder(order++);
+            testcaseRepository.insertTestcase(testcase);
+        }
+
+        for (ModelAnswerForm modelAnswerForm : modelAnswers) {
+            ModelAnswer modelAnswer = new ModelAnswer();
+            modelAnswer.setQuestionId(questionId);
+            modelAnswer.setLanguageId(modelAnswerForm.getLanguageId());
+            modelAnswer.setAnswer(modelAnswerForm.getAnswer());
+            modelAnswer.setCreatedUserId(loginUser.getId());
+            modelAnswerRepository.insertModelAnswer(modelAnswer);
+        }
+
+        saveImages(images, questionId, loginUser);
+        return questionId;
+    }
+
+    public QuestionImageViewModel getQuestionImage(String name) {
+        String message = "画像が見つかりません";
+        try {
+            UUID.fromString(name);
+        } catch (IllegalArgumentException e) {
+            throw new QuestionImageNotFoundException(message);
+        }
+        QuestionImage image = questionImageRepository.getQuestionImageByName(name);
+        if (image == null) {
+            throw new QuestionImageNotFoundException(message);
+        }
+        ImageType type = ImageType.fromMimetype(image.getMimetype())
+                .orElseThrow(() -> new QuestionImageNotFoundException(message));
+        byte[] content = imageFileStorage.load(name + "." + type.getExtension())
+                .orElseThrow(() -> new QuestionImageNotFoundException(message));
+        QuestionImageViewModel viewModel = new QuestionImageViewModel();
+        viewModel.setMimetype(type.getMimetype());
+        viewModel.setContent(content);
+        return viewModel;
+    }
+
+    // 画像の内容と判定した形式。入力チェックで読んだものを、保存で使い回す
+    private record ImageData(String title, byte[] content, ImageType type) {
+    }
+
+    private void saveImages(List<ImageData> images, int questionId, LoginUserDetails loginUser) {
+        List<String> writtenFiles = new ArrayList<>();
+        for (ImageData image : images) {
+            String name = UUID.randomUUID().toString();
+            while (questionImageRepository.existsQuestionImageByName(name)) {
+                name = UUID.randomUUID().toString();
+            }
+            QuestionImage row = new QuestionImage();
+            row.setQuestionId(questionId);
+            row.setName(name);
+            row.setTitle(image.title());
+            row.setMimetype(image.type().getMimetype());
+            row.setCreatedUserId(loginUser.getId());
+            questionImageRepository.insertQuestionImage(row);
+
+            String fileName = name + "." + image.type().getExtension();
+            try {
+                imageFileStorage.save(fileName, image.content());
+            } catch (RuntimeException e) {
+                // 書いたファイルを消してから投げ直す。DB はロールバックに任せる
+                for (String written : writtenFiles) {
+                    try {
+                        imageFileStorage.delete(written);
+                    } catch (RuntimeException deleteError) {
+                        e.addSuppressed(deleteError);
+                    }
+                }
+                throw e;
+            }
+            writtenFiles.add(fileName);
+        }
+    }
+
+    private void validateQuestion(QuestionForm form) {
+        if (isBlank(form.getName())) {
+            throw new InvalidQuestionInputException("問題名を入力してください");
+        }
+        if (length(form.getName()) > NAME_MAX_LENGTH) {
+            throw new InvalidQuestionInputException("問題名は" + NAME_MAX_LENGTH + "文字以内で入力してください");
+        }
+        if (questionRepository.existsQuestionByName(form.getName())) {
+            throw new InvalidQuestionInputException("この問題名はすでに使われています");
+        }
+        if (form.getDifficulty() == null) {
+            throw new InvalidQuestionInputException("難易度を選択してください");
+        }
+        if (difficultyRepository.getDifficultyById(form.getDifficulty()) == null) {
+            throw new InvalidQuestionInputException("選択した難易度が存在しません");
+        }
+        validateText("問題文", form.getStatement());
+        validateText("入力の説明", form.getExplanationInput());
+        validateText("出力の説明", form.getExplanationOutput());
+    }
+
+    private void validateText(String label, String value) {
+        if (isBlank(value)) {
+            throw new InvalidQuestionInputException(label + "を入力してください");
+        }
+        if (length(value) > TEXT_MAX_LENGTH) {
+            throw new InvalidQuestionInputException(label + "は" + TEXT_MAX_LENGTH + "文字以内で入力してください");
+        }
+    }
+
+    private void validateSections(List<SectionForm> sections) {
+        for (SectionForm section : sections) {
+            if (isBlank(section.getName())) {
+                throw new InvalidQuestionInputException("セクションの名前を入力してください");
+            }
+            validateText("セクションの内容", section.getContent());
+        }
+    }
+
+    private void validateTestcases(List<TestcaseForm> testcases) {
+        if (testcases.isEmpty()) {
+            throw new InvalidQuestionInputException("テストケースを1つ以上入力してください");
+        }
+        for (TestcaseForm testcase : testcases) {
+            if (isBlank(testcase.getExpectedOutput())) {
+                throw new InvalidQuestionInputException("テストケースの期待出力を入力してください");
+            }
+        }
+    }
+
+    private void validateModelAnswers(List<ModelAnswerForm> modelAnswers) {
+        if (modelAnswers.isEmpty()) {
+            throw new InvalidQuestionInputException("模範解答を1つ以上入力してください");
+        }
+        Set<Integer> languageIds = new HashSet<>();
+        for (ModelAnswerForm modelAnswer : modelAnswers) {
+            Integer languageId = modelAnswer.getLanguageId();
+            if (languageId == null || languageRepository.getLanguageById(languageId) == null) {
+                throw new InvalidQuestionInputException("模範解答の言語を選択してください");
+            }
+            if (!languageIds.add(languageId)) {
+                throw new InvalidQuestionInputException("同じ言語の模範解答が複数あります。言語ごとに1つにしてください");
+            }
+        }
+    }
+
+    private List<ImageData> validateImages(List<MultipartFile> files) {
+        List<MultipartFile> given = files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
+        if (given.size() > IMAGE_MAX_COUNT) {
+            throw new InvalidQuestionInputException("画像は" + IMAGE_MAX_COUNT + "枚まで登録できます");
+        }
+        List<ImageData> images = new ArrayList<>();
+        for (MultipartFile file : given) {
+            String title = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+            if (file.getSize() > IMAGE_MAX_BYTES) {
+                throw new InvalidQuestionInputException("画像は1枚5MB以内にしてください: " + title);
+            }
+            byte[] content;
+            try {
+                content = file.getBytes();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            ImageType type = imageFileStorage.detectImageType(content)
+                    .orElseThrow(() -> new InvalidQuestionInputException(
+                            "画像は JPEG、PNG、GIF、WebP のいずれかにしてください: " + title));
+            if (length(title) > NAME_MAX_LENGTH) {
+                throw new InvalidQuestionInputException("画像のファイル名は" + NAME_MAX_LENGTH + "文字以内にしてください");
+            }
+            images.add(new ImageData(title, content, type));
+        }
+        return images;
+    }
+
+    // すべて空の行（null を含む）は、送られていないものとして取り除く
+    private List<SectionForm> nonEmptySections(List<SectionForm> sections) {
+        return sections.stream()
+                .filter(Objects::nonNull)
+                .filter(s -> !(isBlank(s.getName()) && isBlank(s.getContent())))
+                .toList();
+    }
+
+    private List<TestcaseForm> nonEmptyTestcases(List<TestcaseForm> testcases) {
+        return testcases.stream()
+                .filter(Objects::nonNull)
+                .filter(t -> !(isBlank(t.getStdin()) && isBlank(t.getExpectedOutput())))
+                .toList();
+    }
+
+    private List<ModelAnswerForm> nonEmptyModelAnswers(List<ModelAnswerForm> modelAnswers) {
+        return modelAnswers.stream()
+                .filter(Objects::nonNull)
+                .filter(m -> !isBlank(m.getAnswer()))
+                .toList();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // PostgreSQL の char_length に合わせ、コードポイントで数える
+    private int length(String value) {
+        return value.codePointCount(0, value.length());
     }
 }

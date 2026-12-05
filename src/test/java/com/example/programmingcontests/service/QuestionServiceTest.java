@@ -1,26 +1,86 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.entity.Difficulty;
+import com.example.programmingcontests.entity.Language;
+import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Question;
+import com.example.programmingcontests.entity.QuestionImage;
+import com.example.programmingcontests.entity.Section;
+import com.example.programmingcontests.entity.Testcase;
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.form.ModelAnswerForm;
+import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.form.SectionForm;
+import com.example.programmingcontests.form.TestcaseForm;
+import com.example.programmingcontests.repository.DifficultyRepository;
+import com.example.programmingcontests.repository.LanguageRepository;
+import com.example.programmingcontests.repository.ModelAnswerRepository;
+import com.example.programmingcontests.repository.QuestionImageRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.SectionRepository;
+import com.example.programmingcontests.repository.TestcaseRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.util.ImageFileStorage;
+import com.example.programmingcontests.util.ImageType;
+import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.mock.web.MockMultipartFile;
 
+import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class QuestionServiceTest {
+    private static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+
     private QuestionRepository questionRepository;
+    private SectionRepository sectionRepository;
+    private TestcaseRepository testcaseRepository;
+    private ModelAnswerRepository modelAnswerRepository;
+    private QuestionImageRepository questionImageRepository;
+    private DifficultyRepository difficultyRepository;
+    private LanguageRepository languageRepository;
+    private ImageFileStorage imageFileStorage;
     private QuestionService questionService;
 
     @BeforeEach
     void setUp() {
         questionRepository = mock(QuestionRepository.class);
-        questionService = new QuestionService(questionRepository);
+        sectionRepository = mock(SectionRepository.class);
+        testcaseRepository = mock(TestcaseRepository.class);
+        modelAnswerRepository = mock(ModelAnswerRepository.class);
+        questionImageRepository = mock(QuestionImageRepository.class);
+        difficultyRepository = mock(DifficultyRepository.class);
+        languageRepository = mock(LanguageRepository.class);
+        imageFileStorage = mock(ImageFileStorage.class);
+        questionService = new QuestionService(questionRepository, sectionRepository, testcaseRepository,
+                modelAnswerRepository, questionImageRepository, difficultyRepository, languageRepository,
+                imageFileStorage);
+
+        when(difficultyRepository.getDifficultyById(1)).thenReturn(new Difficulty());
+        when(languageRepository.getLanguageById(1)).thenReturn(new Language());
+        when(languageRepository.getLanguageById(2)).thenReturn(new Language());
+        doAnswer(invocation -> {
+            Question question = invocation.getArgument(0);
+            question.setId(10);
+            return null;
+        }).when(questionRepository).insertQuestion(any(Question.class));
+        when(imageFileStorage.detectImageType(any(byte[].class))).thenAnswer(invocation -> {
+            byte[] content = invocation.getArgument(0);
+            return content.length > 0 && content[0] == (byte) 0x89 ? Optional.of(ImageType.PNG) : Optional.empty();
+        });
     }
 
     private LoginUserDetails admin() {
@@ -79,5 +139,390 @@ class QuestionServiceTest {
 
         assertSame(questions, questionService.getRequestedQuestions(organizer()));
         verify(questionRepository, never()).getRequestedQuestions();
+    }
+
+    private QuestionForm validForm() {
+        QuestionForm form = new QuestionForm();
+        form.setName("問題1");
+        form.setDifficulty(1);
+        form.setNotes("備考");
+        form.setStatement("問題文");
+        form.setExplanationInput("入力の説明");
+        form.setExplanationOutput("出力の説明");
+        form.getSections().add(section("名前", "内容"));
+        form.getTestcases().add(testcase("1 2", "3", false));
+        form.getModelAnswers().add(modelAnswer(1, "print(3)"));
+        return form;
+    }
+
+    private SectionForm section(String name, String content) {
+        SectionForm section = new SectionForm();
+        section.setName(name);
+        section.setContent(content);
+        return section;
+    }
+
+    private TestcaseForm testcase(String stdin, String expectedOutput, boolean sample) {
+        TestcaseForm testcase = new TestcaseForm();
+        testcase.setStdin(stdin);
+        testcase.setExpectedOutput(expectedOutput);
+        testcase.setSample(sample);
+        return testcase;
+    }
+
+    private ModelAnswerForm modelAnswer(Integer languageId, String answer) {
+        ModelAnswerForm modelAnswer = new ModelAnswerForm();
+        modelAnswer.setLanguageId(languageId);
+        modelAnswer.setAnswer(answer);
+        return modelAnswer;
+    }
+
+    private MockMultipartFile png(String fileName) {
+        return new MockMultipartFile("images", fileName, "image/png", PNG);
+    }
+
+    private void assertInvalid(QuestionForm form) {
+        assertThrows(InvalidQuestionInputException.class, () -> questionService.createQuestion(form, admin()));
+        verify(questionRepository, never()).insertQuestion(any());
+    }
+
+    @Test
+    void createQuestion_valid_savesAllRowsInOrder() {
+        assertEquals(10, questionService.createQuestion(validForm(), organizer()));
+
+        InOrder inOrder = inOrder(questionRepository, sectionRepository, testcaseRepository, modelAnswerRepository);
+        ArgumentCaptor<Question> question = ArgumentCaptor.forClass(Question.class);
+        ArgumentCaptor<Section> section = ArgumentCaptor.forClass(Section.class);
+        ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
+        ArgumentCaptor<ModelAnswer> modelAnswer = ArgumentCaptor.forClass(ModelAnswer.class);
+        inOrder.verify(questionRepository).insertQuestion(question.capture());
+        inOrder.verify(sectionRepository).insertSection(section.capture());
+        inOrder.verify(testcaseRepository).insertTestcase(testcase.capture());
+        inOrder.verify(modelAnswerRepository).insertModelAnswer(modelAnswer.capture());
+        assertEquals(2, question.getValue().getCreatedUserId());
+        assertEquals(10, section.getValue().getQuestionId());
+        assertEquals(1, section.getValue().getDisplayOrder());
+        assertEquals(10, testcase.getValue().getQuestionId());
+        assertEquals(1, testcase.getValue().getDisplayOrder());
+        assertEquals(10, modelAnswer.getValue().getQuestionId());
+        assertEquals(2, modelAnswer.getValue().getCreatedUserId());
+    }
+
+    @Test
+    void createQuestion_blankName_throws() {
+        QuestionForm form = validForm();
+        form.setName("  ");
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_nameTooLong_throws() {
+        QuestionForm form = validForm();
+        form.setName("a".repeat(256));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_name255_ok() {
+        QuestionForm form = validForm();
+        form.setName("a".repeat(255));
+        assertEquals(10, questionService.createQuestion(form, admin()));
+    }
+
+    @Test
+    void createQuestion_duplicateName_throws() {
+        when(questionRepository.existsQuestionByName("問題1")).thenReturn(true);
+        assertInvalid(validForm());
+    }
+
+    @Test
+    void createQuestion_noDifficulty_throws() {
+        QuestionForm form = validForm();
+        form.setDifficulty(null);
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_unknownDifficulty_throws() {
+        QuestionForm form = validForm();
+        form.setDifficulty(99);
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_blankStatement_throws() {
+        QuestionForm form = validForm();
+        form.setStatement("");
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_statementTooLong_throws() {
+        QuestionForm form = validForm();
+        form.setStatement("a".repeat(50_000));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_statement49999_ok() {
+        QuestionForm form = validForm();
+        form.setStatement("a".repeat(49_999));
+        assertEquals(10, questionService.createQuestion(form, admin()));
+    }
+
+    @Test
+    void createQuestion_statementCountsCodePoints_ok() {
+        QuestionForm form = validForm();
+        form.setStatement("𠮷".repeat(49_999));
+        assertEquals(10, questionService.createQuestion(form, admin()));
+    }
+
+    @Test
+    void createQuestion_blankExplanationInput_throws() {
+        QuestionForm form = validForm();
+        form.setExplanationInput(" ");
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_blankExplanationOutput_throws() {
+        QuestionForm form = validForm();
+        form.setExplanationOutput(null);
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_noSections_ok() {
+        QuestionForm form = validForm();
+        form.getSections().clear();
+        assertEquals(10, questionService.createQuestion(form, admin()));
+        verify(sectionRepository, never()).insertSection(any());
+    }
+
+    @Test
+    void createQuestion_sectionMissingContent_throws() {
+        QuestionForm form = validForm();
+        form.getSections().add(section("名前だけ", ""));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_noTestcases_throws() {
+        QuestionForm form = validForm();
+        form.getTestcases().clear();
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_testcaseMissingExpectedOutput_throws() {
+        QuestionForm form = validForm();
+        form.getTestcases().add(testcase("入力だけ", "", false));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_testcaseBlankStdin_ok() {
+        QuestionForm form = validForm();
+        form.getTestcases().clear();
+        form.getTestcases().add(testcase("", "出力", false));
+        assertEquals(10, questionService.createQuestion(form, admin()));
+        verify(testcaseRepository).insertTestcase(any(Testcase.class));
+    }
+
+    @Test
+    void createQuestion_noModelAnswers_throws() {
+        QuestionForm form = validForm();
+        form.getModelAnswers().clear();
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_unknownLanguage_throws() {
+        QuestionForm form = validForm();
+        form.getModelAnswers().add(modelAnswer(99, "code"));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_duplicateLanguage_throws() {
+        QuestionForm form = validForm();
+        form.getModelAnswers().add(modelAnswer(1, "another"));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_blankRowsAreIgnored() {
+        QuestionForm form = validForm();
+        form.getSections().add(section("", " "));
+        form.getTestcases().add(testcase("", "", true));
+        form.getTestcases().add(testcase("2 3", "5", false));
+        form.getModelAnswers().add(modelAnswer(2, ""));
+
+        assertEquals(10, questionService.createQuestion(form, admin()));
+
+        verify(sectionRepository, times(1)).insertSection(any());
+        verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
+        ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
+        verify(testcaseRepository, times(2)).insertTestcase(testcase.capture());
+        assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
+        assertEquals(2, testcase.getAllValues().get(1).getDisplayOrder());
+    }
+
+    @Test
+    void createQuestion_nullRowsAreIgnored() {
+        QuestionForm form = validForm();
+        form.getSections().add(null);
+        form.getTestcases().add(null);
+        form.getModelAnswers().add(null);
+
+        assertEquals(10, questionService.createQuestion(form, admin()));
+
+        verify(sectionRepository, times(1)).insertSection(any());
+        verify(testcaseRepository, times(1)).insertTestcase(any());
+        verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
+    }
+
+    @Test
+    void createQuestion_withImage_savesRowThenFile() {
+        when(questionImageRepository.existsQuestionImageByName(anyString())).thenReturn(true, false);
+        QuestionForm form = validForm();
+        form.getImages().add(png("図.png"));
+
+        questionService.createQuestion(form, admin());
+
+        verify(questionImageRepository, times(2)).existsQuestionImageByName(anyString());
+        ArgumentCaptor<QuestionImage> image = ArgumentCaptor.forClass(QuestionImage.class);
+        InOrder inOrder = inOrder(questionImageRepository, imageFileStorage);
+        inOrder.verify(questionImageRepository).insertQuestionImage(image.capture());
+        inOrder.verify(imageFileStorage).save(eq(image.getValue().getName() + ".png"), eq(PNG));
+        assertEquals("図.png", image.getValue().getTitle());
+        assertEquals("image/png", image.getValue().getMimetype());
+        assertEquals(10, image.getValue().getQuestionId());
+    }
+
+    @Test
+    void createQuestion_emptyFileIsIgnored() {
+        QuestionForm form = validForm();
+        form.getImages().add(new MockMultipartFile("images", "", "application/octet-stream", new byte[0]));
+
+        assertEquals(10, questionService.createQuestion(form, admin()));
+
+        verify(questionImageRepository, never()).insertQuestionImage(any());
+        verify(imageFileStorage, never()).save(anyString(), any());
+    }
+
+    @Test
+    void createQuestion_elevenImages_throws() {
+        QuestionForm form = validForm();
+        for (int i = 0; i < 11; i++) {
+            form.getImages().add(png("a" + i + ".png"));
+        }
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_tenImages_ok() {
+        QuestionForm form = validForm();
+        for (int i = 0; i < 10; i++) {
+            form.getImages().add(png("a" + i + ".png"));
+        }
+        assertEquals(10, questionService.createQuestion(form, admin()));
+        verify(imageFileStorage, times(10)).save(anyString(), any());
+    }
+
+    private MockMultipartFile pngOfSize(int size) {
+        byte[] content = new byte[size];
+        System.arraycopy(PNG, 0, content, 0, PNG.length);
+        return new MockMultipartFile("images", "big.png", "image/png", content);
+    }
+
+    @Test
+    void createQuestion_imageOver5MB_throws() {
+        QuestionForm form = validForm();
+        form.getImages().add(pngOfSize(5 * 1024 * 1024 + 1));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_image5MB_ok() {
+        QuestionForm form = validForm();
+        form.getImages().add(pngOfSize(5 * 1024 * 1024));
+        assertEquals(10, questionService.createQuestion(form, admin()));
+    }
+
+    @Test
+    void createQuestion_nonImageFile_throws() {
+        QuestionForm form = validForm();
+        form.getImages().add(new MockMultipartFile("images", "a.txt", "image/png", "text".getBytes()));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_imageTitleTooLong_throws() {
+        QuestionForm form = validForm();
+        form.getImages().add(png("a".repeat(252) + ".png"));
+        assertInvalid(form);
+    }
+
+    @Test
+    void createQuestion_writeFails_deletesWrittenFilesAndThrows() {
+        QuestionForm form = validForm();
+        form.getImages().add(png("1.png"));
+        form.getImages().add(png("2.png"));
+        UncheckedIOException failure = new UncheckedIOException(new java.io.IOException("disk full"));
+        doNothing().doThrow(failure).when(imageFileStorage).save(anyString(), any());
+
+        UncheckedIOException thrown = assertThrows(UncheckedIOException.class,
+                () -> questionService.createQuestion(form, admin()));
+
+        assertSame(failure, thrown);
+        ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
+        verify(imageFileStorage, times(2)).save(saved.capture(), any());
+        verify(imageFileStorage, times(1)).delete(saved.getAllValues().get(0));
+        verify(imageFileStorage, never()).delete(saved.getAllValues().get(1));
+    }
+
+    @Test
+    void getQuestionImage_returnsBytesAndMimetype() {
+        String name = "123e4567-e89b-12d3-a456-426614174000";
+        QuestionImage image = new QuestionImage();
+        image.setMimetype("image/png");
+        when(questionImageRepository.getQuestionImageByName(name)).thenReturn(image);
+        when(imageFileStorage.load(name + ".png")).thenReturn(Optional.of(PNG));
+
+        QuestionImageViewModel result = questionService.getQuestionImage(name);
+
+        assertEquals("image/png", result.getMimetype());
+        assertArrayEquals(PNG, result.getContent());
+    }
+
+    @Test
+    void getQuestionImage_invalidUuid_throwsNotFound() {
+        assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage("abc"));
+        verifyNoInteractions(questionImageRepository);
+    }
+
+    @Test
+    void getQuestionImage_noRow_throwsNotFound() {
+        String name = "123e4567-e89b-12d3-a456-426614174000";
+        when(questionImageRepository.getQuestionImageByName(name)).thenReturn(null);
+        assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage(name));
+    }
+
+    @Test
+    void getQuestionImage_noFile_throwsNotFound() {
+        String name = "123e4567-e89b-12d3-a456-426614174000";
+        QuestionImage image = new QuestionImage();
+        image.setMimetype("image/png");
+        when(questionImageRepository.getQuestionImageByName(name)).thenReturn(image);
+        when(imageFileStorage.load(name + ".png")).thenReturn(Optional.empty());
+        assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage(name));
+    }
+
+    @Test
+    void getAllDifficulties_returnsRepositoryResult() {
+        List<Difficulty> difficulties = List.of(new Difficulty());
+        when(difficultyRepository.getAllDifficulties()).thenReturn(difficulties);
+        assertSame(difficulties, questionService.getAllDifficulties());
     }
 }
