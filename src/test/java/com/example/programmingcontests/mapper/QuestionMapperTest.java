@@ -14,7 +14,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-// PostgreSQL のテスト専用 DB に対して実行する。各テストはロールバックされる
+// PG* の環境変数で指定した PostgreSQL に対して実行する。各テストはロールバックされる
 @MybatisTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
