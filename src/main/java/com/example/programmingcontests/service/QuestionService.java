@@ -181,34 +181,34 @@ public class QuestionService {
 
     private void saveImages(List<ImageData> images, int questionId, LoginUserDetails loginUser) {
         List<String> writtenFiles = new ArrayList<>();
-        for (ImageData image : images) {
-            String name = UUID.randomUUID().toString();
-            while (questionImageRepository.existsQuestionImageByName(name)) {
-                name = UUID.randomUUID().toString();
-            }
-            QuestionImage row = new QuestionImage();
-            row.setQuestionId(questionId);
-            row.setName(name);
-            row.setTitle(image.title());
-            row.setMimetype(image.type().getMimetype());
-            row.setCreatedUserId(loginUser.getId());
-            questionImageRepository.insertQuestionImage(row);
-
-            String fileName = name + "." + image.type().getExtension();
-            try {
-                imageFileStorage.save(fileName, image.content());
-            } catch (RuntimeException e) {
-                // 書いたファイルを消してから投げ直す。DB はロールバックに任せる
-                for (String written : writtenFiles) {
-                    try {
-                        imageFileStorage.delete(written);
-                    } catch (RuntimeException deleteError) {
-                        e.addSuppressed(deleteError);
-                    }
+        try {
+            for (ImageData image : images) {
+                String name = UUID.randomUUID().toString();
+                while (questionImageRepository.existsQuestionImageByName(name)) {
+                    name = UUID.randomUUID().toString();
                 }
-                throw e;
+                QuestionImage row = new QuestionImage();
+                row.setQuestionId(questionId);
+                row.setName(name);
+                row.setTitle(image.title());
+                row.setMimetype(image.type().getMimetype());
+                row.setCreatedUserId(loginUser.getId());
+                questionImageRepository.insertQuestionImage(row);
+
+                String fileName = name + "." + image.type().getExtension();
+                imageFileStorage.save(fileName, image.content());
+                writtenFiles.add(fileName);
             }
-            writtenFiles.add(fileName);
+        } catch (RuntimeException e) {
+            // 書いたファイルを消してから投げ直す。DB はロールバックに任せる
+            for (String written : writtenFiles) {
+                try {
+                    imageFileStorage.delete(written);
+                } catch (RuntimeException deleteError) {
+                    e.addSuppressed(deleteError);
+                }
+            }
+            throw e;
         }
     }
 

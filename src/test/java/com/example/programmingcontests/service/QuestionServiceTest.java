@@ -372,14 +372,20 @@ class QuestionServiceTest {
     void createQuestion_nullRowsAreIgnored() {
         QuestionForm form = validForm();
         form.getSections().add(null);
+        form.getSections().add(section("名前2", "内容2"));
         form.getTestcases().add(null);
+        form.getTestcases().add(testcase("2 3", "5", false));
         form.getModelAnswers().add(null);
+        form.getModelAnswers().add(modelAnswer(2, "code"));
 
         assertEquals(10, questionService.createQuestion(form, admin()));
 
-        verify(sectionRepository, times(1)).insertSection(any());
-        verify(testcaseRepository, times(1)).insertTestcase(any());
-        verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
+        verify(sectionRepository, times(2)).insertSection(any());
+        ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
+        verify(testcaseRepository, times(2)).insertTestcase(testcase.capture());
+        assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
+        assertEquals(2, testcase.getAllValues().get(1).getDisplayOrder());
+        verify(modelAnswerRepository, times(2)).insertModelAnswer(any());
     }
 
     @Test
@@ -390,11 +396,15 @@ class QuestionServiceTest {
 
         questionService.createQuestion(form, admin());
 
-        verify(questionImageRepository, times(2)).existsQuestionImageByName(anyString());
+        ArgumentCaptor<String> checked = ArgumentCaptor.forClass(String.class);
+        verify(questionImageRepository, times(2)).existsQuestionImageByName(checked.capture());
+        assertNotEquals(checked.getAllValues().get(0), checked.getAllValues().get(1));
+        String second = checked.getAllValues().get(1);
         ArgumentCaptor<QuestionImage> image = ArgumentCaptor.forClass(QuestionImage.class);
         InOrder inOrder = inOrder(questionImageRepository, imageFileStorage);
         inOrder.verify(questionImageRepository).insertQuestionImage(image.capture());
         inOrder.verify(imageFileStorage).save(eq(image.getValue().getName() + ".png"), eq(PNG));
+        assertEquals(second, image.getValue().getName());
         assertEquals("図.png", image.getValue().getTitle());
         assertEquals("image/png", image.getValue().getMimetype());
         assertEquals(10, image.getValue().getQuestionId());
@@ -480,6 +490,23 @@ class QuestionServiceTest {
         verify(imageFileStorage, times(2)).save(saved.capture(), any());
         verify(imageFileStorage, times(1)).delete(saved.getAllValues().get(0));
         verify(imageFileStorage, never()).delete(saved.getAllValues().get(1));
+    }
+
+    @Test
+    void createQuestion_insertImageFailsAfterWrite_deletesWrittenFiles() {
+        QuestionForm form = validForm();
+        form.getImages().add(png("1.png"));
+        form.getImages().add(png("2.png"));
+        RuntimeException failure = new RuntimeException("insert failed");
+        doNothing().doThrow(failure).when(questionImageRepository).insertQuestionImage(any());
+
+        RuntimeException thrown = assertThrows(RuntimeException.class,
+                () -> questionService.createQuestion(form, admin()));
+
+        assertSame(failure, thrown);
+        ArgumentCaptor<String> saved = ArgumentCaptor.forClass(String.class);
+        verify(imageFileStorage, times(1)).save(saved.capture(), any());
+        verify(imageFileStorage, times(1)).delete(saved.getValue());
     }
 
     @Test
