@@ -157,7 +157,9 @@ public class QuestionService {
     public QuestionImageViewModel getQuestionImage(String name) {
         String message = "画像が見つかりません";
         try {
-            UUID.fromString(name);
+            if (!UUID.fromString(name).toString().equals(name)) {
+                throw new QuestionImageNotFoundException(message);
+            }
         } catch (IllegalArgumentException e) {
             throw new QuestionImageNotFoundException(message);
         }

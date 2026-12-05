@@ -530,6 +530,19 @@ class QuestionServiceTest {
     }
 
     @Test
+    void getQuestionImage_nonCanonicalUuid_throwsNotFound() {
+        assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage("1-1-1-1-1"));
+        verifyNoInteractions(questionImageRepository);
+    }
+
+    @Test
+    void getQuestionImage_uppercaseUuid_throwsNotFound() {
+        assertThrows(QuestionImageNotFoundException.class,
+                () -> questionService.getQuestionImage("123E4567-E89B-12D3-A456-426614174000"));
+        verifyNoInteractions(questionImageRepository);
+    }
+
+    @Test
     void getQuestionImage_noRow_throwsNotFound() {
         String name = "123e4567-e89b-12d3-a456-426614174000";
         when(questionImageRepository.getQuestionImageByName(name)).thenReturn(null);
