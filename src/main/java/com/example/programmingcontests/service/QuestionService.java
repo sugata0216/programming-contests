@@ -1,6 +1,5 @@
 package com.example.programmingcontests.service;
 
-import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.QuestionImage;
