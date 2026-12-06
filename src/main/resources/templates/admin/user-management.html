@@ -37,6 +37,8 @@
             </dl>
         </section>
 
+        <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
         <div class="user-table-wrapper">
             <table class="user-table">
                 <thead>
@@ -48,43 +50,41 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr>
+                    <tr th:each="u : ${users}">
                         <td>
-                            <span class="user-table__name">空条 承太郎</span>
-                            <span class="user-table__self">あなた</span>
+                            <span class="user-table__name" th:text="${u.name}">空条 承太郎</span>
+                            <span class="user-table__self" th:if="${u.self}">あなた</span>
                         </td>
-                        <td>j.kujo.desi27@morijyobi.ac.jp</td>
-                        <td><span class="role-badge role-badge--admin">管理者</span></td>
+                        <td th:text="${u.mail}">j.kujo.desi27@morijyobi.ac.jp</td>
+                        <td><span class="role-badge" th:text="${u.roleLabel}"
+                                th:classappend="${u.role == 'ADMIN'} ? 'role-badge--admin' : (${u.role == 'ORGANIZER'} ? 'role-badge--organizer' : '')">管理者</span></td>
                         <td>
-                            <div class="role-change">
-                                <label class="visually-hidden" for="sample-role">空条 承太郎のロール</label>
-                                <select id="sample-role" disabled>
-                                    <option selected>管理者</option>
-                                    <option>大会運営</option>
-                                    <option>利用者</option>
-                                </select>
-                                <button type="button" disabled>変更</button>
-                            </div>
-                            <p class="user-table__notice">自分自身のロールは変更できません。</p>
+                            <form th:if="${!u.self}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post">
+                                <div class="role-change">
+                                    <label class="visually-hidden" th:for="|role-${u.id}|" th:text="|${u.name}のロール|">花京 院典明のロール</label>
+                                    <select name="role" th:id="|role-${u.id}|">
+                                        <option value="admin" th:selected="${u.role == 'ADMIN'}">管理者</option>
+                                        <option value="organizer" th:selected="${u.role == 'ORGANIZER'}">大会運営</option>
+                                        <option value="user" th:selected="${u.role == 'USER'}">利用者</option>
+                                    </select>
+                                    <button type="submit">変更</button>
+                                </div>
+                            </form>
+                            <th:block th:if="${u.self}">
+                                <div class="role-change">
+                                    <label class="visually-hidden" th:for="|role-${u.id}|" th:text="|${u.name}のロール|">空条 承太郎のロール</label>
+                                    <select th:id="|role-${u.id}|" disabled>
+                                        <option th:selected="${u.role == 'ADMIN'}">管理者</option>
+                                        <option th:selected="${u.role == 'ORGANIZER'}">大会運営</option>
+                                        <option th:selected="${u.role == 'USER'}">利用者</option>
+                                    </select>
+                                    <button type="button" disabled>変更</button>
+                                </div>
+                                <p class="user-table__notice">自分自身のロールは変更できません。</p>
+                            </th:block>
                         </td>
                     </tr>
                 </tbody>
-                <tr>
-                    <td><span class="user-table__name">花京 院典明</span></td>
-                    <td>i.kakyo.sys27@morijyobi.ac.jp </td>
-                    <td><span class="role-badge role-badge--organizer">大会運営</span></td>
-                    <td>
-                        <div class="role-change">
-                            <label class="visually-hidden" for="sample-role-2">花京 院典明のロール</label>
-                            <select id="sample-role-2">
-                                <option>管理者</option>
-                                <option selected>大会運営</option>
-                                <option>利用者</option>
-                            </select>
-                            <button type="button">変更</button>
-                        </div>
-                    </td>
-                </tr>
             </table>
         </div>
 

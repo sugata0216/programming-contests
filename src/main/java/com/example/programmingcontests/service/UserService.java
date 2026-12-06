@@ -20,8 +20,20 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
-    public List<User> getAllUsers() {
-        return userRepository.getAllUsers();
+    // 全ユーザーを一覧に表示するための値に詰め替える
+    // loginUserId は絞り込みには使わず、本人の行に self = true の印を付けるためだけに使う
+    public List<UserViewModel> getAllUserViewModels(int loginUserId) {
+        return userRepository.getAllUsers().stream().map(user -> {
+            UserViewModel viewModel = new UserViewModel();
+            viewModel.setId(user.getId());
+            viewModel.setMail(user.getMail());
+            viewModel.setName(user.getName());
+            String role = user.isAdmin() ? "ADMIN" : user.isOrganizer() ? "ORGANIZER" : "USER";
+            viewModel.setRole(role);
+            viewModel.setRoleLabel(toRoleLabel(role));
+            viewModel.setSelf(user.getId() == loginUserId);
+            return viewModel;
+        }).toList();
     }
 
     // ロールは3つから1つ。管理者と大会運営は兼ねない
@@ -53,11 +65,15 @@ public class UserService {
         UserViewModel viewModel = new UserViewModel();
         viewModel.setName(loginUser.getName());
         viewModel.setRole(loginUser.getRole());
-        switch (loginUser.getRole()) {
-            case "ADMIN" -> viewModel.setRoleLabel("管理者");
-            case "ORGANIZER" -> viewModel.setRoleLabel("大会運営");
-            default -> viewModel.setRoleLabel("利用者");
-        }
+        viewModel.setRoleLabel(toRoleLabel(loginUser.getRole()));
         return viewModel;
+    }
+
+    private String toRoleLabel(String role) {
+        return switch (role) {
+            case "ADMIN" -> "管理者";
+            case "ORGANIZER" -> "大会運営";
+            default -> "利用者";
+        };
     }
 }
