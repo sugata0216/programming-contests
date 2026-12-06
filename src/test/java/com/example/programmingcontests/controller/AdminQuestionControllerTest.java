@@ -1,14 +1,26 @@
 package com.example.programmingcontests.controller;
 
+import com.example.programmingcontests.entity.Difficulty;
+import com.example.programmingcontests.entity.Language;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
+import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
+import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.service.DifficultyService;
+import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mock.web.MockMultipartFile;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -18,25 +30,40 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = AdminQuestionController.class)
-@Import({SecurityConfig.class, LoginUserDetailsService.class})
+@Import({SecurityConfig.class, LoginUserDetailsService.class, QuestionImageNotFoundExceptionHandler.class,
+        InvalidQuestionInputExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private QuestionService questionService;
+
+    @MockitoBean
+    private DifficultyService difficultyService;
+
+    @MockitoBean
+    private LanguageService languageService;
 
     @MockitoBean
     private UserService userService;
@@ -114,5 +141,164 @@ class AdminQuestionControllerTest {
         mockMvc.perform(get("/admin/questions"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(result -> assertTrue(result.getResponse().getRedirectedUrl().endsWith("/login")));
+    }
+
+    @Test
+    void newForm_organizer_showsForm() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
+        List<Difficulty> difficulties = List.of(new Difficulty());
+        List<Language> languages = List.of(new Language());
+        when(difficultyService.getAllDifficulties()).thenReturn(difficulties);
+        when(languageService.getAllLanguages()).thenReturn(languages);
+
+        mockMvc.perform(get("/admin/questions/new").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/question-form"))
+                .andExpect(model().attributeExists("questionForm"))
+                .andExpect(model().attribute("difficulties", difficulties))
+                .andExpect(model().attribute("languages", languages))
+                .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    @Test
+    void newForm_user_isForbidden() throws Exception {
+        mockMvc.perform(get("/admin/questions/new").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void create_valid_redirectsToListWithMessage() throws Exception {
+        when(questionService.createQuestion(any(), any())).thenReturn(10);
+        byte[] bytes = {1, 2, 3};
+
+        mockMvc.perform(multipart("/admin/questions")
+                        .file(new MockMultipartFile("images", "a.png", "image/png", bytes))
+                        .param("name", "問題A")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(view().name("redirect:/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "問題を登録しました"));
+
+        ArgumentCaptor<QuestionForm> captor = ArgumentCaptor.forClass(QuestionForm.class);
+        verify(questionService).createQuestion(captor.capture(), argThat(u -> u != null && u.getId() == 2));
+        assertEquals("問題A", captor.getValue().getName());
+        assertEquals("a.png", captor.getValue().getImages().get(0).getOriginalFilename());
+    }
+
+    @Test
+    void create_bindsIndexedRows() throws Exception {
+        when(questionService.createQuestion(any(), any())).thenReturn(10);
+
+        mockMvc.perform(multipart("/admin/questions")
+                        .param("sections[0].name", "制約")
+                        .param("testcases[0].expectedOutput", "6")
+                        .param("testcases[0].sample", "true")
+                        .param("modelAnswers[0].languageId", "1")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection());
+
+        ArgumentCaptor<QuestionForm> captor = ArgumentCaptor.forClass(QuestionForm.class);
+        verify(questionService).createQuestion(captor.capture(), any());
+        QuestionForm form = captor.getValue();
+        assertEquals("制約", form.getSections().get(0).getName());
+        assertEquals("6", form.getTestcases().get(0).getExpectedOutput());
+        assertTrue(form.getTestcases().get(0).isSample());
+        assertEquals(1, form.getModelAnswers().get(0).getLanguageId());
+    }
+
+    @Test
+    void create_invalid_redirectsToFormWithErrorAndInput() throws Exception {
+        when(questionService.createQuestion(any(), any()))
+                .thenThrow(new InvalidQuestionInputException("問題名を入力してください"));
+
+        mockMvc.perform(multipart("/admin/questions")
+                        .file(new MockMultipartFile("images", "a.png", "image/png", new byte[]{1, 2, 3}))
+                        .param("statement", "入力した問題文")
+                        .param("sections[0].name", "制約")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions/new"))
+                .andExpect(flash().attribute("errorMessage", "問題名を入力してください"))
+                .andExpect(flash().attribute("questionForm", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.hasProperty("statement", org.hamcrest.Matchers.is("入力した問題文")),
+                        org.hamcrest.Matchers.hasProperty("sections", org.hamcrest.Matchers.hasItem(
+                                org.hamcrest.Matchers.hasProperty("name", org.hamcrest.Matchers.is("制約")))),
+                        org.hamcrest.Matchers.hasProperty("images", org.hamcrest.Matchers.empty()))));
+    }
+
+    @Test
+    void newForm_withFlashedForm_keepsInput() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
+        List<Difficulty> difficulties = List.of(new Difficulty());
+        List<Language> languages = List.of(new Language());
+        when(difficultyService.getAllDifficulties()).thenReturn(difficulties);
+        when(languageService.getAllLanguages()).thenReturn(languages);
+        QuestionForm form = new QuestionForm();
+        form.setStatement("入力した問題文");
+
+        mockMvc.perform(get("/admin/questions/new")
+                        .flashAttr("questionForm", form)
+                        .flashAttr("errorMessage", "x")
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/question-form"))
+                .andExpect(model().attribute("questionForm", org.hamcrest.Matchers.sameInstance(form)))
+                .andExpect(model().attribute("errorMessage", "x"))
+                .andExpect(model().attribute("difficulties", difficulties))
+                .andExpect(model().attribute("languages", languages))
+                .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    @Test
+    void create_withoutCsrf_isForbidden() throws Exception {
+        mockMvc.perform(multipart("/admin/questions")
+                        .param("name", "問題A")
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void create_user_isForbidden() throws Exception {
+        mockMvc.perform(multipart("/admin/questions")
+                        .param("name", "問題A")
+                        .with(csrf())
+                        .with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void image_returnsBytesWithContentType() throws Exception {
+        byte[] bytes = {9, 8, 7};
+        QuestionImageViewModel image = new QuestionImageViewModel();
+        image.setMimetype("image/png");
+        image.setContent(bytes);
+        when(questionService.getQuestionImage("abc")).thenReturn(image);
+
+        mockMvc.perform(get("/admin/questions/images/abc").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/png"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(result -> assertArrayEquals(bytes, result.getResponse().getContentAsByteArray()));
+    }
+
+    @Test
+    void image_invalidUuid_returns404() throws Exception {
+        when(questionService.getQuestionImage("abc")).thenThrow(new QuestionImageNotFoundException("画像が見つかりません"));
+
+        mockMvc.perform(get("/admin/questions/images/abc").with(user(loginUser(2, false, true))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void image_user_isForbidden() throws Exception {
+        mockMvc.perform(get("/admin/questions/images/abc").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
     }
 }

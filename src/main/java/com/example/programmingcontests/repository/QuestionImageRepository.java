@@ -1,0 +1,26 @@
+package com.example.programmingcontests.repository;
+
+import com.example.programmingcontests.entity.QuestionImage;
+import com.example.programmingcontests.mapper.QuestionImageMapper;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class QuestionImageRepository {
+    private final QuestionImageMapper questionImageMapper;
+
+    public QuestionImageRepository(QuestionImageMapper questionImageMapper) {
+        this.questionImageMapper = questionImageMapper;
+    }
+
+    public void insertQuestionImage(QuestionImage image) {
+        questionImageMapper.insertQuestionImage(image);
+    }
+
+    public boolean existsQuestionImageByName(String name) {
+        return questionImageMapper.existsQuestionImageByName(name);
+    }
+
+    public QuestionImage getQuestionImageByName(String name) {
+        return questionImageMapper.getQuestionImageByName(name);
+    }
+}

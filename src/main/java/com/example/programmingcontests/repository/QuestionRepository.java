@@ -33,4 +33,12 @@ public class QuestionRepository {
     public List<Question> getRequestedQuestionsByCreatedUserId(int createdUserId) {
         return questionMapper.getRequestedQuestionsByCreatedUserId(createdUserId);
     }
+
+    public void insertQuestion(Question question) {
+        questionMapper.insertQuestion(question);
+    }
+
+    public boolean existsQuestionByName(String name) {
+        return questionMapper.existsQuestionByName(name);
+    }
 }
