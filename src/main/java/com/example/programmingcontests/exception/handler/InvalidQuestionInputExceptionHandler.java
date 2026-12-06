@@ -20,8 +20,8 @@ import java.util.ArrayList;
 @ControllerAdvice
 public class InvalidQuestionInputExceptionHandler {
     @ExceptionHandler(InvalidQuestionInputException.class)
-    public String handle(InvalidQuestionInputException e, HttpServletRequest request,
-                         RedirectAttributes redirectAttributes) {
+    public String handleInvalidQuestionInputException(InvalidQuestionInputException e,
+            HttpServletRequest request, RedirectAttributes redirectAttributes) {
         QuestionForm questionForm = new QuestionForm();
         new ServletRequestDataBinder(questionForm, "questionForm").bind(request);
         questionForm.setImages(new ArrayList<>());

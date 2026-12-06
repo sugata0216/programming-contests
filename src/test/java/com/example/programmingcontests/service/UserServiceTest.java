@@ -12,6 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -85,6 +87,40 @@ class UserServiceTest {
     void ユーザーがいなければ見つからない() {
         when(userRepository.updateRole(any())).thenReturn(0);
         assertThrows(UserNotFoundException.class, () -> userService.changeRole(99, form("admin"), 1));
+    }
+
+    private User listUser(int id, String mail, String name, boolean isAdmin, boolean isOrganizer) {
+        User user = new User();
+        user.setId(id);
+        user.setMail(mail);
+        user.setName(name);
+        user.setAdmin(isAdmin);
+        user.setOrganizer(isOrganizer);
+        return user;
+    }
+
+    @Test
+    void 一覧の各ユーザーをロールと本人かどうかつきで詰め替える() {
+        when(userRepository.getAllUsers()).thenReturn(List.of(
+                listUser(1, "a@example.com", "太郎", true, false),
+                listUser(2, "b@example.com", "次郎", false, true),
+                listUser(3, "c@example.com", "三郎", false, false)));
+
+        List<UserViewModel> result = userService.getAllUserViewModels(1);
+
+        assertEquals(3, result.size());
+        assertEquals(1, result.get(0).getId());
+        assertEquals("a@example.com", result.get(0).getMail());
+        assertEquals("太郎", result.get(0).getName());
+        assertEquals("ADMIN", result.get(0).getRole());
+        assertEquals("管理者", result.get(0).getRoleLabel());
+        assertTrue(result.get(0).isSelf());
+        assertEquals("ORGANIZER", result.get(1).getRole());
+        assertEquals("大会運営", result.get(1).getRoleLabel());
+        assertFalse(result.get(1).isSelf());
+        assertEquals("USER", result.get(2).getRole());
+        assertEquals("利用者", result.get(2).getRoleLabel());
+        assertFalse(result.get(2).isSelf());
     }
 
     private LoginUserDetails loginUserDetails(boolean isAdmin, boolean isOrganizer) {

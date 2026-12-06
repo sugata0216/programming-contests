@@ -28,6 +28,8 @@ class DataSqlTest {
 
     private void runDataSql() {
         ResourceDatabasePopulator populator = new ResourceDatabasePopulator(new ClassPathResource("data.sql"));
+        // アプリ（spring.sql.init.encoding=UTF-8）と同じく UTF-8 で読む。指定しないと JVM の既定の文字コードで読まれる
+        populator.setSqlScriptEncoding("UTF-8");
         DatabasePopulatorUtils.execute(populator, dataSource);
     }
 

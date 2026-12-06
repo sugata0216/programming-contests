@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 @ControllerAdvice
 public class QuestionImageNotFoundExceptionHandler {
     @ExceptionHandler(QuestionImageNotFoundException.class)
-    public ResponseEntity<Void> handle(QuestionImageNotFoundException e) {
+    public ResponseEntity<Void> handleQuestionImageNotFoundException(QuestionImageNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
     }
 }
