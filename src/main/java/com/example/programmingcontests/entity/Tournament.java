@@ -1,32 +1,28 @@
 package com.example.programmingcontests.entity;
 
-import com.example.programmingcontests.common.AppZone;
 import lombok.Data;
 
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 @Data
-/** tournaments テーブルの1行(履歴一覧に必要な列だけ) */
+/**
+ * tournaments テーブルの1行。
+ * テーブルにある列だけを持つ(画面用の値や、計算した値は入れない)。
+ * 列名のスネークケースは、設定 map-underscore-to-camel-case=true でキャメルケースに対応する。
+ * is_published / is_deleted は、列名と対応させるため、フィールド名を isPublished / isDeleted にしている。
+ */
 public class Tournament {
 
-    private static final DateTimeFormatter DATE_FORMAT =
-            DateTimeFormatter.ofPattern("yyyy年M月d日(E)", Locale.JAPANESE);
-
-    private Integer id;
-    private String name;
-    /** 開催開始時間(timestamptz の date 列) */
-    private OffsetDateTime startAt;
-    /** before / ongoing / after */
-    private String status;
-    /** 大会に付随するURL(画面のリンクに使う) */
-    private String url;
-    /** 結果が公開済みか(rankings.is_published が true の行があるか) */
-    private boolean resultPublished;
-
-    /** 画面表示用:例「2026年8月3日(月)」(日本時間) */
-    public String getStartDateText() {
-        return startAt.atZoneSameInstant(AppZone.JST).format(DATE_FORMAT);
-    }
+    private Integer id;                     // id                  大会ID
+    private String name;                    // name                大会名
+    private OffsetDateTime date;            // date                開催開始時間
+    private String description;             // description         概要
+    private Integer timeLimit;              // time_limit          制限時間(分)
+    private Integer stopRemainingTime;      // stop_remaining_time 一時停止する残り時間(分)。null あり
+    private String status;                  // status              before / ongoing / after
+    private String url;                     // url                 大会に付随するURL
+    private OffsetDateTime createdAt;       // created_at          作成日時
+    private OffsetDateTime updatedAt;       // updated_at          更新日時。null あり
+    private Boolean isPublished;            // is_published        公開されているか否か
+    private Boolean isDeleted;              // is_deleted          削除されたか否か
 
 }

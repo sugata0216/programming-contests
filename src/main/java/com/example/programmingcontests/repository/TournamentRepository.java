@@ -1,6 +1,6 @@
 package com.example.programmingcontests.repository;
 
-import com.example.programmingcontests.entity.Tournament;
+import com.example.programmingcontests.dto.TournamentHistoryDto;
 import com.example.programmingcontests.mapper.TournamentMapper;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -16,7 +16,7 @@ public class TournamentRepository {
         this.tournamentMapper = tournamentMapper;
     }
 
-    public List<Tournament> findHistory(OffsetDateTime from, OffsetDateTime to, String keyword) {
+    public List<TournamentHistoryDto> findHistory(OffsetDateTime from, OffsetDateTime to, String keyword) {
         return tournamentMapper.selectHistory(from, to, keyword);
     }
 }
