@@ -50,7 +50,6 @@ public class HistoryService {
     }
 
     /** 大会名・年度で絞り込み、画面に渡す形(ViewModel)にして返す。year が null なら、対象の全年度 */
-    @Transactional(readOnly = true)
     public List<TournamentHistoryViewModel> search(String keyword, Integer year) {
         List<Integer> years = years();
         int newest = years.get(0);
