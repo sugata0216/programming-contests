@@ -12,7 +12,7 @@ import java.net.URI;
 public class UserNotFoundExceptionHandler {
     // 操作した元のページへ戻し、エラーの文言を表示させる
     @ExceptionHandler(UserNotFoundException.class)
-    public String handle(UserNotFoundException e, HttpServletRequest request, RedirectAttributes redirectAttributes) {
+    public String handleUserNotFoundException(UserNotFoundException e, HttpServletRequest request, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         return "redirect:" + refererPath(request);
     }

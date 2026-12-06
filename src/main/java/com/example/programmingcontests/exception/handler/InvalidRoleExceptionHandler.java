@@ -9,7 +9,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class InvalidRoleExceptionHandler {
     // ユーザー一覧へ戻し、エラーの文言を表示させる
     @ExceptionHandler(InvalidRoleException.class)
-    public String handle(InvalidRoleException e, RedirectAttributes redirectAttributes) {
+    public String handleInvalidRoleException(InvalidRoleException e, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         return "redirect:/admin/users";
     }

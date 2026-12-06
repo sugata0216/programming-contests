@@ -9,7 +9,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class SelfRoleChangeExceptionHandler {
     // ユーザー一覧へ戻し、エラーの文言を表示させる
     @ExceptionHandler(SelfRoleChangeException.class)
-    public String handle(SelfRoleChangeException e, RedirectAttributes redirectAttributes) {
+    public String handleSelfRoleChangeException(SelfRoleChangeException e, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         return "redirect:/admin/users";
     }
