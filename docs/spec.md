@@ -6,9 +6,10 @@
 
 | ファイル | 内容 | 元資料 |
 | --- | --- | --- |
-| [requirements.md](requirements.md) | ロール、機能要件、業務ルール | 要件定義書 ver0.4.0 |
+| [requirements.md](requirements.md) | ロール、機能要件、業務ルール | 要件定義書 ver0.5.0 |
 | [screens.md](screens.md) | 画面一覧と画面ごとの役割 | 外部設計書 ver1.0 の画面設計 |
 | [db.md](db.md) | テーブル定義 | DB定義.xlsx |
+| [setup.md](setup.md) | 環境構築手順（開発者向け） | なし |
 
 元資料どうしで食い違っていた点の決定事項と、保留中・未決の点は、この下にまとめています。
 
