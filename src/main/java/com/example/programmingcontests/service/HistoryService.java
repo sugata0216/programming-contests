@@ -72,11 +72,13 @@ public class HistoryService {
         String startDateText = dto.getStartAt()
                 .atZoneSameInstant(JST)
                 .format(DATE_FORMAT);
-        return new TournamentHistoryViewModel(
-                dto.getName(),
-                dto.getUrl(),
-                startDateText,
-                dto.isResultPublished());
+
+        TournamentHistoryViewModel viewModel = new TournamentHistoryViewModel();
+        viewModel.setName(dto.getName());
+        viewModel.setUrl(dto.getUrl());
+        viewModel.setStartDateText(startDateText);
+        viewModel.setResultPublished(dto.isResultPublished());
+        return viewModel;
     }
 
     /**
