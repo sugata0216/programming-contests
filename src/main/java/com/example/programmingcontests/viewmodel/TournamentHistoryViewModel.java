@@ -10,17 +10,10 @@ import lombok.Data;
  */
 public class TournamentHistoryViewModel {
 
-    private final String name;
-    private final String url;
+    private String name;
+    private String url;
     /** 整形済みの開催日。例「2026年8月3日(月)」 */
-    private final String startDateText;
-    private final boolean resultPublished;
-
-    public TournamentHistoryViewModel(String name, String url, String startDateText, boolean resultPublished) {
-        this.name = name;
-        this.url = url;
-        this.startDateText = startDateText;
-        this.resultPublished = resultPublished;
-    }
+    private String startDateText;
+    private boolean resultPublished;
 
 }
