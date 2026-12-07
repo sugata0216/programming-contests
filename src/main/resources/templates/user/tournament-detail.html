@@ -1,10 +1,79 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/src/main/resources/static/css/user/tournament-detail.css">
     <title>大会詳細(利用者側)</title>
 </head>
-<body>
+    <body>
+    <!-- 既存のタイトル -->
+    <h1 class="page-title">大会詳細</h1>
+
+    <div class="profile-list">
+
+        <!-- 大会名 -->
+        <div class="profile-card">
+            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
+            <div class="profile-info">
+                <h3>第111回校内プログラミング大会</h3>
+            </div>
+        </div>
+
+        <!-- 大会詳細 -->
+        <div class="detail-card">
+
+            <!-- 詳細タイトル -->
+            <div class="detail-header">
+                <img src="/src/main/resources/static/images/memo.png" alt="トロフィー画像">
+                <h2>詳細</h2>
+            </div>
+
+            <!-- 詳細内容 -->
+            <div class="detail-content">
+
+                <div class="detail-row">
+                    <div class="detail-label">日時</div>
+                    <div class="detail-value">
+                        11月11日(水)11:00～13:00時まで
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-label">使用言語</div>
+                    <div class="detail-value">
+                        Java・Python・C#
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-label">制限時間</div>
+                    <div class="detail-value">
+                        120分
+                    </div>
+                </div>
+
+                <div class="detail-row overview-row">
+                    <div class="detail-label">概要</div>
+                    <div class="detail-value">
+                        学内で開催される111回目のプログラミング大会、
+                        2コマ目の時間を使って行いますので履修科目と
+                        相談しご参加ください。
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- エントリーボタン -->
+            <div class="entry-area">
+                <button type="button" class="entry-button">
+                    エントリー
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+</body>
 
 </body>
 </html>
