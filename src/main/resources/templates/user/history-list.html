@@ -2,49 +2,57 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" href="/src/main/resources/static/css/user/history-list.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
+    <link rel="stylesheet" th:href="@{/css/user/history-list.css}">
     <title>大会履歴一覧(利用者側)</title>
 </head>
 <body>
+<aside th:replace="~{fragments/header-user :: header('history')}"></aside>
+<div>
     <h1 class="page-title">大会履歴一覧</h1>
 
-    <div class="search-area">
-        <input type="text" class="search-input" placeholder="大会名で検索">
+    <form class="search-area" method="get" th:action="@{/history}">
+        <input type="text" name="keyword" class="search-input"
+               placeholder="大会名で検索" aria-label="大会名で検索" th:value="${keyword}">
 
-        <select class="year-select">
+        <select name="year" class="year-select" aria-label="年度で絞り込み" onchange="this.form.submit()">
             <option value="">すべての年度</option>
-            <option value="2026">2026年度</option>
-            <option value="2025">2025年度</option>
-            <option value="2024">2024年度</option>
+            <option th:each="y : ${years}"
+                    th:value="${y}"
+                    th:text="${y} + '年度'"
+                    th:selected="${y == selectedYear}">2026年度</option>
         </select>
-    </div>
+    </form>
 
     <div class="profile-list">
-        <div class="profile-card">
-            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
+        <!-- 結果が未公開の大会は、profile-card--pending を付けて、グレーアウトの幕をかぶせる -->
+        <div class="profile-card" th:each="t : ${tournaments}"
+             th:classappend="${!t.resultPublished} ? 'profile-card--pending'">
+            <img th:src="@{/images/gold_trophy.png}" alt="トロフィー画像">
             <div class="profile-info">
                 <p class="role">開催終了</p>
-                <h2>第111回校内プログラミング大会</h2>
+                <h2 th:text="${t.name}">第111回校内プログラミング大会</h2>
                 <div class="date">
-                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
-                    <p class="description">2026年8月3日(木)</p>
+                    <img th:src="@{/images/calender.png}" alt="カレンダー画像">
+                    <p class="description" th:text="${t.startDateText}">2026年8月3日(月)</p>
                 </div>
             </div>
-            <button class="detail-button" onclick="">詳細を見る ></button>
+
+            <!-- 公開済み:詳細へのリンク / 未公開:押せない表示(リンクにしない) -->
+            <a class="detail-button" th:if="${t.resultPublished}"
+               th:href="@{/history/{url}(url=${t.url})}">詳細を見る &gt;</a>
+            <span class="detail-button detail-button--disabled" th:unless="${t.resultPublished}"
+                  aria-disabled="true">詳細を見る &gt;</span>
+
+            <div class="profile-card__overlay" th:unless="${t.resultPublished}">
+                結果が確定するまでお待ちください
+            </div>
         </div>
 
-        <div class="profile-card">
-            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
-            <div class="profile-info">
-                <p class="role">開催終了</p>
-                <h2>第110回校内プログラミング大会</h2>
-                <div class="date">
-                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
-                    <p class="description">2025年1月10日(木)</p>
-                </div>
-            </div>
-            <button class="detail-button" onclick="">詳細を見る ></button>
-        </div>
+        <p th:if="${#lists.isEmpty(tournaments)}">該当する大会はありません</p>
     </div>
+</div>
+
 </body>
 </html>
