@@ -28,4 +28,8 @@ public class TournamentRepository {
     public boolean existsTournamentByUrl(String url) {
         return tournamentMapper.existsTournamentByUrl(url);
     }
+
+    public void insertQuestionList(int tournamentId, int questionId, int questionOrder) {
+        tournamentMapper.insertQuestionList(tournamentId, questionId, questionOrder);
+    }
 }
