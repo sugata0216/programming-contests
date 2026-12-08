@@ -1,10 +1,62 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="/src/main/resources/static/css/user/settings.css">
     <title>設定</title>
 </head>
 <body>
+
+    <!-- ページタイトル -->
+    <h1 class="page-title">設定</h1>
+
+    <!-- 設定一覧 -->
+    <div class="setting-container">
+
+        <!-- パスワード再設定 -->
+        <div class="setting-item">
+
+            <div class="setting-icon password-icon">
+                <img src="/src/main/resources/static/images/key.png" alt="パスワード再設定">
+            </div>
+
+            <div class="setting-info">
+                <h2>パスワード再設定</h2>
+                <p>パスワードの再設定を行う画面へ移動します。</p>
+            </div>
+
+            <div class="setting-button-area">
+                <button class="setting-button password-button" type="button">
+                    再設定
+                </button>
+            </div>
+
+        </div>
+
+        <!-- 区切り線 -->
+        <div class="setting-divider"></div>
+
+        <!-- ログアウト -->
+        <div class="setting-item">
+
+            <div class="setting-icon logout-icon">
+                <img src="/src/main/resources/static/images/logout.png" alt="ログアウト">
+            </div>
+
+            <div class="setting-info">
+                <h2>ログアウト</h2>
+                <p>現在のアカウントからログアウトします。</p>
+            </div>
+
+            <div class="setting-button-area">
+                <button class="setting-button logout-button" type="button">
+                    ログアウト
+                </button>
+            </div>
+
+        </div>
+
+    </div>
 
 </body>
 </html>
