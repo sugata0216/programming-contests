@@ -6,12 +6,12 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 - 主な依存: Spring Web MVC、Thymeleaf、Spring JDBC、MyBatis（4.0.1）、PostgreSQL ドライバ、Spring Mail、Bean Validation、springboot4-dotenv、Lombok、DevTools
 - Spring Security は有効です。URL ごとのアクセス制御は `security/SecurityConfig.java` に、コメント付きでまとめています。`thymeleaf-extras-springsecurity6` は pom.xml にコメントアウトのまま残っています。
-- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`viewmodel`、`util`、`exception`（`exception/handler`）。ビューモデルは entity 名 + `ViewModel` で、画面に表示するためだけの値を持ち、service で詰め替えます。
+- パッケージの枠: `controller`、`service`、`repository`、`mapper`、`entity`、`form`、`dto`、`security`、`viewmodel`、`util`、`exception`（`exception/handler`）。ビューモデルは entity 名 + `ViewModel` で、画面に表示するためだけの値を持ち、service で詰め替えます。ただし、選択肢に使うだけのマスタ（難易度、言語）は、entity のまま `Model` に入れてよいです。
 - 採点（提出コードの実行）には Judge0 を使います。開発時は各自の PC の Docker で動かし（プロジェクト直下の `compose.yaml` と `docker/judge0/judge0.conf`。パスワードとメモリの上限は `judge0.conf` に書かず、`.env` の `JUDGE0_REDIS_PASSWORD`、`JUDGE0_POSTGRES_PASSWORD`、`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MAX_MEMORY_LIMIT` を `compose.yaml` が渡す）、アプリからは `http://localhost:2358` の API を呼ぶ想定です。Judge0 を呼ぶコードと接続先の設定は、まだありません。提出時の `memory_limit` は言語ごとに `application.properties` の `judge0.memory-limit.*`（`default`、`java`、`javascript`）で読み、Judge0 を呼ぶコードはこの値を使います（Java と JavaScript は大きい値が必要）。値はリポジトリに入れないため、`application.properties` に既定値を書かず、環境変数で渡します。
 - データアクセスは MyBatis を使います。`mybatis.configuration.map-underscore-to-camel-case=true` なので、`snake_case` のカラムは `camelCase` のフィールドに自動で対応します。
 - `spring.sql.init.mode=always` なので、起動のたびに `src/main/resources/schema.sql` が実行されます（`@SpringBootTest` のテストでも実行されます）。各テーブルは `CREATE TABLE IF NOT EXISTS` で作るため、既存のテーブルの定義は変わりません。定義を変えた場合は、`ALTER TABLE` かテーブルの作り直しが必要です。テーブル定義を変えるときは、`schema.sql` と [docs/db.md](docs/db.md) の両方を直します。
-- 起動のたびに `schema.sql` の後で `src/main/resources/data.sql` が実行され、難易度と言語の初期データが入ります。同じ名前の行がないときだけ入れるので、既存の行は変わりません。値を変えるときは `UPDATE` を足します。テストでも読み込みます。
-- テスト: JUnit 5 を使います。mapper は `@MybatisTest` と PostgreSQL（`test` プロファイル、`src/test/resources/application-test.properties`。接続先は環境変数 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER`、`PGPASSWORD`）で、service は Mockito で repository（と util）をモックしてテストします。controller と security は `@WebMvcTest` で、service を `@MockitoBean` にしてテストします（DB は使いません）。`@SpringBootTest` のテストは、コンテキストの起動の確認だけで、同じ `test` プロファイルを使います。
+- 起動のたびに `schema.sql` の後で `src/main/resources/data.sql` が実行され、難易度と言語の初期データが入ります。同じ名前の行（言語は、同じ名前か同じ `judge0_language_id` の行）がないときだけ入れるので、既存の行は変わりません。値を変えるときは `UPDATE` を足します。テストでも読み込みます。
+- テスト: JUnit 5 を使います。mapper は `@MybatisTest` と PostgreSQL（`test` プロファイル、`src/test/resources/application-test.properties`。接続先は環境変数 `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER`、`PGPASSWORD`）で、service は Mockito で repository（と util）をモックしてテストします。controller と `SecurityConfig` は `@WebMvcTest` でテストします（DB は使いません。controller は service を、`SecurityConfig` は repository を `@MockitoBean` にします）。util のクラスと `LoginUserDetails` は、Spring を使わずに JUnit だけでテストします。`@SpringBootTest` のテストは、コンテキストの起動の確認だけで、同じ `test` プロファイルを使います。
 
 ## 実装の決まり
 
@@ -19,7 +19,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 - 呼び出しは controller → service → repository → mapper の一方向で、層を飛ばしません。
 - 各層は、ひとつ下の層だけを `private final` のフィールドに持ち、コンストラクタで受け取ります。どの部品を使っているかがコードを見て一目でわかるように、コンストラクタは手で書きます。`@RequiredArgsConstructor` やフィールドへの `@Autowired` は使いません。
-- `util` には `@Component` を付けたクラスを置き、DB 以外の入出力（ファイルの読み書きなど）や、層をまたいで使う処理を書きます。service は、repository に加えて util をフィールドに持ってよいです。controller・repository・mapper からは util を使いません。
+- `util` には `@Component` を付けたクラスを置き、DB 以外の入出力（ファイルの読み書きなど）や、層をまたいで使う処理を書きます。service は、repository に加えて util をフィールドに持ってよいです。controller・repository・mapper からは util を使いません。部品が使う enum や定数（`ImageType` など）は、`@Component` なしで置いてよいです。
 
 ### mapper・repository・service
 
@@ -29,31 +29,27 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 ### controller
 
-- ページは `@Controller` と Thymeleaf で描く MPA です。`@RestController` は、ページの JavaScript から一部の処理だけを呼ぶために使い、外部からの利用は想定しません。
-- `@RestController` のクラスには、必ず `/api` で始まるパスの `@RequestMapping` を付けます（例: `@RequestMapping("/api/submissions")`）。
-- `@RestController` のメソッドは `ResponseEntity` を返し、ステータスコードを明示します（例: `ResponseEntity.ok(...)`、`ResponseEntity.status(HttpStatus.CREATED).body(...)`）。「見つからない」などのエラーは controller で返さず、service が例外を投げ、API 用のハンドラが返します。
-- `@RestController` は REST の原則に沿って、取得は `@GetMapping`、作成は `@PostMapping`、更新は `@PutMapping`、削除は `@DeleteMapping` を使います。論理削除（`is_deleted` を `true` にする）も、SQL は `@Update` で書きますが、エンドポイントは `@DeleteMapping` にします。
+- ページは `@Controller` と Thymeleaf で描く MPA です。`@RestController` は使いません。画像の配信だけは、`@Controller` のメソッドが `ResponseEntity` で画像を返します。
 - ヘッダーのある画面を返すメソッドは、`@AuthenticationPrincipal LoginUserDetails` を受け取り、`UserService#toViewModel` の結果を `loginUser` という名前で `Model` に入れます。
 
 ### form・dto
 
-- 入力は entity で直接受けません。画面の入力は `form` のクラス、API の入力は `dto` のクラスで受け、service で entity に詰め替えます。
-- API のレスポンスは entity ではなく、`dto` のクラスを `ResponseEntity` に入れて返します。
+- 入力は entity で直接受けません。画面の入力は `form` のクラスで受け、service で entity に詰め替えます。
+- mapper で JOIN などの複雑な SQL を使い、entity にないフィールドを取得するときは、その結果を `dto` のクラスにまとめて返します。画面に出すときは、entity と同じく service で ViewModel に詰め替えます。
 
 ### 入力チェック
 
-- 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
-- 画面のフォームでの入力エラーは、service が独自の例外を投げ、`@ControllerAdvice` のハンドラが受けます。ハンドラはフォームの画面へリダイレクトし、エラーの文言と入力値（ファイルを除く）をフラッシュ属性で渡します。controller では try-catch しません。
+- 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。大会の URL の重複は、事前に存在を確認したうえで、確認の後に同時に登録された場合に備えて、登録時の `DuplicateKeyException` も同じ `DuplicateTournamentUrlException` に変えます（`TournamentService#createTournament`）。問題名の重複は、事前の確認だけで `InvalidQuestionInputException` を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
+- 画面のフォームでの入力エラーは、service が独自の例外を投げ、`@ControllerAdvice` のハンドラが受けます。ハンドラはフォームの画面へリダイレクトし、エラーの文言と入力値（ファイルを除く）をフラッシュ属性で渡します。一覧の画面から操作する入力（ユーザー管理画面のロール変更。自分自身のロール変更の拒否も含む）は、一覧の画面へリダイレクトし、エラーの文言だけを渡します。controller では try-catch しません。
 
 ### 例外処理
 
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
-- ハンドラは `exception/handler` に置き、例外ごと、かつ画面用と API 用で別のクラスにします（例: `NotFoundPageExceptionHandler` と `NotFoundApiExceptionHandler`）。1つのクラスは、1つの例外と1つの返し方だけを受け持ちます。
-- 画面用: `@ControllerAdvice` で「見つからない」「権限がない」「入力エラー」を受け、一覧ページやフォームの画面などへリダイレクトし、フラッシュ属性でエラーの文言を表示させます（入力エラーでは入力値も渡します）。
+- ハンドラは `exception/handler` に置き、例外ごとに1つのクラスにします。名前は例外名 + `Handler` です（例: `UserNotFoundExceptionHandler`）。
+- ハンドラは `@ControllerAdvice` で「見つからない」「権限がない」「入力エラー」「大会の URL の重複」を受け、一覧ページやフォームの画面などへリダイレクトし、フラッシュ属性でエラーの文言を表示させます（フォームの画面へ戻す入力エラーと大会の URL の重複では、入力値も渡します）。
+- 例外として、画像の配信で画像が見つからない場合は、`QuestionImageNotFoundExceptionHandler` がリダイレクトせずに 404 を返します。
 - URL 単位のロール制御で権限がない場合は、`SecurityConfig` により Spring Boot 標準の 403 になります。service が投げる独自の例外をリダイレクトで受けるこの決まりの対象外です。
-- API 用: `@RestControllerAdvice(annotations = RestController.class)` で受け、`new ResponseEntity<>(e.getMessage(), HttpStatus.NOT_FOUND)` のように、文言の文字列とステータスコードを返します。入力エラーは 400 です。
-- 画面用のハンドラは対象を絞らないので、`@RestController` の例外も受け取れてしまいます。API 用のハンドラには `@Order(Ordered.HIGHEST_PRECEDENCE)` を付け、API の例外は必ず API 用が先に受け取るようにします。API 用の `annotations = RestController.class` は、API 用が画面の例外を受け取らないために必要なので、外さないでください。
-- `Exception` をまとめて受け取る処理は書きません。予期しないエラーは Spring Boot の標準の動き（エラーページや標準のエラー JSON）に任せます。
+- `Exception` をまとめて受け取る処理は書きません。予期しないエラーは Spring Boot の標準の動き（エラーページ）に任せます。
 
 ## 仕様
 
@@ -71,7 +67,16 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 Maven Wrapper（Maven 3.10.1）を使います。cmd では `mvnw`、Git Bash では `./mvnw` を使ってください。
 
-DB の接続先は環境変数で渡します（`DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_NAME`、`DATABASE_USERNAME`、`DATABASE_PASSWORD`）。springboot4-dotenv が入っているので、プロジェクト直下の `.env` に書いても読み込まれます（`.env` は `.gitignore` で追跡対象外）。起動や `@SpringBootTest` のテストには、これらの環境変数と、接続できる PostgreSQL が必要です。Judge0 に渡すメモリの上限も環境変数で渡します（`JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MEMORY_LIMIT_JAVA`、`JUDGE0_MEMORY_LIMIT_JAVASCRIPT`）。Judge0 を呼ぶコードができたら、この3つも起動に必要になります。問題の画像を保存するディレクトリも環境変数で渡し（`QUESTION_IMAGE_DIR`）、起動に必要です。テストでは `test` プロファイルが `target/test-question-images` を使うので、渡さなくてよいです。手順の詳細は [docs/setup.md](docs/setup.md) にあります。採点を動かすには Judge0 も必要です。立ち上げ方は [docs/judge0_setup_guide.md](docs/judge0_setup_guide.md) にあります（現状のアプリの起動やテストには不要です）。
+設定は環境変数で渡します。springboot4-dotenv が入っているので、プロジェクト直下の `.env` に書いても読み込まれます（`.env` は `.gitignore` で追跡対象外）。
+
+| 環境変数 | 用途 | 起動 | テスト |
+|---|---|---|---|
+| `DATABASE_HOST`、`DATABASE_PORT`、`DATABASE_NAME`、`DATABASE_USERNAME`、`DATABASE_PASSWORD` | アプリの DB の接続先 | 必要 | 不要 |
+| `PGHOST`、`PGPORT`、`PGDATABASE`、`PGUSER`、`PGPASSWORD` | テストの DB の接続先（`test` プロファイル） | 不要 | 必要（mapper と `@SpringBootTest` のテスト） |
+| `QUESTION_IMAGE_DIR` | 問題の画像を保存するディレクトリ | 必要 | 不要（`test` プロファイルが `target/test-question-images` を使う） |
+| `JUDGE0_MEMORY_LIMIT_DEFAULT`、`JUDGE0_MEMORY_LIMIT_JAVA`、`JUDGE0_MEMORY_LIMIT_JAVASCRIPT` | Judge0 に渡すメモリの上限 | Judge0 を呼ぶコードができたら必要 | 不要 |
+
+DB を使うには、接続できる PostgreSQL も必要です。手順の詳細は [docs/setup.md](docs/setup.md) にあります。採点を動かすには Judge0 も必要です。立ち上げ方は [docs/judge0_setup_guide.md](docs/judge0_setup_guide.md) にあります（現状のアプリの起動やテストには不要です）。
 
 ```bash
 ./mvnw spring-boot:run                 # アプリを起動
