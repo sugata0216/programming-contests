@@ -1,43 +1,49 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>共通ヘッダー(確認用)</title>
-  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <!-- ブラウザでこのファイルを直接開いたときだけ使われる。
+       サーバー経由で使うときは、各画面の<head>で /css/fragments/header-user.css を読み込む -->
   <link rel="stylesheet" href="../../static/css/fragments/header-user.css">
 </head>
 <body>
 
-<!-- ▼ 共通ヘッダー(ここから) -->
-<aside class="header-user" aria-label="メインメニュー">
+<!-- ▼ 共通ヘッダー(ここから)
+     他の画面からは、現在のページ名(top / history / settings)を渡して読み込む
+     例: <aside th:replace="~{fragments/header-user :: header('history')}"></aside> -->
+<aside class="header-user" aria-label="メインメニュー" th:fragment="header(active)">
 
   <div class="header-user__brand">
-    <!-- 画像は仮置き: 差し替え先 static/images/logo.png -->
-    <img class="header-user__logo" src="../../static/images/logo.png" alt="本来はトロフィーのアイコンが出ます">
-    <p class="header-user__app-name">FABulider</p>
+    <img class="header-user__logo" src="../../static/images/logo.png" th:src="@{/images/logo.png}" alt="">
+    <p class="header-user__app-name">FABuilder</p>
   </div>
 
   <nav class="header-user__nav">
     <ul class="header-user__list">
       <li>
-        <a class="header-user__link" href="../user/top.html">
-          <!-- 画像は仮置き: static/images/icon-home.png -->
-          <img class="header-user__icon" src="../../static/images/icon-home.png" alt="本来は家のアイコンが出ます">
+        <a class="header-user__link" href="../user/top.html" th:href="@{/}"
+           th:classappend="${active == 'top'} ? 'header-user__link--active'"
+           th:attr="aria-current=${active == 'top'} ? 'page'">
+          <img class="header-user__icon" src="../../static/images/icon-home.png" th:src="@{/images/icon-home.png}" alt="">
           <span class="header-user__label">ホーム</span>
         </a>
       </li>
       <li>
-        <a class="header-user__link" href="../user/history-list.html">
-          <!-- 画像は仮置き: static/images/icon-trophy.png -->
-          <img class="header-user__icon" src="../../static/images/logo.png" alt="本来はトロフィーのアイコンが出ます">
+        <a class="header-user__link" href="../user/history-list.html" th:href="@{/history}"
+           th:classappend="${active == 'history'} ? 'header-user__link--active'"
+           th:attr="aria-current=${active == 'history'} ? 'page'">
+          <!-- 仮置き: icon-trophy.png ができたら差し替える -->
+          <img class="header-user__icon" src="../../static/images/logo.png" th:src="@{/images/logo.png}" alt="">
           <span class="header-user__label">過去の大会</span>
         </a>
       </li>
       <li>
-        <a class="header-user__link" href="../shared/settings.html">
-          <!-- 画像は仮置き: static/images/icon-settings.png -->
-          <img class="header-user__icon" src="../../static/images/icon-settings.png" alt="本来は歯車のアイコンが出ます">
+        <a class="header-user__link" href="../shared/settings.html" th:href="@{/settings}"
+           th:classappend="${active == 'settings'} ? 'header-user__link--active'"
+           th:attr="aria-current=${active == 'settings'} ? 'page'">
+          <img class="header-user__icon" src="../../static/images/icon-settings.png" th:src="@{/images/icon-settings.png}" alt="">
           <span class="header-user__label">設定</span>
         </a>
       </li>
