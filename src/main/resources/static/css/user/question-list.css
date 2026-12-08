@@ -1,0 +1,279 @@
+
+@charset "utf-8";
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background-color: #E9F1FE;
+    margin: 0;
+    padding: 12px;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* メインコンテンツ */
+.main-content {
+    width: 100%;
+    height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    background-color: #E9F1FE;
+    min-height: 0;
+}
+
+/* =========================
+   メインカード
+========================= */
+
+.problem-container {
+    background-color: white;
+    border-radius: 12px;
+    margin: 18px 22px;
+    padding: 25px 5.5%;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+}
+
+
+/* =========================
+   タイトル・推奨回答時間
+========================= */
+
+.problem-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+}
+
+.page-title {
+    font-size: 30px;
+    margin: 0;
+    padding-left: 15px;
+    position: relative;
+    white-space: nowrap;
+}
+
+.page-title::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 1.2em;
+    background-color: #4285FF;
+    border-radius: 5px;
+}
+
+
+/* 推奨回答時間 */
+.recommended-time {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+}
+
+.recommended-title {
+    font-size: 20px;
+    font-weight: bold;
+    margin-right: 3px;
+}
+
+.time-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.time-value {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+
+/* =========================
+   難易度ラベル
+========================= */
+
+.difficulty {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 75px;
+    height: 29px;
+    border-radius: 999px;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.beginner {
+    background-color: #AEC8FF;
+    color: #1453A5;
+}
+
+.intermediate {
+    background-color: #91F5C0;
+    color: #008B45;
+}
+
+.advanced {
+    background-color: #FFF58A;
+    color: #A58C00;
+}
+
+.expert {
+    background-color: #FF8D8D;
+    color: #A52D2D;
+}
+
+
+/* =========================
+   問題一覧
+========================= */
+
+.problem-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 3px;
+}
+
+/* 問題1件分 */
+.problem-item {
+    display: grid;
+    grid-template-columns: 75px minmax(0, 1fr) 105px 135px;
+    align-items: center;
+    gap: 12px;
+    min-height: 53px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #D5D5D5;
+    background-color: white;
+}
+
+/* 問題名 */
+.problem-name {
+    font-size: 17px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 提出状況 */
+.submission-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 29px;
+    background-color: #D3D3D3;
+    color: #666666;
+    border-radius: 999px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+
+/* =========================
+   回答ボタン
+========================= */
+
+.answer-button {
+    width: 100%;
+    height: 36px;
+    border: 2px solid #4285FF;
+    border-radius: 10px;
+    background-color: white;
+    color: #2563EB;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.2s;
+}
+
+.answer-button:hover {
+    background-color: #4285FF;
+    color: white;
+}
+
+
+/* =========================
+   スクロールバー
+========================= */
+
+.problem-list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.problem-list::-webkit-scrollbar-track {
+    background-color: #F1F1F1;
+    border-radius: 5px;
+}
+
+.problem-list::-webkit-scrollbar-thumb {
+    background-color: #B8B8B8;
+    border-radius: 5px;
+}
+
+.problem-list::-webkit-scrollbar-thumb:hover {
+    background-color: #888888;
+}
+
+
+/* =========================
+   画面幅が狭い場合
+========================= */
+
+@media screen and (max-width: 1000px) {
+
+    body {
+        overflow: auto;
+        height: auto;
+    }
+
+    .main-content {
+        height: auto;
+        min-height: calc(100vh - 24px);
+    }
+
+    .problem-container {
+        min-height: 600px;
+        padding: 20px;
+    }
+
+    .problem-heading {
+        flex-wrap: wrap;
+    }
+
+    .recommended-time {
+        flex-wrap: wrap;
+    }
+
+    .problem-item {
+        grid-template-columns: 65px minmax(0, 1fr) 90px 115px;
+        gap: 8px;
+    }
+
+    .problem-name {
+        font-size: 14px;
+    }
+
+    .contest-name {
+        font-size: 18px;
+    }
+
+    .remaining-time {
+        font-size: 17px;
+    }
+
+}
