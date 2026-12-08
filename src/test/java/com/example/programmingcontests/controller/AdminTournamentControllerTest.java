@@ -86,20 +86,20 @@ class AdminTournamentControllerTest {
     private void assertFilledForm(TournamentForm form) {
         assertEquals("春の大会", form.getName());
         assertEquals("2099-04-01T10:00", form.getDate());
-        assertEquals(120, form.getTimeLimit());
+        assertEquals("120", form.getTimeLimit());
         assertEquals("概要", form.getDescription());
         assertEquals("spring-2099", form.getUrl());
-        assertEquals(30, form.getStopRemainingTime());
+        assertEquals("30", form.getStopRemainingTime());
     }
 
     private TournamentForm filledForm() {
         TournamentForm form = new TournamentForm();
         form.setName("春の大会");
         form.setDate("2099-04-01T10:00");
-        form.setTimeLimit(120);
+        form.setTimeLimit("120");
         form.setDescription("概要");
         form.setUrl("spring-2099");
-        form.setStopRemainingTime(30);
+        form.setStopRemainingTime("30");
         return form;
     }
 
@@ -230,5 +230,20 @@ class AdminTournamentControllerTest {
 
         TournamentForm form = (TournamentForm) result.getFlashMap().get("tournamentForm");
         assertEquals(List.of("", "abc", "3"), form.getQuestionIds());
+    }
+
+    @Test
+    void 制限時間と更新停止に数字でない値を入れてもformに入りserviceへ渡る() throws Exception {
+        mockMvc.perform(post("/admin/tournaments")
+                        .with(user(loginUser(2, false, true)))
+                        .with(csrf())
+                        .param("timeLimit", "a")
+                        .param("stopRemainingTime", "b"))
+                .andExpect(redirectedUrl("/admin/tournaments"));
+
+        ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
+        verify(tournamentService).createTournament(captor.capture());
+        assertEquals("a", captor.getValue().getTimeLimit());
+        assertEquals("b", captor.getValue().getStopRemainingTime());
     }
 }

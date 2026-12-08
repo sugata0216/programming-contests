@@ -98,7 +98,7 @@ class TournamentServiceTest {
         TournamentForm form = new TournamentForm();
         form.setName("春の大会");
         form.setDate("2099-04-01T10:00");
-        form.setTimeLimit(120);
+        form.setTimeLimit("120");
         form.setDescription("概要");
         form.setUrl(null);
         form.setStopRemainingTime(null);
@@ -177,7 +177,7 @@ class TournamentServiceTest {
     @Test
     void 更新停止を入力するとその値で登録する() {
         TournamentForm form = validForm();
-        form.setStopRemainingTime(30);
+        form.setStopRemainingTime("30");
         tournamentService.createTournament(form);
         assertEquals(30, saved().getStopRemainingTime());
     }
@@ -250,7 +250,7 @@ class TournamentServiceTest {
     @Test
     void 制限時間が0ならエラーにする() {
         TournamentForm form = validForm();
-        form.setTimeLimit(0);
+        form.setTimeLimit("0");
         assertInvalid(form, "制限時間は1分以上にしてください");
     }
 
@@ -290,17 +290,17 @@ class TournamentServiceTest {
     @Test
     void 更新停止が0ならエラーにする() {
         TournamentForm form = validForm();
-        form.setStopRemainingTime(0);
+        form.setStopRemainingTime("0");
         assertInvalid(form, "更新停止は1分以上にしてください");
     }
 
     @Test
     void 更新停止が制限時間以上ならエラーにし未満なら通る() {
         TournamentForm form = validForm();
-        form.setStopRemainingTime(120);
+        form.setStopRemainingTime("120");
         assertInvalid(form, "更新停止は制限時間より短くしてください");
 
-        form.setStopRemainingTime(119);
+        form.setStopRemainingTime("119");
         assertDoesNotThrow(() -> tournamentService.createTournament(form));
     }
 
@@ -349,5 +349,46 @@ class TournamentServiceTest {
     void 選択肢は問題名と難易度名を並べたラベルにする() {
         assertEquals(List.of(option(3, "二分探索 (やさしい)"), option(5, "最短経路 (ふつう)")),
                 tournamentService.getQuestionOptions());
+    }
+
+    @Test
+    void 制限時間が空白だけならエラーにする() {
+        TournamentForm form = validForm();
+        form.setTimeLimit("  ");
+        assertInvalid(form, "制限時間を入力してください");
+    }
+
+    @Test
+    void 制限時間が整数でなければエラーにする() {
+        for (String value : List.of("a", "1.5", "2147483648")) {
+            TournamentForm form = validForm();
+            form.setTimeLimit(value);
+            assertInvalid(form, "制限時間の形式が正しくありません");
+        }
+    }
+
+    @Test
+    void 更新停止が整数でなければエラーにする() {
+        TournamentForm form = validForm();
+        form.setStopRemainingTime("b");
+        assertInvalid(form, "更新停止の形式が正しくありません");
+    }
+
+    @Test
+    void 更新停止が空白だけならnullで登録する() {
+        TournamentForm form = validForm();
+        form.setStopRemainingTime("  ");
+        tournamentService.createTournament(form);
+        assertNull(saved().getStopRemainingTime());
+    }
+
+    @Test
+    void 制限時間と更新停止の前後の空白は無視する() {
+        TournamentForm form = validForm();
+        form.setTimeLimit(" 120 ");
+        form.setStopRemainingTime(" 30 ");
+        tournamentService.createTournament(form);
+        assertEquals(120, saved().getTimeLimit());
+        assertEquals(30, saved().getStopRemainingTime());
     }
 }
