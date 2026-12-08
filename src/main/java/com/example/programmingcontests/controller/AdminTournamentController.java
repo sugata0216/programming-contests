@@ -1,0 +1,44 @@
+package com.example.programmingcontests.controller;
+
+import com.example.programmingcontests.form.TournamentForm;
+import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.service.TournamentService;
+import com.example.programmingcontests.service.UserService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+@RequestMapping("/admin/tournaments")
+public class AdminTournamentController {
+    private final TournamentService tournamentService;
+    private final UserService userService;
+
+    public AdminTournamentController(TournamentService tournamentService, UserService userService) {
+        this.tournamentService = tournamentService;
+        this.userService = userService;
+    }
+
+    @GetMapping("/new")
+    public String newForm(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        // 入力エラーのあとは、フラッシュ属性の form がすでに model に入っている
+        if (!model.containsAttribute("tournamentForm")) {
+            model.addAttribute("tournamentForm", new TournamentForm());
+        }
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/tournament-form";
+    }
+
+    @PostMapping
+    public String create(@ModelAttribute TournamentForm tournamentForm,
+                         RedirectAttributes redirectAttributes) {
+        tournamentService.createTournament(tournamentForm);
+        redirectAttributes.addFlashAttribute("successMessage", "大会を下書きとして保存しました");
+        return "redirect:/admin/tournaments";
+    }
+}

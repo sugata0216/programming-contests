@@ -12,8 +12,8 @@
 
     <nav>
         <a th:href="@{/admin/questions}" th:classappend="${active == 'problems'} ? 'active'">問題一覧</a>
-        <a th:href="@{/admin/contests}" th:classappend="${active == 'contests'} ? 'active'">大会一覧</a>
-        <a th:href="@{/history}" th:classappend="${active == 'history'} ? 'active'">大会履歴</a>
+        <a th:href="@{/admin/tournaments}" th:classappend="${active == 'contests'} ? 'active'">大会一覧</a>
+        <a th:href="@{/admin/history}" th:classappend="${active == 'history'} ? 'active'">大会履歴</a>
         <a th:if="${loginUser.role == 'ADMIN'}" th:href="@{/admin/users}"
            th:classappend="${active == 'users'} ? 'active'">ユーザー管理</a>
     </nav>
