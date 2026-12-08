@@ -1,6 +1,7 @@
 package com.example.programmingcontests.mapper;
 
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentListDto;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -37,4 +38,27 @@ public interface TournamentMapper {
     List<TournamentHistoryDto> selectHistory(@Param("from") OffsetDateTime from,
                                              @Param("to") OffsetDateTime to,
                                              @Param("keyword") String keyword);
+
+    /**
+     * TOPページ(大会一覧)用。公開済みで、開催予定(before)か開催中(ongoing)の大会を返す。
+     * 並び順は、開催中が先、そのあとは開催開始が早い順。
+     * entered は、userId のユーザーが、その大会の出場ユーザ(entry_users)に入っているか。
+     * userId が null(未ログインなど)のときは、すべて false になる。
+     */
+    @Select("""
+            SELECT t.name,
+                   t.url,
+                   t.date AS start_at,
+                   t.status,
+                   EXISTS (SELECT 1 FROM entry_users e
+                           WHERE e.tournament_id = t.id
+                             AND e.user_id = #{userId, jdbcType=INTEGER}) AS entered
+            FROM tournaments t
+            WHERE t.is_published = true
+              AND t.is_deleted = false
+              AND t.status IN ('before', 'ongoing')
+            ORDER BY CASE t.status WHEN 'ongoing' THEN 0 ELSE 1 END,
+                     t.date ASC
+            """)
+    List<TournamentListDto> selectActive(@Param("userId") Integer userId);
 }

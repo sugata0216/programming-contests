@@ -20,24 +20,22 @@ public class HistoryService {
 
     /** 日本時間。年度の区切りと、画面に出す日付の計算に使う */
     private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
+    private static final int HISTORY_YEARS = 4;
 
     /** 画面に出す開催日の形式。例「2026年8月3日(月)」 */
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy年M月d日(E)", Locale.JAPANESE);
 
     private final TournamentRepository tournamentRepository;
-    private final int historyYears;
 
-    public HistoryService(TournamentRepository tournamentRepository,
-                          @Value("${app.history.years:4}") int historyYears) {
+    public HistoryService(TournamentRepository tournamentRepository) {
         this.tournamentRepository = tournamentRepository;
-        this.historyYears = historyYears;
     }
 
     /** 年度の選択肢(今年度を含む過去 historyYears 年度分、新しい順) */
     public List<Integer> years() {
         int current = yearOf(LocalDate.now(JST));
-        int oldest = current - (historyYears - 1);
+        int oldest = current - (HISTORY_YEARS - 1);
         return IntStream.rangeClosed(oldest, current)
                 .boxed()
                 .sorted(Comparator.reverseOrder())
@@ -72,7 +70,6 @@ public class HistoryService {
         String startDateText = dto.getStartAt()
                 .atZoneSameInstant(JST)
                 .format(DATE_FORMAT);
-
         TournamentHistoryViewModel viewModel = new TournamentHistoryViewModel();
         viewModel.setName(dto.getName());
         viewModel.setUrl(dto.getUrl());

@@ -1,6 +1,7 @@
 package com.example.programmingcontests.repository;
 
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentListDto;
 import com.example.programmingcontests.mapper.TournamentMapper;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -18,5 +19,10 @@ public class TournamentRepository {
 
     public List<TournamentHistoryDto> findHistory(OffsetDateTime from, OffsetDateTime to, String keyword) {
         return tournamentMapper.selectHistory(from, to, keyword);
+    }
+
+    /** 開催予定・開催中の大会。userId は、出場登録済みかの判定に使う(null 可) */
+    public List<TournamentListDto> findActive(Integer userId) {
+        return tournamentMapper.selectActive(userId);
     }
 }
