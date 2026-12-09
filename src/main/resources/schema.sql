@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS requests (
     description text NOT NULL, -- 備考
     created_at timestamptz NOT NULL DEFAULT current_timestamp, -- リクエスト送信日時
     reviewed_user_id integer REFERENCES users (id), -- レビュアー
-    reviewed_at timestamptz -- レビュー日時
+    reviewed_at timestamptz -- 管理者が結果を送信した日時（NULL の間は未送信）
 );
 
 -- リクエストに含まれる問題

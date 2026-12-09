@@ -6,7 +6,11 @@ import com.example.programmingcontests.entity.QuestionImage;
 import com.example.programmingcontests.entity.Section;
 import com.example.programmingcontests.entity.Testcase;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
+import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
+import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.form.ModelAnswerForm;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.SectionForm;
@@ -147,6 +151,45 @@ public class QuestionService {
 
         saveImages(images, questionId, loginUser);
         return questionId;
+    }
+
+    // 問題を論理削除する。確認のあと、承認済みか未承認かに合わせた更新を、操作した人の id で発行する
+    @Transactional
+    public void deleteQuestion(int id, LoginUserDetails loginUser) {
+        boolean approved = checkDeletable(id, loginUser);
+        int updated = approved
+                ? questionRepository.deleteApprovedQuestion(id, loginUser.getId())
+                : questionRepository.deleteUnapprovedQuestion(id, loginUser.getId());
+        if (updated == 0) {
+            // 確認の後で状態が変わったとき。当てはまる例外を投げるために確認をやり直す
+            checkDeletable(id, loginUser);
+            throw new IllegalStateException("問題を削除できませんでした: " + id);
+        }
+    }
+
+    // 見つからない → 承認済み（管理者か、開催前・開催中の大会で出題するか）→ 未承認（作成者か、承認待ちか）の順に調べる。
+    // 承認済みなら true を返す
+    private boolean checkDeletable(int id, LoginUserDetails loginUser) {
+        Question question = questionRepository.getQuestionByIdForUpdate(id);
+        if (question == null || question.isDeleted()) {
+            throw new QuestionNotFoundException("問題が見つかりません");
+        }
+        if (question.isApproved()) {
+            if (!loginUser.getRole().equals("ADMIN")) {
+                throw new QuestionDeleteNotAllowedException("この問題を削除する権限がありません");
+            }
+            if (questionRepository.isQuestionInUpcomingTournament(id)) {
+                throw new QuestionInUpcomingTournamentException("開催前または開催中の大会で出題する問題は削除できません");
+            }
+            return true;
+        }
+        if (question.getCreatedUserId() != loginUser.getId()) {
+            throw new QuestionDeleteNotAllowedException("この問題を削除する権限がありません");
+        }
+        if (questionRepository.isQuestionAwaitingReview(id)) {
+            throw new QuestionAwaitingReviewException("承認待ちの問題は削除できません");
+        }
+        return false;
     }
 
     public QuestionImageViewModel getQuestionImage(String name) {

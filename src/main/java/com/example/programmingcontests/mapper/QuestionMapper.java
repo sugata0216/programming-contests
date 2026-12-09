@@ -4,7 +4,9 @@ import com.example.programmingcontests.entity.Question;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -44,4 +46,34 @@ public interface QuestionMapper {
     // 論理削除済みの問題も数える
     @Select("SELECT EXISTS (SELECT 1 FROM questions WHERE name = #{name})")
     boolean existsQuestionByName(String name);
+
+    // 削除の確認用。行をロックして全カラムを取る。論理削除済みも返す。なければ null。トランザクションの中で呼ぶ
+    @Select("SELECT * FROM questions WHERE id = #{id} FOR UPDATE")
+    Question getQuestionByIdForUpdate(int id);
+
+    // 開催前・開催中の大会（削除済みを除く）の出題に入っているか
+    @Select("SELECT EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id"
+            + " WHERE ql.question_id = #{questionId} AND t.status IN ('before', 'ongoing') AND t.is_deleted = false)")
+    boolean isQuestionInUpcomingTournament(int questionId);
+
+    // 承認済みで未削除、かつ開催前・開催中の大会に入っていない問題を論理削除し、更新件数を返す
+    @Update("UPDATE questions SET is_deleted = true, updated_at = current_timestamp, updated_user_id = #{updatedUserId}"
+            + " WHERE id = #{id} AND is_deleted = false AND is_approved = true"
+            + " AND NOT EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id"
+            + " WHERE ql.question_id = #{id} AND t.status IN ('before', 'ongoing') AND t.is_deleted = false)")
+    int deleteApprovedQuestion(@Param("id") int id, @Param("updatedUserId") int updatedUserId);
+
+    // 承認待ち（結果を送信していないリクエストに入っている、または未審査・保留）の行があるか
+    @Select("SELECT EXISTS (SELECT 1 FROM request_questions rq JOIN requests r ON r.id = rq.request_id"
+            + " WHERE rq.question_id = #{questionId}"
+            + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
+    boolean isQuestionAwaitingReview(int questionId);
+
+    // 未承認・未削除で、作成者本人が、承認待ち（上と同じ条件）でない問題を論理削除し、更新件数を返す
+    @Update("UPDATE questions SET is_deleted = true, updated_at = current_timestamp, updated_user_id = #{userId}"
+            + " WHERE id = #{id} AND is_deleted = false AND is_approved = false AND created_user_id = #{userId}"
+            + " AND NOT EXISTS (SELECT 1 FROM request_questions rq JOIN requests r ON r.id = rq.request_id"
+            + " WHERE rq.question_id = #{id}"
+            + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
+    int deleteUnapprovedQuestion(@Param("id") int id, @Param("userId") int userId);
 }

@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +32,9 @@ class QuestionMapperTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM request_questions");
+        jdbcTemplate.update("DELETE FROM requests");
+        jdbcTemplate.update("DELETE FROM question_list");
         jdbcTemplate.update("DELETE FROM questions");
         jdbcTemplate.update("DELETE FROM users");
         jdbcTemplate.update("DELETE FROM difficulty");
@@ -59,6 +63,35 @@ class QuestionMapperTest {
                 "INSERT INTO questions (name, difficulty, notes, statement, explanation_input, explanation_output, is_draft, is_approved, created_user_id, is_deleted)"
                         + " VALUES (?, ?, 'memo', 's', 'i', 'o', ?, ?, ?, ?)",
                 name, difficultyId, isDraft, isApproved, createdUserId, isDeleted);
+    }
+
+    private int idOf(String name) {
+        return jdbcTemplate.queryForObject("SELECT id FROM questions WHERE name = ?", Integer.class, name);
+    }
+
+    private boolean isDeleted(String name) {
+        return jdbcTemplate.queryForObject("SELECT is_deleted FROM questions WHERE name = ?", Boolean.class, name);
+    }
+
+    // 大会を作り、問題を出題に入れる。url は大会ごとに変える
+    private void addToTournament(String questionName, String status, boolean tournamentDeleted) {
+        String url = "del-" + UUID.randomUUID().toString().substring(0, 8);
+        int tournamentId = jdbcTemplate.queryForObject(
+                "INSERT INTO tournaments (name, date, description, time_limit, status, url, is_deleted)"
+                        + " VALUES ('t', current_timestamp, 'd', 60, ?, ?, ?) RETURNING id",
+                Integer.class, status, url, tournamentDeleted);
+        int questionId = idOf(questionName);
+        jdbcTemplate.update("INSERT INTO question_list (tournament_id, question_id, question_order) VALUES (?, ?, 1)",
+                tournamentId, questionId);
+    }
+
+    // リクエストを1件作り、問題を指定の審査状態で入れる。sent が true なら結果を送信済み（reviewed_at あり）
+    private void addToRequest(String questionName, String questionStatus, boolean sent) {
+        int requestId = jdbcTemplate.queryForObject(
+                "INSERT INTO requests (description, reviewed_at) VALUES ('d', "
+                        + (sent ? "current_timestamp" : "NULL") + ") RETURNING id", Integer.class);
+        jdbcTemplate.update("INSERT INTO request_questions (question_id, request_id, question_status) VALUES (?, ?, ?)",
+                idOf(questionName), requestId, questionStatus);
     }
 
     private List<String> names(List<Question> questions) {
@@ -133,5 +166,208 @@ class QuestionMapperTest {
     void existsQuestionByName_includesDeleted() {
         assertTrue(questionMapper.existsQuestionByName("approved-deleted"));
         assertFalse(questionMapper.existsQuestionByName("no-such-question"));
+    }
+
+    @Test
+    void idで問題を全カラム取る() {
+        Question q = questionMapper.getQuestionByIdForUpdate(idOf("approved"));
+
+        assertEquals("approved", q.getName());
+        assertEquals("s", q.getStatement());
+        assertEquals("i", q.getExplanationInput());
+        assertTrue(q.isApproved());
+        assertEquals(ownerId, q.getCreatedUserId());
+    }
+
+    @Test
+    void 削除済みの問題もidで取る() {
+        assertTrue(questionMapper.getQuestionByIdForUpdate(idOf("approved-deleted")).isDeleted());
+    }
+
+    @Test
+    void ないidならnull() {
+        assertNull(questionMapper.getQuestionByIdForUpdate(-1));
+    }
+
+    @Test
+    void 開催前の大会に入っていれば開催前の大会がある() {
+        addToTournament("approved", "before", false);
+        assertTrue(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void 開催中の大会に入っていれば開催前の大会がある() {
+        addToTournament("approved", "ongoing", false);
+        assertTrue(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void 終了した大会だけなら開催前の大会はない() {
+        addToTournament("approved", "after", false);
+        assertFalse(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void 削除済みの大会だけなら開催前の大会はない() {
+        addToTournament("approved", "before", true);
+        assertFalse(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void どの大会にもなければ開催前の大会はない() {
+        assertFalse(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void 終了と開催前の両方に入っていれば開催前の大会がある() {
+        addToTournament("approved", "after", false);
+        addToTournament("approved", "before", false);
+        assertTrue(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
+    }
+
+    @Test
+    void 承認済みの問題を論理削除して更新者と更新日時を入れる() {
+        int id = idOf("approved");
+
+        assertEquals(1, questionMapper.deleteApprovedQuestion(id, otherId));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT is_deleted, updated_user_id, updated_at FROM questions WHERE id = ?", id);
+        assertEquals(true, row.get("is_deleted"));
+        assertEquals(otherId, row.get("updated_user_id"));
+        assertNotNull(row.get("updated_at"));
+        assertFalse(names(questionMapper.getApprovedQuestions()).contains("approved"));
+    }
+
+    @Test
+    void 承認済みなら下書きフラグが立っていても削除する() {
+        assertEquals(1, questionMapper.deleteApprovedQuestion(idOf("approved-draft"), ownerId));
+    }
+
+    @Test
+    void 承認済みでない問題は削除しない() {
+        assertEquals(0, questionMapper.deleteApprovedQuestion(idOf("draft-owner"), ownerId));
+        assertEquals(0, questionMapper.deleteApprovedQuestion(idOf("requested-owner"), ownerId));
+        assertFalse(isDeleted("draft-owner"));
+        assertFalse(isDeleted("requested-owner"));
+    }
+
+    @Test
+    void 削除済みの問題は削除しない() {
+        assertEquals(0, questionMapper.deleteApprovedQuestion(idOf("approved-deleted"), ownerId));
+    }
+
+    @Test
+    void 開催前の大会に入っている問題は削除しない() {
+        addToTournament("approved", "before", false);
+
+        assertEquals(0, questionMapper.deleteApprovedQuestion(idOf("approved"), ownerId));
+        assertFalse(isDeleted("approved"));
+    }
+
+    @Test
+    void 終了した大会と削除済みの大会だけなら削除する() {
+        addToTournament("approved", "after", false);
+        addToTournament("approved", "before", true);
+
+        assertEquals(1, questionMapper.deleteApprovedQuestion(idOf("approved"), ownerId));
+    }
+
+    @Test
+    void リクエストがなければ承認待ちではない() {
+        assertFalse(questionMapper.isQuestionAwaitingReview(idOf("draft-owner")));
+    }
+
+    @Test
+    void 未審査の行があれば承認待ち() {
+        addToRequest("requested-owner", "not_reviewed", false);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 保留の行があれば承認待ち() {
+        addToRequest("requested-owner", "pending", false);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 拒否の行だけなら承認待ちではない() {
+        addToRequest("requested-owner", "not_approved", true);
+        assertFalse(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 送信前の許可の行があれば承認待ち() {
+        addToRequest("requested-owner", "approved", false);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 送信前の拒否の行があれば承認待ち() {
+        addToRequest("requested-owner", "not_approved", false);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 送信済みの保留の行があれば承認待ち() {
+        addToRequest("requested-owner", "pending", true);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 拒否の後に未審査の行があれば承認待ち() {
+        addToRequest("requested-owner", "not_approved", true);
+        addToRequest("requested-owner", "not_reviewed", false);
+        assertTrue(questionMapper.isQuestionAwaitingReview(idOf("requested-owner")));
+    }
+
+    @Test
+    void 作成者は一度もリクエストしていない下書きを削除できる() {
+        int id = idOf("draft-owner");
+
+        assertEquals(1, questionMapper.deleteUnapprovedQuestion(id, ownerId));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT is_deleted, updated_user_id, updated_at FROM questions WHERE id = ?", id);
+        assertEquals(true, row.get("is_deleted"));
+        assertEquals(ownerId, row.get("updated_user_id"));
+        assertNotNull(row.get("updated_at"));
+    }
+
+    @Test
+    void 作成者は拒否された問題を削除できる() {
+        addToRequest("requested-owner", "not_approved", true);
+        assertEquals(1, questionMapper.deleteUnapprovedQuestion(idOf("requested-owner"), ownerId));
+    }
+
+    @Test
+    void 承認待ちの問題は削除しない() {
+        addToRequest("requested-owner", "not_reviewed", false);
+
+        assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("requested-owner"), ownerId));
+        assertFalse(isDeleted("requested-owner"));
+    }
+
+    @Test
+    void 送信前に許可された問題は作成者でも削除しない() {
+        addToRequest("requested-owner", "approved", false);
+
+        assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("requested-owner"), ownerId));
+        assertFalse(isDeleted("requested-owner"));
+    }
+
+    @Test
+    void 作成者でなければ未承認の問題を削除しない() {
+        assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("draft-owner"), otherId));
+        assertFalse(isDeleted("draft-owner"));
+    }
+
+    @Test
+    void 未承認用では承認済みの問題を削除しない() {
+        assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("approved"), ownerId));
+        assertFalse(isDeleted("approved"));
+    }
+
+    @Test
+    void 未承認用では削除済みの問題を削除しない() {
+        assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("draft-deleted"), ownerId));
     }
 }

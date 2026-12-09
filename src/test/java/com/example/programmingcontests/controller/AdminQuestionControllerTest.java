@@ -8,9 +8,17 @@ import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
+import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
+import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionAwaitingReviewExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionDeleteNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionInUpcomingTournamentExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
@@ -34,13 +42,18 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -51,7 +64,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = AdminQuestionController.class)
 @Import({SecurityConfig.class, LoginUserDetailsService.class, QuestionImageNotFoundExceptionHandler.class,
-        InvalidQuestionInputExceptionHandler.class})
+        InvalidQuestionInputExceptionHandler.class, QuestionNotFoundExceptionHandler.class,
+        QuestionDeleteNotAllowedExceptionHandler.class, QuestionInUpcomingTournamentExceptionHandler.class,
+        QuestionAwaitingReviewExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -300,5 +315,79 @@ class AdminQuestionControllerTest {
     void image_user_isForbidden() throws Exception {
         mockMvc.perform(get("/admin/questions/images/abc").with(user(loginUser(3, false, false))))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 削除_管理者なら一覧へリダイレクトして成功の文言を出す() throws Exception {
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "問題を削除しました"));
+
+        verify(questionService).deleteQuestion(eq(5), any(LoginUserDetails.class));
+    }
+
+    @Test
+    void 削除_大会運営でも一覧へリダイレクトしてserviceを呼ぶ() throws Exception {
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "問題を削除しました"));
+
+        verify(questionService).deleteQuestion(eq(5), any(LoginUserDetails.class));
+    }
+
+    @Test
+    void 削除_利用者なら403() throws Exception {
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+
+        verify(questionService, never()).deleteQuestion(anyInt(), any());
+    }
+
+    @Test
+    void 削除_CSRFトークンがなければ403() throws Exception {
+        mockMvc.perform(post("/admin/questions/5/delete").with(user(loginUser(1, true, false))))
+                .andExpect(status().isForbidden());
+
+        verify(questionService, never()).deleteQuestion(anyInt(), any());
+    }
+
+    @Test
+    void 削除_大会で出題する問題なら一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        doThrow(new QuestionInUpcomingTournamentException("開催前または開催中の大会で出題する問題は削除できません"))
+                .when(questionService).deleteQuestion(eq(5), any());
+
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "開催前または開催中の大会で出題する問題は削除できません"));
+    }
+
+    @Test
+    void 削除_問題がなければ一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        doThrow(new QuestionNotFoundException("問題が見つかりません"))
+                .when(questionService).deleteQuestion(eq(5), any());
+
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "問題が見つかりません"));
+    }
+
+    @Test
+    void 削除_権限がなければ一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        doThrow(new QuestionDeleteNotAllowedException("この問題を削除する権限がありません"))
+                .when(questionService).deleteQuestion(eq(5), any());
+
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "この問題を削除する権限がありません"));
+    }
+
+    @Test
+    void 削除_承認待ちなら一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        doThrow(new QuestionAwaitingReviewException("承認待ちの問題は削除できません"))
+                .when(questionService).deleteQuestion(eq(5), any());
+
+        mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "承認待ちの問題は削除できません"));
     }
 }

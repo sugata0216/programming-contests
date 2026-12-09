@@ -171,7 +171,7 @@
 | description | text | NN | 説明 |
 | created_at | timestamptz | NN | |
 | reviewed_user_id | integer | | → users.id。レビューした管理者 |
-| reviewed_at | timestamptz | | |
+| reviewed_at | timestamptz | | 管理者が結果を送信した日時。NULL の間は結果を送信していない（問題の削除で、承認待ちかの判定に使う） |
 
 ### request_questions（リクエストに含まれる問題）
 

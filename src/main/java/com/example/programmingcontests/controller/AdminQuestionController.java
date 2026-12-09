@@ -64,6 +64,15 @@ public class AdminQuestionController {
         return "redirect:/admin/questions";
     }
 
+    @PostMapping("/{id}/delete")
+    public String delete(@AuthenticationPrincipal LoginUserDetails loginUser,
+                         @PathVariable int id,
+                         RedirectAttributes redirectAttributes) {
+        questionService.deleteQuestion(id, loginUser);
+        redirectAttributes.addFlashAttribute("successMessage", "問題を削除しました");
+        return "redirect:/admin/questions";
+    }
+
     // <img> から読み込まれる。保存した画像を、スクリプトとして解釈されないようにして返す
     @GetMapping("/images/{name}")
     public ResponseEntity<byte[]> image(@PathVariable String name) {
