@@ -1,10 +1,287 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>問題一覧(大会内)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/src/main/resources/static/css/user/question-list.css">
+
+    <title>問題一覧</title>
 </head>
+
 <body>
+
+<div class="main-content">
+
+    <!-- メインカード -->
+    <main class="problem-container">
+
+        <!-- タイトル・推奨回答時間 -->
+        <div class="problem-heading">
+
+            <h1 class="page-title">問題一覧</h1>
+
+            <!-- 推奨回答時間 -->
+            <div class="recommended-time">
+
+                <span class="recommended-title">
+                    推奨回答時間
+                </span>
+
+                <div class="time-item">
+                    <span class="difficulty beginner">初級</span>
+                    <span class="time-value">5分</span>
+                </div>
+
+                <div class="time-item">
+                    <span class="difficulty intermediate">中級</span>
+                    <span class="time-value">10分</span>
+                </div>
+
+                <div class="time-item">
+                    <span class="difficulty advanced">上級</span>
+                    <span class="time-value">15分</span>
+                </div>
+
+                <div class="time-item">
+                    <span class="difficulty expert">超級</span>
+                    <span class="time-value">30分</span>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- 問題一覧 -->
+        <div class="problem-list">
+
+
+            <!-- 問題1 -->
+            <div class="problem-item">
+
+                <span class="difficulty beginner">
+                    初級
+                </span>
+
+                <span class="problem-name">
+                    問題1：整数の計算
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題2 -->
+            <div class="problem-item">
+
+                <span class="difficulty beginner">
+                    初級
+                </span>
+
+                <span class="problem-name">
+                    問題2：文字列の処理
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題3 -->
+            <div class="problem-item">
+
+                <span class="difficulty beginner">
+                    初級
+                </span>
+
+                <span class="problem-name">
+                    問題3：配列の操作
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題4 -->
+            <div class="problem-item">
+
+                <span class="difficulty intermediate">
+                    中級
+                </span>
+
+                <span class="problem-name">
+                    問題4：条件分岐
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題5 -->
+            <div class="problem-item">
+
+                <span class="difficulty intermediate">
+                    中級
+                </span>
+
+                <span class="problem-name">
+                    問題5：繰り返し処理
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題6 -->
+            <div class="problem-item">
+
+                <span class="difficulty intermediate">
+                    中級
+                </span>
+
+                <span class="problem-name">
+                    問題6：関数の利用
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題7 -->
+            <div class="problem-item">
+
+                <span class="difficulty intermediate">
+                    中級
+                </span>
+
+                <span class="problem-name">
+                    問題7：文字列の検索
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題8 -->
+            <div class="problem-item">
+
+                <span class="difficulty advanced">
+                    上級
+                </span>
+
+                <span class="problem-name">
+                    問題8：数の組み合わせ
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題9 -->
+            <div class="problem-item">
+
+                <span class="difficulty advanced">
+                    上級
+                </span>
+
+                <span class="problem-name">
+                    問題9：最大値の求め方
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+            <!-- 問題10 -->
+            <div class="problem-item">
+
+                <span class="difficulty expert">
+                    超級
+                </span>
+
+                <span class="problem-name">
+                    問題10：グラフの処理
+                </span>
+
+                <span class="submission-status">
+                    未提出
+                </span>
+
+                <button type="button" class="answer-button">
+                    問題に回答 ＞
+                </button>
+
+            </div>
+
+
+        </div>
+
+    </main>
+
+</div>
 
 </body>
 </html>
