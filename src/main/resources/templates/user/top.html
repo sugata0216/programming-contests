@@ -2,39 +2,36 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" href="/src/main/resources/static/css/user/top.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
+    <link rel="stylesheet" th:href="@{/css/user/top.css}">
     <title>TOPページ(大会一覧)</title>
 </head>
 <body>
+<aside th:replace="~{fragments/header-user :: header('top')}"></aside>
+<div>
     <h1 class="page-title">大会一覧</h1>
 
     <div class="profile-list">
-        <div class="profile-card">
-            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
+        <div class="profile-card" th:each="t : ${tournaments}">
+            <img th:src="@{/images/gold_trophy.png}" alt="トロフィー画像">
             <div class="profile-info">
-                <p class="role-blue">開催中</p>
-                <p class="role-yellow">参加予定</p>
-                <h2>第111回校内プログラミング大会</h2>
+                <!-- 開催中は青、開催予定は緑。出場登録済みなら、黄色の「参加予定」も出す -->
+                <p class="role-blue" th:if="${t.ongoing}">開催中</p>
+                <p class="role-green" th:unless="${t.ongoing}">開催予定</p>
+                <p class="role-yellow" th:if="${t.entered}">参加予定</p>
+                <h2 th:text="${t.name}">第111回校内プログラミング大会</h2>
                 <div class="date">
-                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
-                    <p class="description">2026年8月3日(木)</p>
+                    <img th:src="@{/images/calender.png}" alt="カレンダー画像">
+                    <p class="description" th:text="${t.startDateText}">2026年8月3日(月)</p>
                 </div>
             </div>
-            <button class="detail-button" onclick="">詳細を見る ></button>
+            <a class="detail-button" th:href="@{/tournaments/{url}(url=${t.url})}">詳細を見る &gt;</a>
         </div>
 
-        <div class="profile-card">
-            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
-            <div class="profile-info">
-                <p class="role-green">開催予定</p>
-                <h2>第110回校内プログラミング大会</h2>
-                <div class="date">
-                    <img src="/src/main/resources/static/images/calender.png" alt="カレンダー画像">
-                    <p class="description">2025年1月10日(木)</p>
-                </div>
-            </div>
-            <button class="detail-button" onclick="">詳細を見る ></button>
-        </div>
+        <p th:if="${#lists.isEmpty(tournaments)}">現在、開催予定・開催中の大会はありません</p>
     </div>
+</div>
+
 </body>
 </html>

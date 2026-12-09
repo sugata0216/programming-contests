@@ -1,6 +1,7 @@
 package com.example.programmingcontests.repository;
 
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentListDto;
 import com.example.programmingcontests.entity.Tournament;
 import com.example.programmingcontests.mapper.TournamentMapper;
 import java.time.OffsetDateTime;
@@ -21,12 +22,18 @@ public class TournamentRepository {
         return tournamentMapper.selectHistory(from, to, keyword);
     }
 
+    /** 開催予定・開催中の大会。userId は、出場登録済みかの判定に使う(null 可) */
+    public List<TournamentListDto> findActive(Integer userId) {
+        return tournamentMapper.selectActive(userId);
+    }
+      
     public void insertTournament(Tournament tournament) {
         tournamentMapper.insertTournament(tournament);
     }
 
     public boolean existsTournamentByUrl(String url) {
         return tournamentMapper.existsTournamentByUrl(url);
+      
     }
 
     public void insertQuestionList(int tournamentId, int questionId, int questionOrder) {
