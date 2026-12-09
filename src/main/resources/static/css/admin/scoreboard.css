@@ -1,0 +1,265 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   スコアボードページ scoreboard
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+/* ---------- ページ全体 ---------- */
+.scoreboard-page {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --sb-bg: #e9f1fe;
+  --sb-text: #1a1a1a;
+  --sb-muted: #444444;
+  --sb-card: #ffffff;
+  --sb-head: #0f6b97;
+  --sb-rank-text: #0f6b97;
+  --sb-border: #e3e8ef;
+
+  /* 上位3人の行の色・メダルの色 */
+  --sb-row-1: #fff5d1;
+  --sb-row-2: #eef4fa;
+  --sb-row-3: #fdf0e3;
+  --sb-gold: #f5c000;
+  --sb-silver: #bdbdbd;
+  --sb-bronze: #a65f1c;
+
+  /* 自動更新の表示(--active: 更新中 / --stopped: 停止中) */
+  --sb-active-bg: #e3f4e8;
+  --sb-active-fg: #1b6e3a;
+  --sb-stopped-bg: #fff1d0;
+  --sb-stopped-fg: #8a4b00;
+
+  /* 残り時間が少ないときの赤 */
+  --sb-urgent: #d90000;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", sans-serif;
+}
+
+/* ---------- 全体の枠(中央寄せ) ---------- */
+.scoreboard {
+  box-sizing: border-box;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 2.5rem;
+}
+
+.scoreboard__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- サブタイトルと残り時間 ---------- */
+.scoreboard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.25rem 2rem;
+  margin-top: 0.75rem;
+}
+
+.scoreboard__subtitle,
+.scoreboard__remaining {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.scoreboard__remaining-time {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 残りわずかのとき赤くする(HTMLの class に足す) */
+.scoreboard__remaining-time--ending {
+  color: var(--sb-urgent);
+}
+
+/* ---------- 自動更新の表示 ---------- */
+.scoreboard__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  margin-top: 1.25rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.scoreboard__status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.scoreboard__status-text {
+  color: var(--sb-muted);
+  font-size: 0.8125rem;
+}
+
+/* 自動更新中: 緑 + 丸いアイコン */
+.scoreboard__status--active {
+  background: var(--sb-active-bg);
+}
+
+.scoreboard__status--active .scoreboard__status-label {
+  color: var(--sb-active-fg);
+}
+
+.scoreboard__status--active .scoreboard__status-label::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--sb-active-fg);
+}
+
+/* 自動更新停止中: 黄 + 一時停止アイコン */
+.scoreboard__status--stopped {
+  background: var(--sb-stopped-bg);
+}
+
+.scoreboard__status--stopped .scoreboard__status-label {
+  color: var(--sb-stopped-fg);
+}
+
+.scoreboard__status--stopped .scoreboard__status-label::before {
+  content: "";
+  box-sizing: border-box;
+  width: 0.625rem;
+  height: 0.75rem;
+  border-left: 3px solid var(--sb-stopped-fg);
+  border-right: 3px solid var(--sb-stopped-fg);
+}
+
+/* ---------- 順位表 ---------- */
+.scoreboard__table-wrap {
+  margin-top: 1rem;
+  overflow: hidden; /* 角丸を表の中身にも効かせる */
+  border-radius: 0.75rem;
+  background: var(--sb-card);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.scoreboard__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scoreboard__th {
+  padding: 0.625rem 1rem;
+  background: var(--sb-head);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.scoreboard__th--rank {
+  width: 4.5rem;
+  text-align: center;
+}
+
+.scoreboard__th--score {
+  width: 8rem;
+  text-align: right;
+}
+
+.scoreboard__row {
+  border-bottom: 1px solid var(--sb-border);
+}
+
+.scoreboard__row:last-child {
+  border-bottom: none;
+}
+
+.scoreboard__cell {
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+}
+
+.scoreboard__cell--rank {
+  text-align: center;
+}
+
+.scoreboard__cell--score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.scoreboard__unit {
+  margin-left: 0.125rem;
+  color: var(--sb-muted);
+  font-size: 0.6875rem;
+  font-weight: 400;
+}
+
+/* 順位の数字(4位以降はそのまま青い数字) */
+.scoreboard__rank {
+  color: var(--sb-rank-text);
+  font-weight: 700;
+}
+
+/* 王冠(1位のみ) */
+.scoreboard__crown {
+  object-fit: contain;
+  width: 2rem;
+  height: 2rem;
+  margin-left: 0.375rem;
+  vertical-align: middle;
+}
+
+/* ---------- 上位3人: 行の背景 + 順位のメダル ---------- */
+.scoreboard__row--1 { background: var(--sb-row-1); 
+                      font-weight: 700; }
+.scoreboard__row--2 { background: var(--sb-row-2); 
+                      font-weight: 700; }
+.scoreboard__row--3 { background: var(--sb-row-3); 
+                      font-weight: 700; }
+
+.scoreboard__row--1 .scoreboard__rank,
+.scoreboard__row--2 .scoreboard__rank,
+.scoreboard__row--3 .scoreboard__rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.8125rem;
+}
+
+.scoreboard__row--1 .scoreboard__rank {
+  background: var(--sb-gold);
+  color: #3a2a00;
+}
+
+.scoreboard__row--2 .scoreboard__rank {
+  background: var(--sb-silver);
+  color: #1a1a1a;
+}
+
+.scoreboard__row--3 .scoreboard__rank {
+  background: var(--sb-bronze);
+  color: #ffffff;
+}
+
+/* ---------- 注意書き ---------- */
+.scoreboard__note {
+  margin: 1.5rem 0 0;
+  color: var(--sb-muted);
+  font-size: 0.8125rem;
+  font-weight: 800; 
+  text-align: center;
+}
