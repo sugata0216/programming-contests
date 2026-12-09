@@ -1,10 +1,126 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>スコアボード</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>リアルタイムスコアボード</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/admin/scoreboard.css">
 </head>
-<body>
+<body class="scoreboard-page">
+
+  <main class="scoreboard">
+    <h1 class="scoreboard__title">第一回 校内プログラミング大会</h1>
+
+    <div class="scoreboard__meta">
+      <p class="scoreboard__subtitle">リアルタイムスコアボード（TOP10）</p>
+      <p class="scoreboard__remaining">
+        残り時間：
+        <!--
+          残り時間(値はバックエンドで入れる)。
+          残りわずかのとき(デザイン左の 00:05:00 の状態)は、
+          class に scoreboard__remaining-time--ending を足すと赤文字になる。
+        -->
+        <span class="scoreboard__remaining-time">01:12:30</span>
+      </p>
+    </div>
+
+    <!--
+      ★★★ 大会の時間が来てページが止まるとき、画面で切り替わるのは基本ここ(自動更新の表示)だけ ★★★
+      class の「--active」と「--stopped」、見出し・説明の文言を入れ替える。
+
+      【自動更新中】(デザイン右)
+        <div class="scoreboard__status scoreboard__status--active" role="status">
+          <strong class="scoreboard__status-label">自動更新中</strong>
+          <span class="scoreboard__status-text">提出があるたびに順位が更新されます。</span>
+        </div>
+
+      【自動更新停止中】(デザイン左)
+        <div class="scoreboard__status scoreboard__status--stopped" role="status">
+          <strong class="scoreboard__status-label">自動更新停止中</strong>
+          <span class="scoreboard__status-text">停止時点の順位を表示しています。最終順位は大会終了後のお楽しみです。</span>
+        </div> 
+    -->
+    <div class="scoreboard__status scoreboard__status--active" role="status">
+      <strong class="scoreboard__status-label">自動更新中</strong>
+      <span class="scoreboard__status-text">提出があるたびに順位が更新されます。</span>
+    </div>
+
+    <!--
+      順位表(10人分)。1行 = <tr class="scoreboard__row"> 1つ。
+      上位3人は class に scoreboard__row--1 / --2 / --3 を足すと、背景色と順位のメダルが付く。
+      4位以降は追加の class は不要。
+      王冠の画像は1位の行だけに置く(画像は仮置き: static/images/icon-crown.png)。
+    -->
+    <div class="scoreboard__table-wrap">
+      <table class="scoreboard__table">
+        <thead>
+          <tr>
+            <th class="scoreboard__th scoreboard__th--rank" scope="col">順位</th>
+            <th class="scoreboard__th scoreboard__th--name" scope="col">ユーザー名</th>
+            <th class="scoreboard__th scoreboard__th--score" scope="col">スコア</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="scoreboard__row scoreboard__row--1">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">1</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">
+              山田 太郎
+              <img class="scoreboard__crown" src="/src/main/resources/static/images/gold_trophy.png" alt="1位の王冠">
+            </td>
+            <td class="scoreboard__cell scoreboard__cell--score">1,400<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row scoreboard__row--2">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">2</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">佐藤 花子</td>
+            <td class="scoreboard__cell scoreboard__cell--score">1,000<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row scoreboard__row--3">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">3</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">鈴木 一郎</td>
+            <td class="scoreboard__cell scoreboard__cell--score">950<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">4</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">高橋 美咲</td>
+            <td class="scoreboard__cell scoreboard__cell--score">900<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">5</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">田中 健太</td>
+            <td class="scoreboard__cell scoreboard__cell--score">800<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">6</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">伊藤 さくら</td>
+            <td class="scoreboard__cell scoreboard__cell--score">770<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">7</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">渡辺 大輝</td>
+            <td class="scoreboard__cell scoreboard__cell--score">700<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">8</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">中村 優花</td>
+            <td class="scoreboard__cell scoreboard__cell--score">600<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">9</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">小林 翔</td>
+            <td class="scoreboard__cell scoreboard__cell--score">500<span class="scoreboard__unit">点</span></td>
+          </tr>
+          <tr class="scoreboard__row">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">10</span></td>
+            <td class="scoreboard__cell scoreboard__cell--name">加藤 結衣</td>
+            <td class="scoreboard__cell scoreboard__cell--score">400<span class="scoreboard__unit">点</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="scoreboard__note">最終結果は、大会運営の確認後に大会詳細画面で公開されます。</p>
+  </main>
 
 </body>
 </html>

@@ -12,6 +12,7 @@ import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -21,6 +22,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -83,20 +86,20 @@ class AdminTournamentControllerTest {
     private void assertFilledForm(TournamentForm form) {
         assertEquals("春の大会", form.getName());
         assertEquals("2099-04-01T10:00", form.getDate());
-        assertEquals(120, form.getTimeLimit());
+        assertEquals("120", form.getTimeLimit());
         assertEquals("概要", form.getDescription());
         assertEquals("spring-2099", form.getUrl());
-        assertEquals(30, form.getStopRemainingTime());
+        assertEquals("30", form.getStopRemainingTime());
     }
 
     private TournamentForm filledForm() {
         TournamentForm form = new TournamentForm();
         form.setName("春の大会");
         form.setDate("2099-04-01T10:00");
-        form.setTimeLimit(120);
+        form.setTimeLimit("120");
         form.setDescription("概要");
         form.setUrl("spring-2099");
-        form.setStopRemainingTime(30);
+        form.setStopRemainingTime("30");
         return form;
     }
 
@@ -175,5 +178,72 @@ class AdminTournamentControllerTest {
                         .flashAttr("tournamentForm", form))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("tournamentForm", form));
+    }
+
+    private List<String> postedQuestionIds() {
+        ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
+        verify(tournamentService).createTournament(captor.capture());
+        return captor.getValue().getQuestionIds();
+    }
+
+    @Test
+    void 作成画面を開くと出題の選択肢が入る() throws Exception {
+        QuestionViewModel option = new QuestionViewModel();
+        option.setId(3);
+        option.setLabel("二分探索 (やさしい)");
+        when(tournamentService.getQuestionOptions()).thenReturn(List.of(option));
+
+        mockMvc.perform(get("/admin/tournaments/new").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("questionOptions", List.of(option)));
+    }
+
+    @Test
+    void 選んだ問題が画面の上からの順番でformに入る() throws Exception {
+        mockMvc.perform(validPost().param("questionIds", "5", "3"));
+
+        assertEquals(List.of("5", "3"), postedQuestionIds());
+    }
+
+    @Test
+    void 問題を送らなければquestionIdsは空になる() throws Exception {
+        mockMvc.perform(validPost());
+
+        assertEquals(List.of(), postedQuestionIds());
+    }
+
+    @Test
+    void カンマ区切りの1つの値は複数の問題として届く() throws Exception {
+        mockMvc.perform(validPost().param("questionIds", "1,2"));
+
+        assertEquals(List.of("1", "2"), postedQuestionIds());
+    }
+
+    @Test
+    void 入力エラーのときquestionIdsを順番も値もそのまま戻す() throws Exception {
+        doThrow(new InvalidTournamentInputException("出題できない問題が選ばれています"))
+                .when(tournamentService).createTournament(any());
+
+        var result = mockMvc.perform(validPost().param("questionIds", "", "abc", "3"))
+                .andExpect(redirectedUrl("/admin/tournaments/new"))
+                .andReturn();
+
+        TournamentForm form = (TournamentForm) result.getFlashMap().get("tournamentForm");
+        assertEquals(List.of("", "abc", "3"), form.getQuestionIds());
+    }
+
+    @Test
+    void 制限時間と更新停止に数字でない値を入れてもformに入りserviceへ渡る() throws Exception {
+        mockMvc.perform(post("/admin/tournaments")
+                        .with(user(loginUser(2, false, true)))
+                        .with(csrf())
+                        .param("timeLimit", "a")
+                        .param("stopRemainingTime", "b"))
+                .andExpect(redirectedUrl("/admin/tournaments"));
+
+        ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
+        verify(tournamentService).createTournament(captor.capture());
+        assertEquals("a", captor.getValue().getTimeLimit());
+        assertEquals("b", captor.getValue().getStopRemainingTime());
     }
 }

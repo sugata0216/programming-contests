@@ -30,6 +30,7 @@ public class AdminTournamentController {
         if (!model.containsAttribute("tournamentForm")) {
             model.addAttribute("tournamentForm", new TournamentForm());
         }
+        model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-form";
     }

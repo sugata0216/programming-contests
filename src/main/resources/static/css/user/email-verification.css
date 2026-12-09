@@ -1,0 +1,135 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   メール認証ページ email-verification
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+/* ---------- ページ全体 ---------- */
+.email-verification-page {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --ev-bg: #e9f1fe;
+  --ev-primary: #2563eb;
+  --ev-primary-hover: #1d4ed8;
+  --ev-message: #1d4ed8;
+  --ev-error: #e00000;
+  --ev-input-bg: #ffffff;
+  --ev-placeholder: #757575;
+  --ev-focus: #ffb300;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ev-bg);
+  color: #000000;
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", sans-serif;
+}
+
+/* ---------- カード領域(中央寄せ) ---------- */
+.email-verification {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 3rem;
+}
+
+.email-verification__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 400;
+  text-align: center;
+}
+
+.email-verification__description {
+  margin: 2rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+/* ---------- フォーム ---------- */
+.email-verification__form {
+  margin-top: 2rem;
+}
+
+.email-verification__label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+}
+
+.email-verification__input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: var(--ev-input-bg);
+  font-size: 1.125rem;
+}
+
+.email-verification__input::placeholder {
+  color: var(--ev-placeholder);
+}
+
+/* 入力内容が不正なとき(ブラウザ標準の判定。入力済みの欄だけ赤枠にする) */
+.email-verification__input:user-invalid {
+  border-color: var(--ev-error);
+}
+
+.email-verification__input:focus-visible,
+.email-verification__submit:focus-visible {
+  outline: 3px solid var(--ev-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 送信ボタン ---------- */
+.email-verification__submit {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin-top: 1.75rem;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: var(--ev-primary);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.email-verification__submit:hover {
+  background: var(--ev-primary-hover);
+}
+
+/* ---------- バックエンド用の表示欄 ---------- */
+.email-verification__message[hidden],
+.email-verification__error[hidden] {
+  display: none;
+}
+
+.email-verification__message,
+.email-verification__error {
+  margin: 1.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+  white-space: pre-line; /* 文言中の改行(\n)をそのまま表示する */
+}
+
+.email-verification__message {
+  color: var(--ev-message);
+}
+
+.email-verification__error {
+  color: var(--ev-error);
+}
+
+/* ---------- 補足説明 ---------- */
+.email-verification__note {
+  margin: 3rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
