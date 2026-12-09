@@ -79,4 +79,27 @@ class TournamentMapperTest {
 
         assertTrue(tournamentMapper.existsTournamentByUrl("deleted-url-2099"));
     }
+
+    @Test
+    void 出題する問題を順番付きで登録できる() {
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer)"
+                + " VALUES ('question-list-owner@example.com', 'owner', 'x', true)");
+        int userId = jdbcTemplate.queryForObject(
+                "SELECT id FROM users WHERE mail = 'question-list-owner@example.com'", Integer.class);
+        int difficultyId = jdbcTemplate.queryForObject("SELECT id FROM difficulty ORDER BY id LIMIT 1", Integer.class);
+        jdbcTemplate.update("INSERT INTO questions (name, difficulty, statement, explanation_input, explanation_output,"
+                + " is_draft, is_approved, created_user_id) VALUES ('出題テスト用の問題', ?, 's', 'i', 'o', false, true, ?)",
+                difficultyId, userId);
+        int questionId = jdbcTemplate.queryForObject(
+                "SELECT id FROM questions WHERE name = '出題テスト用の問題'", Integer.class);
+        Tournament tournament = newTournament("question-list-2099", null);
+        tournamentMapper.insertTournament(tournament);
+
+        tournamentMapper.insertQuestionList(tournament.getId(), questionId, 1);
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT question_id, question_order FROM question_list WHERE tournament_id = ?", tournament.getId());
+        assertEquals(questionId, row.get("question_id"));
+        assertEquals(1, row.get("question_order"));
+    }
 }

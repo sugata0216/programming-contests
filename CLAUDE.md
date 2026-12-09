@@ -25,7 +25,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 - `mapper` には `@Mapper` を付けたインターフェースを置きます。SQL は XML ファイルではなく、メソッドに `@Select`、`@Insert`、`@Update`、`@Delete` で書きます。
 - `repository` には `@Repository` を付けたクラスを置き、mapper を呼び出します。
-- `@Transactional` は service のメソッドに付けますが、そのメソッドで SQL を2件以上発行する場合だけにします（ループで同じ SQL を何度も発行する場合も含みます）。SQL が1件だけのメソッドには付けません。
+- `@Transactional` は service のメソッドに付けますが、INSERT・UPDATE・DELETE を含み、かつ SQL を2件以上発行する場合だけにします（ループで同じ SQL を何度も発行する場合も含みます）。SELECT だけのメソッドや、SQL が1件だけのメソッドには付けません。
 
 ### controller
 

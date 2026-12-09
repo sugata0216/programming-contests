@@ -74,5 +74,11 @@ public interface TournamentMapper {
     // 論理削除済みの大会も数える
     @Select("SELECT EXISTS (SELECT 1 FROM tournaments WHERE url = #{url})")
     boolean existsTournamentByUrl(String url);
-            
+
+    @Insert("INSERT INTO question_list (tournament_id, question_id, question_order)"
+            + " VALUES (#{tournamentId}, #{questionId}, #{questionOrder})")
+    void insertQuestionList(@Param("tournamentId") int tournamentId,
+                            @Param("questionId") int questionId,
+                            @Param("questionOrder") int questionOrder);
 }
+
