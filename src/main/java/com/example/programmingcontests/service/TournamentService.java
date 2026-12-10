@@ -5,11 +5,14 @@ import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
+import com.example.programmingcontests.exception.TournamentNotEditableException;
+import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,6 +36,9 @@ public class TournamentService {
     private static final int NAME_MAX_LENGTH = 255;
     private static final Pattern URL_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,36}$");
     private static final ZoneId ZONE = ZoneId.of("Asia/Tokyo");
+    private static final DateTimeFormatter LIST_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
+    // datetime-local の値の形（例: 2099-04-01T10:00）
+    private static final DateTimeFormatter FORM_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     private final TournamentRepository tournamentRepository;
     private final QuestionRepository questionRepository;
@@ -59,10 +66,40 @@ public class TournamentService {
         return options;
     }
 
+    // 大会一覧(大会運営・管理者側)。削除済みを除く全大会を、開始日時が新しい順に返す
+    public List<TournamentViewModel> getTournaments() {
+        List<TournamentViewModel> list = new ArrayList<>();
+        for (Tournament tournament : tournamentRepository.selectAllForAdmin()) {
+            TournamentViewModel viewModel = new TournamentViewModel();
+            viewModel.setId(tournament.getId());
+            viewModel.setName(tournament.getName());
+            viewModel.setStartAtText(tournament.getDate().atZoneSameInstant(ZONE).format(LIST_DATE_FORMAT));
+            viewModel.setTimeLimit(tournament.getTimeLimit());
+            viewModel.setUrl(tournament.getUrl());
+            viewModel.setStatusLabel(statusLabel(tournament));
+            viewModel.setEditable(isDraft(tournament));
+            list.add(viewModel);
+        }
+        return list;
+    }
+
+    // spec.md の決定事項2: 下書き＝未公開かつ before、公開済み＝公開かつ before、開催中＝ongoing、終了＝after
+    private String statusLabel(Tournament tournament) {
+        return switch (tournament.getStatus()) {
+            case "ongoing" -> "開催中";
+            case "after" -> "終了";
+            default -> Boolean.TRUE.equals(tournament.getIsPublished()) ? "公開済み" : "下書き";
+        };
+    }
+
+    private boolean isDraft(Tournament tournament) {
+        return "before".equals(tournament.getStatus()) && !Boolean.TRUE.equals(tournament.getIsPublished());
+    }
+
     // 入力チェックのあと、大会を下書きとして登録し、出題する問題を上から順に 1, 2, 3… の番号で登録する
     @Transactional
     public void createTournament(TournamentForm form) {
-        Tournament tournament = validateTournament(form);
+        Tournament tournament = validateTournament(form, null);
         List<Integer> questionIds = validateQuestionIds(form.getQuestionIds());
 
         tournament.setUrl(isNotEntered(form.getUrl()) ? generateUnusedUrl() : form.getUrl());
@@ -73,8 +110,67 @@ public class TournamentService {
             throw new DuplicateTournamentUrlException(
                     "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります");
         }
+        insertQuestionList(tournament.getId(), questionIds);
+    }
+
+    // 編集画面に出す、今の値を詰めたフォーム。下書きでなければ編集させない
+    public TournamentForm getEditForm(int id) {
+        Tournament tournament = getEditableTournament(id);
+        TournamentForm form = new TournamentForm();
+        form.setName(tournament.getName());
+        form.setDate(tournament.getDate().atZoneSameInstant(ZONE).format(FORM_DATE_FORMAT));
+        form.setTimeLimit(String.valueOf(tournament.getTimeLimit()));
+        form.setDescription(tournament.getDescription());
+        form.setUrl(tournament.getUrl());
+        form.setStopRemainingTime(tournament.getStopRemainingTime() == null
+                ? null : String.valueOf(tournament.getStopRemainingTime()));
+        form.setQuestionIds(tournamentRepository.selectQuestionIdsByTournamentId(id).stream()
+                .map(String::valueOf)
+                .collect(Collectors.toCollection(ArrayList::new)));
+        return form;
+    }
+
+    // 下書きの大会を、作成と同じ入力チェックのあとで更新し、出題する問題を消して 1, 2, 3… の番号で入れ直す
+    @Transactional
+    public void updateTournament(int id, TournamentForm form) {
+        Tournament current = getEditableTournament(id);
+        Tournament tournament = validateTournament(form, current.getUrl());
+        List<Integer> questionIds = validateQuestionIds(form.getQuestionIds());
+
+        tournament.setId(id);
+        tournament.setUrl(isNotEntered(form.getUrl()) ? generateUnusedUrl() : form.getUrl());
+        int updated;
+        try {
+            updated = tournamentRepository.updateDraftTournament(tournament);
+        } catch (DuplicateKeyException e) {
+            // 確認のあとに、同時に同じ URL が登録された場合
+            throw new DuplicateTournamentUrlException(
+                    "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります");
+        }
+        if (updated == 0) {
+            // 取得のあとに、公開・削除された場合
+            throw new TournamentNotEditableException("編集できるのは下書きの大会だけです");
+        }
+        tournamentRepository.deleteQuestionList(id);
+        insertQuestionList(id, questionIds);
+    }
+
+    // 大会がなければ TournamentNotFoundException、下書きでなければ TournamentNotEditableException
+    private Tournament getEditableTournament(int id) {
+        Tournament tournament = tournamentRepository.selectTournamentById(id);
+        if (tournament == null) {
+            throw new TournamentNotFoundException("大会が見つかりません");
+        }
+        if (!isDraft(tournament)) {
+            throw new TournamentNotEditableException("編集できるのは下書きの大会だけです");
+        }
+        return tournament;
+    }
+
+    // tournamentId は、出題する問題があるときだけ使う
+    private void insertQuestionList(Integer tournamentId, List<Integer> questionIds) {
         for (int i = 0; i < questionIds.size(); i++) {
-            tournamentRepository.insertQuestionList(tournament.getId(), questionIds.get(i), i + 1);
+            tournamentRepository.insertQuestionList(tournamentId, questionIds.get(i), i + 1);
         }
     }
 
@@ -87,13 +183,14 @@ public class TournamentService {
         return url;
     }
 
-    // 最初に見つけた誤りで例外を投げ、問題なければ URL 以外を詰めた大会を返す
-    private Tournament validateTournament(TournamentForm form) {
+    // 最初に見つけた誤りで例外を投げ、問題なければ URL 以外を詰めた大会を返す。
+    // currentUrl は編集中の大会の今の URL（作成なら null）で、同じ URL は重複として扱わない
+    private Tournament validateTournament(TournamentForm form, String currentUrl) {
         validateName(form.getName());
         OffsetDateTime date = parseDate(form.getDate());
         int timeLimit = parseTimeLimit(form.getTimeLimit());
         validateDescription(form.getDescription());
-        validateUrl(form.getUrl());
+        validateUrl(form.getUrl(), currentUrl);
         Integer stopRemainingTime = parseStopRemainingTime(form.getStopRemainingTime(), timeLimit);
 
         Tournament tournament = new Tournament();
@@ -154,13 +251,17 @@ public class TournamentService {
         }
     }
 
-    private void validateUrl(String url) {
+    private void validateUrl(String url, String currentUrl) {
         // 未入力のときは UUID を付けるので、チェックしない
         if (isNotEntered(url)) {
             return;
         }
         if (!URL_PATTERN.matcher(url).matches()) {
             throw new InvalidTournamentInputException("URLは英数字・ハイフン・アンダースコアの36文字以内で入力してください");
+        }
+        // 編集中の大会自身の URL のままなら、重複ではない
+        if (url.equals(currentUrl)) {
+            return;
         }
         if (tournamentRepository.existsTournamentByUrl(url)) {
             throw new DuplicateTournamentUrlException(
