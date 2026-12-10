@@ -5,11 +5,13 @@ import com.example.programmingcontests.dto.TournamentListDto;
 import com.example.programmingcontests.entity.Tournament;
 import java.time.OffsetDateTime;
 import java.util.List;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TournamentMapper {
@@ -80,5 +82,26 @@ public interface TournamentMapper {
     void insertQuestionList(@Param("tournamentId") int tournamentId,
                             @Param("questionId") int questionId,
                             @Param("questionOrder") int questionOrder);
-}
 
+    // 大会一覧(大会運営・管理者側)用。削除済みを除く全大会を、開始日時が新しい順に返す
+    @Select("SELECT * FROM tournaments WHERE is_deleted = false ORDER BY date DESC, id DESC")
+    List<Tournament> selectAllForAdmin();
+
+    // 削除済みなら null
+    @Select("SELECT * FROM tournaments WHERE id = #{id} AND is_deleted = false")
+    Tournament selectTournamentById(int id);
+
+    // 出題する問題の id を出題順に返す
+    @Select("SELECT question_id FROM question_list WHERE tournament_id = #{tournamentId} ORDER BY question_order")
+    List<Integer> selectQuestionIdsByTournamentId(int tournamentId);
+
+    // 下書き(未公開かつ開催前で、削除されていない)のときだけ更新する。更新した件数を返す
+    @Update("UPDATE tournaments SET name = #{name}, date = #{date}, description = #{description},"
+            + " time_limit = #{timeLimit}, stop_remaining_time = #{stopRemainingTime}, url = #{url},"
+            + " updated_at = current_timestamp"
+            + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
+    int updateDraftTournament(Tournament tournament);
+
+    @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
+    void deleteQuestionList(int tournamentId);
+}

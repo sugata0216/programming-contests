@@ -39,4 +39,27 @@ public class TournamentRepository {
     public void insertQuestionList(int tournamentId, int questionId, int questionOrder) {
         tournamentMapper.insertQuestionList(tournamentId, questionId, questionOrder);
     }
+
+    /** 大会一覧(大会運営・管理者側)。削除済みを除く全大会を、開始日時が新しい順に */
+    public List<Tournament> selectAllForAdmin() {
+        return tournamentMapper.selectAllForAdmin();
+    }
+
+    /** 削除済みなら null */
+    public Tournament selectTournamentById(int id) {
+        return tournamentMapper.selectTournamentById(id);
+    }
+
+    public List<Integer> selectQuestionIdsByTournamentId(int tournamentId) {
+        return tournamentMapper.selectQuestionIdsByTournamentId(tournamentId);
+    }
+
+    /** 下書きのときだけ更新し、更新した件数を返す */
+    public int updateDraftTournament(Tournament tournament) {
+        return tournamentMapper.updateDraftTournament(tournament);
+    }
+
+    public void deleteQuestionList(int tournamentId) {
+        tournamentMapper.deleteQuestionList(tournamentId);
+    }
 }
