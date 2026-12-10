@@ -8,8 +8,11 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
- * URL の重複を受け、作成画面へリダイレクトして URL を含む入力値とエラーの文言を渡す。
+ * URL の重複を受け、作成・編集の画面へリダイレクトして URL を含む入力値とエラーの文言を渡す。
  * <p>
  * 入力エラー（{@link InvalidTournamentInputExceptionHandler}）と分けているのは、URL の重複が、
  * 入力する時点ではわかりようのない、すでにある大会とのぶつかりだから。
@@ -17,6 +20,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  */
 @ControllerAdvice
 public class DuplicateTournamentUrlExceptionHandler {
+    private static final Pattern UPDATE_PATH = Pattern.compile("^/admin/tournaments/(\\d+)$");
+
     @ExceptionHandler(DuplicateTournamentUrlException.class)
     public String handleDuplicateTournamentUrlException(DuplicateTournamentUrlException e,
             HttpServletRequest request, RedirectAttributes redirectAttributes) {
@@ -24,6 +29,13 @@ public class DuplicateTournamentUrlExceptionHandler {
         new ServletRequestDataBinder(tournamentForm, "tournamentForm").bind(request);
         redirectAttributes.addFlashAttribute("tournamentForm", tournamentForm);
         redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
-        return "redirect:/admin/tournaments/new";
+        return "redirect:" + formPath(request);
+    }
+
+    // 編集（POST /admin/tournaments/{id}）からなら編集画面へ、作成（POST /admin/tournaments）からなら作成画面へ戻す
+    private String formPath(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(request.getContextPath().length());
+        Matcher matcher = UPDATE_PATH.matcher(path);
+        return matcher.matches() ? "/admin/tournaments/" + matcher.group(1) + "/edit" : "/admin/tournaments/new";
     }
 }

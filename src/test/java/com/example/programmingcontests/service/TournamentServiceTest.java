@@ -5,11 +5,14 @@ import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
+import com.example.programmingcontests.exception.TournamentNotEditableException;
+import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -390,5 +393,246 @@ class TournamentServiceTest {
         tournamentService.createTournament(form);
         assertEquals(120, saved().getTimeLimit());
         assertEquals(30, saved().getStopRemainingTime());
+    }
+
+    private Tournament stored(int id, boolean published, String status) {
+        Tournament tournament = new Tournament();
+        tournament.setId(id);
+        tournament.setName("大会" + id);
+        tournament.setDate(OffsetDateTime.parse("2099-04-01T01:00Z"));
+        tournament.setDescription("概要");
+        tournament.setTimeLimit(120);
+        tournament.setUrl("url-" + id);
+        tournament.setStatus(status);
+        tournament.setIsPublished(published);
+        tournament.setIsDeleted(false);
+        return tournament;
+    }
+
+    @Test
+    void 一覧は状態の表示名と編集可否を詰めて返す() {
+        when(tournamentRepository.selectAllForAdmin()).thenReturn(List.of(
+                stored(1, false, "before"), stored(2, true, "before"),
+                stored(3, true, "ongoing"), stored(4, true, "after")));
+
+        List<TournamentViewModel> list = tournamentService.getTournaments();
+
+        assertEquals(List.of(1, 2, 3, 4), list.stream().map(TournamentViewModel::getId).toList());
+        assertEquals(List.of("下書き", "公開済み", "開催中", "終了"),
+                list.stream().map(TournamentViewModel::getStatusLabel).toList());
+        assertEquals(List.of(true, false, false, false),
+                list.stream().map(TournamentViewModel::isEditable).toList());
+        assertEquals("大会1", list.get(0).getName());
+        assertEquals(120, list.get(0).getTimeLimit());
+        assertEquals("url-1", list.get(0).getUrl());
+    }
+
+    @Test
+    void 開始日時は日本時間で整形する() {
+        when(tournamentRepository.selectAllForAdmin()).thenReturn(List.of(stored(1, false, "before")));
+
+        assertEquals("2099/04/01 10:00", tournamentService.getTournaments().get(0).getStartAtText());
+    }
+
+    private static final String NOT_FOUND_MESSAGE = "大会が見つかりません";
+    private static final String NOT_EDITABLE_MESSAGE = "編集できるのは下書きの大会だけです";
+
+    // id 10 の下書きがあり、更新すると1件更新される状態にする
+    private void givenDraft10() {
+        when(tournamentRepository.selectTournamentById(10)).thenReturn(stored(10, false, "before"));
+        when(tournamentRepository.updateDraftTournament(any())).thenReturn(1);
+    }
+
+    private Tournament updated() {
+        ArgumentCaptor<Tournament> captor = ArgumentCaptor.forClass(Tournament.class);
+        verify(tournamentRepository).updateDraftTournament(captor.capture());
+        return captor.getValue();
+    }
+
+    private void assertNothingUpdated() {
+        verify(tournamentRepository, never()).updateDraftTournament(any());
+        verify(tournamentRepository, never()).deleteQuestionList(anyInt());
+        verify(tournamentRepository, never()).insertQuestionList(anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    void 編集用のフォームに今の値が入る() {
+        Tournament tournament = stored(10, false, "before");
+        tournament.setStopRemainingTime(null);
+        when(tournamentRepository.selectTournamentById(10)).thenReturn(tournament);
+        when(tournamentRepository.selectQuestionIdsByTournamentId(10)).thenReturn(List.of(5, 3));
+
+        TournamentForm form = tournamentService.getEditForm(10);
+
+        assertEquals("大会10", form.getName());
+        assertEquals("2099-04-01T10:00", form.getDate());
+        assertEquals("120", form.getTimeLimit());
+        assertEquals("概要", form.getDescription());
+        assertEquals("url-10", form.getUrl());
+        assertNull(form.getStopRemainingTime());
+        assertEquals(List.of("5", "3"), form.getQuestionIds());
+    }
+
+    @Test
+    void 編集用のフォームで更新停止があれば文字列で入る() {
+        Tournament tournament = stored(10, false, "before");
+        tournament.setStopRemainingTime(30);
+        when(tournamentRepository.selectTournamentById(10)).thenReturn(tournament);
+
+        assertEquals("30", tournamentService.getEditForm(10).getStopRemainingTime());
+    }
+
+    @Test
+    void 編集用のフォームで大会がなければNotFound() {
+        TournamentNotFoundException e = assertThrows(TournamentNotFoundException.class,
+                () -> tournamentService.getEditForm(10));
+        assertEquals(NOT_FOUND_MESSAGE, e.getMessage());
+    }
+
+    @Test
+    void 編集用のフォームで下書きでなければNotEditable() {
+        for (Tournament tournament : List.of(stored(10, true, "before"), stored(10, true, "ongoing"),
+                stored(10, true, "after"))) {
+            when(tournamentRepository.selectTournamentById(10)).thenReturn(tournament);
+            TournamentNotEditableException e = assertThrows(TournamentNotEditableException.class,
+                    () -> tournamentService.getEditForm(10));
+            assertEquals(NOT_EDITABLE_MESSAGE, e.getMessage());
+        }
+    }
+
+    @Test
+    void 下書きを更新すると大会を更新し出題問題を消して入れ直す() {
+        givenDraft10();
+        TournamentForm form = formWithQuestions("5", "3");
+        form.setName("夏の大会");
+        form.setUrl("summer-2099");
+        form.setStopRemainingTime("30");
+
+        tournamentService.updateTournament(10, form);
+
+        InOrder inOrder = inOrder(tournamentRepository);
+        inOrder.verify(tournamentRepository).updateDraftTournament(any());
+        inOrder.verify(tournamentRepository).deleteQuestionList(10);
+        inOrder.verify(tournamentRepository).insertQuestionList(10, 5, 1);
+        inOrder.verify(tournamentRepository).insertQuestionList(10, 3, 2);
+        Tournament tournament = updated();
+        assertEquals(10, tournament.getId());
+        assertEquals("夏の大会", tournament.getName());
+        assertEquals(OffsetDateTime.parse("2099-04-01T10:00+09:00"), tournament.getDate());
+        assertEquals(120, tournament.getTimeLimit());
+        assertEquals("概要", tournament.getDescription());
+        assertEquals("summer-2099", tournament.getUrl());
+        assertEquals(30, tournament.getStopRemainingTime());
+    }
+
+    @Test
+    void 問題を0問にして更新すると出題問題は消すだけ() {
+        givenDraft10();
+
+        tournamentService.updateTournament(10, validForm());
+
+        verify(tournamentRepository).deleteQuestionList(10);
+        verify(tournamentRepository, never()).insertQuestionList(anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    void 今と同じURLなら重複を確認しない() {
+        givenDraft10();
+        TournamentForm form = validForm();
+        form.setUrl("url-10");
+
+        assertDoesNotThrow(() -> tournamentService.updateTournament(10, form));
+
+        verify(tournamentRepository, never()).existsTournamentByUrl(anyString());
+        assertEquals("url-10", updated().getUrl());
+    }
+
+    @Test
+    void 更新でほかの大会のURLならDuplicateTournamentUrlException() {
+        givenDraft10();
+        when(tournamentRepository.existsTournamentByUrl("used-2099")).thenReturn(true);
+        TournamentForm form = validForm();
+        form.setUrl("used-2099");
+
+        DuplicateTournamentUrlException e = assertThrows(DuplicateTournamentUrlException.class,
+                () -> tournamentService.updateTournament(10, form));
+        assertEquals(DUPLICATE_MESSAGE, e.getMessage());
+        assertNothingUpdated();
+    }
+
+    @Test
+    void 更新でURLが空欄なら新しいURLを振る() {
+        givenDraft10();
+
+        tournamentService.updateTournament(10, validForm());
+
+        String url = updated().getUrl();
+        assertNotEquals("url-10", url);
+        assertDoesNotThrow(() -> UUID.fromString(url));
+    }
+
+    @Test
+    void 更新でDuplicateKeyExceptionならDuplicateTournamentUrlException() {
+        givenDraft10();
+        when(tournamentRepository.updateDraftTournament(any())).thenThrow(new DuplicateKeyException("dup"));
+        TournamentForm form = validForm();
+        form.setUrl("race-2099");
+
+        DuplicateTournamentUrlException e = assertThrows(DuplicateTournamentUrlException.class,
+                () -> tournamentService.updateTournament(10, form));
+        assertEquals(DUPLICATE_MESSAGE, e.getMessage());
+        verify(tournamentRepository, never()).deleteQuestionList(anyInt());
+    }
+
+    @Test
+    void 更新で大会がなければNotFoundで何も更新しない() {
+        TournamentNotFoundException e = assertThrows(TournamentNotFoundException.class,
+                () -> tournamentService.updateTournament(10, validForm()));
+        assertEquals(NOT_FOUND_MESSAGE, e.getMessage());
+        assertNothingUpdated();
+    }
+
+    @Test
+    void 更新で公開済みならNotEditableで何も更新しない() {
+        when(tournamentRepository.selectTournamentById(10)).thenReturn(stored(10, true, "before"));
+
+        TournamentNotEditableException e = assertThrows(TournamentNotEditableException.class,
+                () -> tournamentService.updateTournament(10, validForm()));
+        assertEquals(NOT_EDITABLE_MESSAGE, e.getMessage());
+        assertNothingUpdated();
+    }
+
+    @Test
+    void 更新が0件ならNotEditableで出題問題を消さない() {
+        when(tournamentRepository.selectTournamentById(10)).thenReturn(stored(10, false, "before"));
+        when(tournamentRepository.updateDraftTournament(any())).thenReturn(0);
+
+        TournamentNotEditableException e = assertThrows(TournamentNotEditableException.class,
+                () -> tournamentService.updateTournament(10, formWithQuestions("5")));
+        assertEquals(NOT_EDITABLE_MESSAGE, e.getMessage());
+        verify(tournamentRepository, never()).deleteQuestionList(anyInt());
+        verify(tournamentRepository, never()).insertQuestionList(anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    void 更新でも入力チェックが効く() {
+        givenDraft10();
+        TournamentForm form = validForm();
+        form.setName("");
+
+        InvalidTournamentInputException e = assertThrows(InvalidTournamentInputException.class,
+                () -> tournamentService.updateTournament(10, form));
+        assertEquals("大会名を入力してください", e.getMessage());
+        assertNothingUpdated();
+    }
+
+    @Test
+    void 更新でも出題できない問題はエラー() {
+        givenDraft10();
+
+        InvalidTournamentInputException e = assertThrows(InvalidTournamentInputException.class,
+                () -> tournamentService.updateTournament(10, formWithQuestions("99")));
+        assertEquals(CANNOT_USE_MESSAGE, e.getMessage());
+        assertNothingUpdated();
     }
 }

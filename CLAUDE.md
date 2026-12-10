@@ -39,7 +39,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 ### 入力チェック
 
-- 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。大会の URL の重複は、事前に存在を確認したうえで、確認の後に同時に登録された場合に備えて、登録時の `DuplicateKeyException` も同じ `DuplicateTournamentUrlException` に変えます（`TournamentService#createTournament`）。問題名の重複は、事前の確認だけで `InvalidQuestionInputException` を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
+- 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。大会の URL の重複は、事前に存在を確認したうえで、確認の後に同時に登録された場合に備えて、登録時の `DuplicateKeyException` も同じ `DuplicateTournamentUrlException` に変えます（`TournamentService#createTournament` と `#updateTournament`）。問題名の重複は、事前の確認だけで `InvalidQuestionInputException` を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
 - 画面のフォームでの入力エラーは、service が独自の例外を投げ、`@ControllerAdvice` のハンドラが受けます。ハンドラはフォームの画面へリダイレクトし、エラーの文言と入力値（ファイルを除く）をフラッシュ属性で渡します。一覧の画面から操作する入力（ユーザー管理画面のロール変更。自分自身のロール変更の拒否も含む）は、一覧の画面へリダイレクトし、エラーの文言だけを渡します。controller では try-catch しません。
 
 ### 例外処理
