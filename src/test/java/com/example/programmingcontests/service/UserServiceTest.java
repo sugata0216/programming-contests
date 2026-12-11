@@ -1,9 +1,11 @@
 package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.exception.InvalidPasswordChangeInputException;
 import com.example.programmingcontests.exception.InvalidRoleException;
 import com.example.programmingcontests.exception.SelfRoleChangeException;
 import com.example.programmingcontests.exception.UserNotFoundException;
+import com.example.programmingcontests.form.PasswordChangeForm;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -11,6 +13,7 @@ import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.List;
 
@@ -25,7 +28,7 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
-        userService = new UserService(userRepository);
+        userService = new UserService(userRepository, new BCryptPasswordEncoder());
     }
 
     private UserRoleForm form(String role) {
@@ -156,5 +159,79 @@ class UserServiceTest {
         assertEquals("太郎", viewModel.getName());
         assertEquals("USER", viewModel.getRole());
         assertEquals("利用者", viewModel.getRoleLabel());
+    }
+
+    // パスワード変更
+
+    // ログイン後のセッションと同じく、パスワードのハッシュを消した状態にする
+    private LoginUserDetails passwordLoginUser() {
+        User user = new User();
+        user.setId(1);
+        user.setMail("user@example.com");
+        user.setPassword("x");
+        LoginUserDetails loginUser = new LoginUserDetails(user);
+        loginUser.eraseCredentials();
+        return loginUser;
+    }
+
+    private void changePassword(String current, String newPassword, String confirm) {
+        User saved = new User();
+        saved.setId(1);
+        saved.setMail("user@example.com");
+        saved.setPassword(new BCryptPasswordEncoder().encode("password1"));
+        when(userRepository.getUserByMail("user@example.com")).thenReturn(saved);
+        when(userRepository.updatePassword(any())).thenReturn(1);
+
+        PasswordChangeForm form = new PasswordChangeForm();
+        form.setCurrentPassword(current);
+        form.setNewPassword(newPassword);
+        form.setNewPasswordConfirm(confirm);
+        userService.changePassword(form, passwordLoginUser());
+    }
+
+    private void assertPasswordError(String message, String current, String newPassword, String confirm) {
+        InvalidPasswordChangeInputException e = assertThrows(InvalidPasswordChangeInputException.class,
+                () -> changePassword(current, newPassword, confirm));
+        assertEquals(message, e.getMessage());
+        verify(userRepository, never()).updatePassword(any());
+    }
+
+    @Test
+    void 正しく入力すると新しいパスワードのハッシュで更新する() {
+        changePassword("password1", "newpass12", "newpass12");
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).updatePassword(captor.capture());
+        assertEquals(1, captor.getValue().getId());
+        assertTrue(new BCryptPasswordEncoder().matches("newpass12", captor.getValue().getPassword()));
+    }
+
+    @Test
+    void 空か空白だけの欄があれば入力エラー() {
+        String message = "すべての項目を入力してください。";
+        for (String empty : new String[]{null, "", "   "}) {
+            assertPasswordError(message, empty, "newpass12", "newpass12");
+            assertPasswordError(message, "password1", empty, "newpass12");
+            assertPasswordError(message, "password1", "newpass12", empty);
+        }
+    }
+
+    @Test
+    void 新しいパスワードの形式が違えば入力エラー() {
+        for (String invalid : new String[]{"abcd123", "a".repeat(73), "abcd-1234", "ａｂｃｄ１２３４"}) {
+            assertPasswordError("新しいパスワードは半角英数字8〜72文字で入力してください。", "password1", invalid, invalid);
+        }
+    }
+
+    @Test
+    void 確認用と違えば入力エラー() {
+        assertPasswordError("新しいパスワードと確認用のパスワードが一致しません。", "password1", "newpass12", "newpass13");
+    }
+
+    @Test
+    void 現在のパスワードが違えば入力エラー() {
+        for (String wrong : new String[]{"wrongpass", "a".repeat(100)}) {
+            assertPasswordError("現在のパスワードが正しくありません。", wrong, "newpass12", "newpass12");
+        }
     }
 }

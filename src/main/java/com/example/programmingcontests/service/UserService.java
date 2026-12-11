@@ -1,23 +1,29 @@
 package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.exception.InvalidPasswordChangeInputException;
 import com.example.programmingcontests.exception.InvalidRoleException;
 import com.example.programmingcontests.exception.SelfRoleChangeException;
 import com.example.programmingcontests.exception.UserNotFoundException;
+import com.example.programmingcontests.form.PasswordChangeForm;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.viewmodel.UserViewModel;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
 public class UserService {
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // 全ユーザーを一覧に表示するための値に詰め替える
@@ -58,6 +64,36 @@ public class UserService {
         if (userRepository.updateRole(user) == 0) {
             throw new UserNotFoundException("ユーザーが見つかりません。");
         }
+    }
+
+    @Transactional
+    public void changePassword(PasswordChangeForm form, LoginUserDetails loginUser) {
+        String currentPassword = form.getCurrentPassword();
+        String newPassword = form.getNewPassword();
+        String newPasswordConfirm = form.getNewPasswordConfirm();
+
+        if (currentPassword == null || currentPassword.isBlank()
+                || newPassword == null || newPassword.isBlank()
+                || newPasswordConfirm == null || newPasswordConfirm.isBlank()) {
+            throw new InvalidPasswordChangeInputException("すべての項目を入力してください。");
+        }
+        // bcrypt が扱えるのは72バイトまでなので、新規登録と同じく72文字を上限にする
+        if (!newPassword.matches("[A-Za-z0-9]{8,72}")) {
+            throw new InvalidPasswordChangeInputException("新しいパスワードは半角英数字8〜72文字で入力してください。");
+        }
+        if (!newPassword.equals(newPasswordConfirm)) {
+            throw new InvalidPasswordChangeInputException("新しいパスワードと確認用のパスワードが一致しません。");
+        }
+        // loginUser のハッシュはログイン直後に消されているので、DB から読み直して照合する
+        User savedUser = userRepository.getUserByMail(loginUser.getMail());
+        if (!passwordEncoder.matches(currentPassword, savedUser.getPassword())) {
+            throw new InvalidPasswordChangeInputException("現在のパスワードが正しくありません。");
+        }
+
+        User user = new User();
+        user.setId(loginUser.getId());
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.updatePassword(user);
     }
 
     // ヘッダーに表示するための値に詰め替える
