@@ -8,22 +8,28 @@ import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
+import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.InvalidQuestionRequestInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionAwaitingReviewExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionDeleteNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionInUpcomingTournamentExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionNotFoundExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionRequestNotAllowedExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
+import com.example.programmingcontests.service.RequestService;
 import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
@@ -66,13 +72,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, LoginUserDetailsService.class, QuestionImageNotFoundExceptionHandler.class,
         InvalidQuestionInputExceptionHandler.class, QuestionNotFoundExceptionHandler.class,
         QuestionDeleteNotAllowedExceptionHandler.class, QuestionInUpcomingTournamentExceptionHandler.class,
-        QuestionAwaitingReviewExceptionHandler.class})
+        QuestionAwaitingReviewExceptionHandler.class, InvalidQuestionRequestInputExceptionHandler.class,
+        QuestionRequestNotAllowedExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
     private QuestionService questionService;
+
+    @MockitoBean
+    private RequestService requestService;
 
     @MockitoBean
     private DifficultyService difficultyService;
@@ -389,5 +399,71 @@ class AdminQuestionControllerTest {
         mockMvc.perform(post("/admin/questions/5/delete").with(csrf()).with(user(loginUser(2, false, true))))
                 .andExpect(redirectedUrl("/admin/questions"))
                 .andExpect(flash().attribute("errorMessage", "承認待ちの問題は削除できません"));
+    }
+
+    @Test
+    void リクエスト_大会運営なら一覧へリダイレクトしてserviceを呼ぶ() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests")
+                        .param("questionIds", "3", "5").param("description", "確認お願いします")
+                        .with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "リクエストを送信しました"));
+
+        ArgumentCaptor<QuestionRequestForm> form = ArgumentCaptor.forClass(QuestionRequestForm.class);
+        verify(requestService).createRequest(form.capture(), argThat(u -> u != null && u.getId() == 2));
+        assertEquals(List.of(3, 5), form.getValue().getQuestionIds());
+        assertEquals("確認お願いします", form.getValue().getDescription());
+    }
+
+    @Test
+    void リクエスト_何も選ばなければ空のformでserviceを呼ぶ() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests").with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"));
+
+        ArgumentCaptor<QuestionRequestForm> form = ArgumentCaptor.forClass(QuestionRequestForm.class);
+        verify(requestService).createRequest(form.capture(), any());
+        assertEquals(List.of(), form.getValue().getQuestionIds());
+    }
+
+    @Test
+    void リクエスト_入力エラーなら一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        assertRequestError(new InvalidQuestionRequestInputException("問題を選択してください"));
+    }
+
+    @Test
+    void リクエスト_権限がなければ一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        assertRequestError(new QuestionRequestNotAllowedException("この問題のリクエストを送る権限がありません"));
+    }
+
+    @Test
+    void リクエスト_承認待ちなら一覧へリダイレクトしてエラーの文言を出す() throws Exception {
+        assertRequestError(new QuestionAwaitingReviewException("「問題3」は承認待ちのため、リクエストできません"));
+    }
+
+    private void assertRequestError(RuntimeException e) throws Exception {
+        doThrow(e).when(requestService).createRequest(any(), any());
+
+        mockMvc.perform(post("/admin/questions/requests").param("questionIds", "3")
+                        .with(csrf()).with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", e.getMessage()));
+    }
+
+    @Test
+    void リクエスト_利用者なら403() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests").param("questionIds", "3")
+                        .with(csrf()).with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+
+        verify(requestService, never()).createRequest(any(), any());
+    }
+
+    @Test
+    void リクエスト_CSRFトークンがなければ403() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests").param("questionIds", "3")
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isForbidden());
+
+        verify(requestService, never()).createRequest(any(), any());
     }
 }
