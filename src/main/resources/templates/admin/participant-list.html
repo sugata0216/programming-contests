@@ -1,10 +1,105 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>参加者一覧</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>参加者一覧</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/admin/participant-list.css">
 </head>
-<body>
+<body class="participant-page">
+
+  <main class="participant">
+    <h1 class="participant__title">第一回 校内プログラミング大会</h1>
+    <p class="participant__count">参加確定人数：<span class="participant__count-number">34</span>人</p>
+
+    <!--
+      参加者一覧。1行 = <tr class="participant__row"> 1つ。
+      サンプルは1ページ分(8行)。1ページに表示する人数はバックエンドで決める。
+    -->
+    <div class="participant__table-wrap">
+      <table class="participant__table">
+        <thead>
+          <tr>
+            <th class="participant__th participant__th--no" scope="col">No</th>
+            <th class="participant__th participant__th--name" scope="col">ユーザー名</th>
+            <th class="participant__th participant__th--email" scope="col">メールアドレス</th>
+            <th class="participant__th participant__th--date" scope="col">エントリー日時</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">1</td>
+            <td class="participant__cell participant__cell--name">山田 太郎</td>
+            <td class="participant__cell participant__cell--email">yamada.taro@example.com</td>
+            <td class="participant__cell participant__cell--date">11/04 12:30</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">2</td>
+            <td class="participant__cell participant__cell--name">佐藤 花子</td>
+            <td class="participant__cell participant__cell--email">sato.hanako@example.com</td>
+            <td class="participant__cell participant__cell--date">11/04 9:11</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">3</td>
+            <td class="participant__cell participant__cell--name">鈴木 一郎</td>
+            <td class="participant__cell participant__cell--email">suzuki.ichiro@example.com</td>
+            <td class="participant__cell participant__cell--date">11/04 9:00</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">4</td>
+            <td class="participant__cell participant__cell--name">高橋 美咲</td>
+            <td class="participant__cell participant__cell--email">takahashi.misaki@example.com</td>
+            <td class="participant__cell participant__cell--date">11/03 16:32</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">5</td>
+            <td class="participant__cell participant__cell--name">田中 健太</td>
+            <td class="participant__cell participant__cell--email">tanaka.kenta@example.com</td>
+            <td class="participant__cell participant__cell--date">11/03 12:01</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">6</td>
+            <td class="participant__cell participant__cell--name">伊藤 さくら</td>
+            <td class="participant__cell participant__cell--email">ito.sakura@example.com</td>
+            <td class="participant__cell participant__cell--date">11/03 11:14</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">7</td>
+            <td class="participant__cell participant__cell--name">渡辺 大輝</td>
+            <td class="participant__cell participant__cell--email">watanabe.daiki@example.com</td>
+            <td class="participant__cell participant__cell--date">11/03 11:09</td>
+          </tr>
+          <tr class="participant__row">
+            <td class="participant__cell participant__cell--no">8</td>
+            <td class="participant__cell participant__cell--name">中村 優花</td>
+            <td class="participant__cell participant__cell--email">nakamura.yuka@example.com</td>
+            <td class="participant__cell participant__cell--date">11/01 18:22</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="participant__footer">
+      <a class="participant__back" href="tournament-detail.html">←大会詳細へ戻る</a>
+
+      <!--
+        ページ送り(リンク先はバックエンドで設定する)。
+        現在のページのリンクに aria-current="page" を付けると、青い四角で強調される。
+        2ページ目以降は、先頭に「前へ」のリンクを置く(1ページ目では置かない)。
+        最後のページでは「次へ」を置かない。
+      -->
+      <nav class="participant__pagination" aria-label="ページ送り">
+        <ul class="participant__pages">
+          <li><a class="participant__page" href="#" aria-current="page">1</a></li>
+          <li><a class="participant__page" href="#">2</a></li>
+          <li><a class="participant__page" href="#">3</a></li>
+          <li class="participant__ellipsis" aria-hidden="true">…</li>
+          <li><a class="participant__page participant__page--next" href="#">次へ</a></li>
+        </ul>
+      </nav>
+    </div>
+  </main>
 
 </body>
 </html>

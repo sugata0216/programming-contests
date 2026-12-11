@@ -1,0 +1,207 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   参加者一覧ページ participant-list.css
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+/* ---------- ページ全体 ---------- */
+.participant-page {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --pt-bg: #e9f1fe;
+  --pt-text: #1a1a1a;
+  --pt-muted: #444444;
+  --pt-card: #ffffff;
+  --pt-head: #0f6b97;
+  --pt-border: #dfe5ec;
+  --pt-focus: #ffb300;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--pt-bg);
+  color: var(--pt-text);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", sans-serif;
+}
+
+/* ---------- 全体の枠(中央寄せ) ---------- */
+.participant {
+  box-sizing: border-box;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 2.5rem;
+}
+
+.participant__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.participant__count {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* ---------- 参加者の表 ---------- */
+.participant__table-wrap {
+  margin-top: 1rem;
+  overflow-x: auto; /* 狭い画面では表の中だけ横にスクロールさせる */
+  border: 1px solid var(--pt-border);
+  border-radius: 0.75rem;
+  background: var(--pt-card);
+}
+
+.participant__table {
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: collapse;
+}
+
+.participant__th {
+  padding: 0.75rem 1rem;
+  background: var(--pt-head);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.participant__th--no,
+.participant__cell--no {
+  width: 3.5rem;
+}
+
+.participant__th--date,
+.participant__cell--date {
+  width: 9rem;
+}
+
+.participant__row {
+  border-bottom: 1px solid var(--pt-border);
+}
+
+.participant__row:last-child {
+  border-bottom: none;
+}
+
+.participant__cell {
+  padding: 0.875rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.participant__cell--email {
+  overflow-wrap: anywhere; /* 長いメールアドレスは途中で折り返す */
+}
+
+.participant__cell--date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- 下部(戻るリンク + ページ送り) ---------- */
+.participant__footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr; /* 左: 戻る / 中央: ページ送り / 右: 空き */
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+
+.participant__back {
+  justify-self: start;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--pt-head);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.participant__back:hover {
+  opacity: 0.85;
+}
+
+/* ---------- ページ送り ---------- */
+.participant__pages {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  border-radius: 0.25rem;
+  color: var(--pt-head);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.participant__page:hover {
+  background: rgba(15, 107, 151, 0.12);
+}
+
+/* 現在のページ */
+.participant__page[aria-current="page"] {
+  background: var(--pt-head);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* 「次へ」「前へ」 */
+.participant__page--next {
+  min-width: 3.5rem;
+  height: 2rem;
+  border: 1px solid var(--pt-head);
+  background: #ffffff;
+}
+
+.participant__ellipsis {
+  color: var(--pt-head);
+  font-size: 0.75rem;
+}
+
+.participant__back:focus-visible,
+.participant__page:focus-visible {
+  outline: 3px solid var(--pt-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- 画面が狭いとき ---------- */
+@media (max-width: 640px) {
+  .participant {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .participant__title {
+    font-size: 1.375rem;
+  }
+
+  /* 下部は縦に積む(ページ送りを上、戻るリンクを下) */
+  .participant__footer {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .participant__pages {
+    order: -1;
+  }
+
+  .participant__back {
+    justify-self: center;
+  }
+}
