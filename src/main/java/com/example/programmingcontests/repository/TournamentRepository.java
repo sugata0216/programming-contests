@@ -25,6 +25,7 @@ public class TournamentRepository {
     /** 開催予定・開催中の大会。userId は、出場登録済みかの判定に使う(null 可) */
     public List<TournamentListDto> findActive(Integer userId) {
         return tournamentMapper.selectActive(userId);
+    }
       
     public void insertTournament(Tournament tournament) {
         tournamentMapper.insertTournament(tournament);

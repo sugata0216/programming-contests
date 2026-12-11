@@ -1,9 +1,7 @@
 package com.example.programmingcontests.mapper;
 
 import com.example.programmingcontests.entity.User;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
+import org.apache.ibatis.annotations.*;
 
 import java.util.List;
 
@@ -18,4 +16,9 @@ public interface UserMapper {
 
     @Update("UPDATE users SET is_admin = #{isAdmin}, is_organizer = #{isOrganizer} WHERE id = #{id}")
     int updateRole(User user);
+
+    @Insert("INSERT INTO users (mail, name, password, is_admin, is_organizer, is_active, authenticated_at, created_at) "
+            + "VALUES (#{mail}, #{name}, #{password}, #{admin}, #{organizer}, #{active}, #{authenticatedAt}, #{createdAt})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insertUser(User user);
 }

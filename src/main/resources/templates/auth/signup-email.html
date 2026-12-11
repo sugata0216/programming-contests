@@ -1,40 +1,46 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>メールアドレス登録</title>
-  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
-  <link rel="stylesheet" href="../../static/css/auth/signup-email.css">
+  <!-- Thymeleaf のテンプレートから static/css/auth/signup-email.css を参照 -->
+  <link rel="stylesheet" th:href="@{/css/auth/signup-email.css}">
 </head>
 <body class="register-page">
 
-  <main class="register">
-    <h1 class="register__title">FABuilder</h1>
-    <h2 class="register__subtitle">メールアドレスを入力</h2>
+<main class="register">
+  <h1 class="register__title">FABuilder</h1>
+  <h2 class="register__subtitle">メールアドレスを入力</h2>
 
-    <p class="register__description">
-      大会へのエントリーやシステムの利用には、<br>
-      メールアドレスによるアカウント登録が必要です。
-    </p>
+  <p class="register__description">
+    大会へのエントリーやシステムの利用には、<br>
+    メールアドレスによるアカウント登録が必要です。
+  </p>
 
-    <!-- action / method は仮。バックエンド連携時に設定する -->
-    <form class="register__form" action="#" method="post" novalidate>
+  <p class="register__description" role="status"
+     th:if="${successMessage}" th:text="${successMessage}"></p>
 
-      <div class="register__field">
-        <label class="register__label" for="email">メールアドレス</label>
-        <input class="register__input" type="email" id="email" name="email"
-               placeholder="example@example.com"
-               autocomplete="email" required aria-describedby="register-error">
-      </div>
+  <form class="register__form" th:action="@{/signup/email}"
+        th:object="${signupForm}" method="post" novalidate>
+    <div class="register__field">
+      <label class="register__label" for="email">メールアドレス</label>
+      <input class="register__input" type="email" id="email" th:field="*{email}"
+             placeholder="example@example.com" autocomplete="email" required
+             aria-describedby="register-error">
+    </div>
 
-      <button class="register__submit" type="submit">認証メールを送信</button>
+    <p class="register__error" id="register-error" role="alert"
+       th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></p>
+    <p class="register__error" role="alert"
+       th:if="${errorMessage}" th:text="${errorMessage}"></p>
 
-    </form>
+    <button class="register__submit" type="submit">認証メールを送信</button>
+  </form>
 
-    <p class="register__login">
-      すでにアカウントをお持ちですか?<a class="register__login-link" href="login.html">ログイン</a>
-    </p>
-  </main>
+  <p class="register__login">
+    すでにアカウントをお持ちですか?<a class="register__login-link" th:href="@{/login}">ログイン</a>
+  </p>
+</main>
 </body>
 </html>
