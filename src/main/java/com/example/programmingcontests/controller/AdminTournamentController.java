@@ -9,6 +9,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -22,6 +23,13 @@ public class AdminTournamentController {
     public AdminTournamentController(TournamentService tournamentService, UserService userService) {
         this.tournamentService = tournamentService;
         this.userService = userService;
+    }
+
+    @GetMapping
+    public String list(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("tournaments", tournamentService.getTournaments());
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/tournament-list";
     }
 
     @GetMapping("/new")
@@ -40,6 +48,28 @@ public class AdminTournamentController {
                          RedirectAttributes redirectAttributes) {
         tournamentService.createTournament(tournamentForm);
         redirectAttributes.addFlashAttribute("successMessage", "大会を下書きとして保存しました");
+        return "redirect:/admin/tournaments";
+    }
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable int id, @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        // 入力エラーのあとでも、大会が編集できるか（下書きか）は確かめる
+        TournamentForm currentForm = tournamentService.getEditForm(id);
+        // 入力エラーのあとは、フラッシュ属性の form がすでに model に入っている
+        if (!model.containsAttribute("tournamentForm")) {
+            model.addAttribute("tournamentForm", currentForm);
+        }
+        model.addAttribute("tournamentId", id);
+        model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/tournament-form";
+    }
+
+    @PostMapping("/{id}")
+    public String update(@PathVariable int id, @ModelAttribute TournamentForm tournamentForm,
+                         RedirectAttributes redirectAttributes) {
+        tournamentService.updateTournament(id, tournamentForm);
+        redirectAttributes.addFlashAttribute("successMessage", "大会を更新しました");
         return "redirect:/admin/tournaments";
     }
 }

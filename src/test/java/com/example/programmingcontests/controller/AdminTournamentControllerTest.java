@@ -3,8 +3,12 @@ package com.example.programmingcontests.controller;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
+import com.example.programmingcontests.exception.TournamentNotEditableException;
+import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.handler.DuplicateTournamentUrlExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidTournamentInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.TournamentNotEditableExceptionHandler;
+import com.example.programmingcontests.exception.handler.TournamentNotFoundExceptionHandler;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -13,6 +17,7 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,6 +32,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,7 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = AdminTournamentController.class)
 @Import({SecurityConfig.class, LoginUserDetailsService.class, InvalidTournamentInputExceptionHandler.class,
-        DuplicateTournamentUrlExceptionHandler.class})
+        DuplicateTournamentUrlExceptionHandler.class, TournamentNotFoundExceptionHandler.class,
+        TournamentNotEditableExceptionHandler.class})
 class AdminTournamentControllerTest {
     private static final String DUPLICATE_MESSAGE =
             "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります";
@@ -245,5 +253,163 @@ class AdminTournamentControllerTest {
         verify(tournamentService).createTournament(captor.capture());
         assertEquals("a", captor.getValue().getTimeLimit());
         assertEquals("b", captor.getValue().getStopRemainingTime());
+    }
+
+    private static final String NOT_FOUND_MESSAGE = "大会が見つかりません";
+    private static final String NOT_EDITABLE_MESSAGE = "編集できるのは下書きの大会だけです";
+
+    private MockHttpServletRequestBuilder validUpdate() {
+        return post("/admin/tournaments/7")
+                .with(user(loginUser(2, false, true)))
+                .with(csrf())
+                .param("name", "春の大会")
+                .param("date", "2099-04-01T10:00")
+                .param("timeLimit", "120")
+                .param("description", "概要")
+                .param("url", "spring-2099")
+                .param("stopRemainingTime", "30");
+    }
+
+    @Test
+    void 大会運営で一覧を開くとtournamentsとloginUserが入る() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
+        TournamentViewModel tournament = new TournamentViewModel();
+        tournament.setId(7);
+        when(tournamentService.getTournaments()).thenReturn(List.of(tournament));
+
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/tournament-list"))
+                .andExpect(model().attribute("tournaments", List.of(tournament)))
+                .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    @Test
+    void 管理者でも一覧を開ける() throws Exception {
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void 利用者で一覧と編集画面と更新は403() throws Exception {
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/tournaments/7").with(user(loginUser(3, false, false))).with(csrf())
+                        .param("name", "春の大会"))
+                .andExpect(status().isForbidden());
+
+        verify(tournamentService, never()).updateTournament(anyInt(), any());
+    }
+
+    @Test
+    void 編集画面を開くとformと選択肢とtournamentIdとloginUserが入る() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
+        TournamentForm form = filledForm();
+        when(tournamentService.getEditForm(7)).thenReturn(form);
+        QuestionViewModel option = new QuestionViewModel();
+        option.setId(3);
+        when(tournamentService.getQuestionOptions()).thenReturn(List.of(option));
+
+        mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/tournament-form"))
+                .andExpect(model().attribute("tournamentForm", form))
+                .andExpect(model().attribute("questionOptions", List.of(option)))
+                .andExpect(model().attribute("tournamentId", 7))
+                .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    @Test
+    void エラーのあと編集画面を開くとフラッシュのフォームが使われる() throws Exception {
+        TournamentForm flashForm = filledForm();
+        flashForm.setName("直している途中");
+        when(tournamentService.getEditForm(7)).thenReturn(filledForm());
+
+        mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true)))
+                        .flashAttr("tournamentForm", flashForm))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("tournamentForm", flashForm));
+    }
+
+    @Test
+    void 編集画面で大会がなければ一覧へ戻しerrorMessageを渡す() throws Exception {
+        when(tournamentService.getEditForm(7)).thenThrow(new TournamentNotFoundException(NOT_FOUND_MESSAGE));
+
+        mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
+    }
+
+    @Test
+    void 下書きでない大会の編集画面は一覧へ戻しerrorMessageを渡す() throws Exception {
+        when(tournamentService.getEditForm(7)).thenThrow(new TournamentNotEditableException(NOT_EDITABLE_MESSAGE));
+
+        mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true)))
+                        .flashAttr("tournamentForm", filledForm()))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_EDITABLE_MESSAGE));
+    }
+
+    @Test
+    void 更新すると一覧へリダイレクトしsuccessMessageを渡す() throws Exception {
+        mockMvc.perform(validUpdate())
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("successMessage", "大会を更新しました"));
+
+        ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
+        verify(tournamentService).updateTournament(eq(7), captor.capture());
+        assertFilledForm(captor.getValue());
+    }
+
+    @Test
+    void 更新で入力エラーなら編集画面へ戻し入力値とエラーを渡す() throws Exception {
+        doThrow(new InvalidTournamentInputException("大会名を入力してください"))
+                .when(tournamentService).updateTournament(anyInt(), any());
+
+        var result = mockMvc.perform(validUpdate())
+                .andExpect(redirectedUrl("/admin/tournaments/7/edit"))
+                .andExpect(flash().attribute("errorMessage", "大会名を入力してください"))
+                .andReturn();
+
+        assertFilledForm((TournamentForm) result.getFlashMap().get("tournamentForm"));
+    }
+
+    @Test
+    void 更新でURLが重複したら編集画面へ戻し入力値と文言を渡す() throws Exception {
+        doThrow(new DuplicateTournamentUrlException(DUPLICATE_MESSAGE))
+                .when(tournamentService).updateTournament(anyInt(), any());
+
+        var result = mockMvc.perform(validUpdate())
+                .andExpect(redirectedUrl("/admin/tournaments/7/edit"))
+                .andExpect(flash().attribute("errorMessage", DUPLICATE_MESSAGE))
+                .andReturn();
+
+        assertFilledForm((TournamentForm) result.getFlashMap().get("tournamentForm"));
+    }
+
+    @Test
+    void 下書きでない大会を更新すると一覧へ戻しerrorMessageを渡す() throws Exception {
+        doThrow(new TournamentNotEditableException(NOT_EDITABLE_MESSAGE))
+                .when(tournamentService).updateTournament(anyInt(), any());
+
+        mockMvc.perform(validUpdate())
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_EDITABLE_MESSAGE));
+    }
+
+    @Test
+    void 存在しない大会を更新すると一覧へ戻しerrorMessageを渡す() throws Exception {
+        doThrow(new TournamentNotFoundException(NOT_FOUND_MESSAGE))
+                .when(tournamentService).updateTournament(anyInt(), any());
+
+        mockMvc.perform(validUpdate())
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
     }
 }
