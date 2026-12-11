@@ -1,10 +1,187 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>大会一覧(大会運営・管理者側)</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大会一覧</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/admin/tournament-list.css">
 </head>
-<body>
+<body class="tournament-list-page">
+
+  <main class="tournament-list">
+
+    <div class="tournament-list__header">
+      <h1 class="tournament-list__title">大会一覧</h1>
+
+      <!--
+        状態での絞り込み。action / method は仮。バックエンド連携時に設定する。
+        JSを使わないので、選び直しただけでは送信されない(下の「絞り込む」ボタンで送信)。
+        「絞り込む」ボタンは画面には見えない(キーボード操作・読み上げ用)。
+        選んだ瞬間に自動で絞り込みたい場合は、JSで change イベントから送信する。
+      -->
+      <form class="tournament-list__filter" action="#" method="get">
+        <label class="tournament-list__filter-label" for="status">状態</label>
+        <select class="tournament-list__select" id="status" name="status">
+          <option value="">すべて</option>
+          <option value="upcoming">開催予定</option>
+          <option value="open" selected>開催中</option>
+        </select>
+        <button class="tournament-list__filter-submit" type="submit">絞り込む</button>
+      </form>
+    </div>
+
+    <!--
+      大会の表。1行 = <tr class="tournament-list__row"> 1つ。
+      状態のバッジ(状態の列):
+        開催中   <span class="tournament-list__status tournament-list__status--open">開催中</span>
+        開催予定 <span class="tournament-list__status tournament-list__status--upcoming">開催予定</span>
+        終了     何も表示しない(セルは空のまま)
+    -->
+    <div class="tournament-list__table-wrap">
+      <table class="tournament-list__table">
+        <thead>
+          <tr>
+            <th class="tournament-list__th tournament-list__th--name" scope="col">大会名</th>
+            <th class="tournament-list__th tournament-list__th--date" scope="col">開催日時</th>
+            <th class="tournament-list__th tournament-list__th--status" scope="col">状態</th>
+            <th class="tournament-list__th tournament-list__th--actions" scope="col"><span class="tournament-list__visually-hidden">操作</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">第3回 校内プログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2026/12/11(金) 13:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"><span class="tournament-list__status tournament-list__status--open">開催中</span></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="第3回 校内プログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="第3回 校内プログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2026年 冬のプログラミング大会 Day1</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2026/12/11(金) 10:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"><span class="tournament-list__status tournament-list__status--open">開催中</span></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2026年 冬のプログラミング大会 Day1の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2026年 冬のプログラミング大会 Day1を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2026年 冬のプログラミング大会 Day2</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2026/12/18(金) 10:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"><span class="tournament-list__status tournament-list__status--upcoming">開催予定</span></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2026年 冬のプログラミング大会 Day2の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2026年 冬のプログラミング大会 Day2を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2027年 新春プログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2027/01/15(金) 13:30</td>
+            <td class="tournament-list__cell tournament-list__cell--status"><span class="tournament-list__status tournament-list__status--upcoming">開催予定</span></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2027年 新春プログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2027年 新春プログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2026年 春のプログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2026/06/02(火) 10:30</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2026年 春のプログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2026年 春のプログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2025年 新入生歓迎プログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2025/07/21(月) 15:30</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2025年 新入生歓迎プログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2025年 新入生歓迎プログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2025年 秋のプログラミング大会 Day2</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2025/10/02(木) 10:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2025年 秋のプログラミング大会 Day2の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2025年 秋のプログラミング大会 Day2を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2025年 秋のプログラミング大会 Day1</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2025/10/01(水) 10:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2025年 秋のプログラミング大会 Day1の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2025年 秋のプログラミング大会 Day1を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2025年 景品豪華!プログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2025/08/22(金) 08:00</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2025年 景品豪華!プログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2025年 景品豪華!プログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+          <tr class="tournament-list__row">
+            <td class="tournament-list__cell tournament-list__cell--name">2024年 夏のプログラミング大会</td>
+            <td class="tournament-list__cell tournament-list__cell--date">2024/08/05(月) 09:30</td>
+            <td class="tournament-list__cell tournament-list__cell--status"></td>
+            <td class="tournament-list__cell tournament-list__cell--actions">
+              <div class="tournament-list__actions">
+                <a class="tournament-list__button tournament-list__button--primary" href="#" aria-label="2024年 夏のプログラミング大会の詳細を見る">詳細を見る</a>
+                <a class="tournament-list__button tournament-list__button--outline" href="#" aria-label="2024年 夏のプログラミング大会を編集">編集</a>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tournament-list__footer">
+      <!--
+        ページ送り(リンク先はバックエンドで設定する)。
+        現在のページのリンクに aria-current="page" を付けると、青い四角で強調される。
+        2ページ目以降は先頭に「前へ」、最後のページでは「次へ」を置かない。
+      -->
+      <nav class="tournament-list__pagination" aria-label="ページ送り">
+        <ul class="tournament-list__pages">
+          <li><a class="tournament-list__page" href="#" aria-current="page">1</a></li>
+          <li><a class="tournament-list__page" href="#">2</a></li>
+          <li><a class="tournament-list__page" href="#">3</a></li>
+          <li class="tournament-list__ellipsis" aria-hidden="true">…</li>
+          <li><a class="tournament-list__page tournament-list__page--next" href="#">次へ</a></li>
+        </ul>
+      </nav>
+
+      <a class="tournament-list__create" href="tournament-form.html"><span aria-hidden="true">＋</span> 新規大会登録</a>
+    </div>
+  </main>
 
 </body>
 </html>
