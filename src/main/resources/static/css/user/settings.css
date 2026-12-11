@@ -179,3 +179,100 @@ body {
         font-size: 13px;
     }
 }
+
+
+/* ==========================
+   ログアウト確認ポップアップ
+========================== */
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.65);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+/* ポップアップ本体 */
+.logout-modal {
+    position: relative;
+    width: 420px;
+    height: 240px;
+    max-width: 90%;
+    background-color: white;
+    border-radius: 12px;
+    box-sizing: border-box;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* タイトル：左上 */
+.modal-title {
+    position: absolute;
+    top: 24px;
+    left: 28px;
+    margin: 0;
+    font-size: 24px;
+    font-weight: bold;
+    color: #000;
+}
+
+/* メッセージ：中央 */
+.modal-message {
+    position: absolute;
+    top: 95px;
+    left: 0;
+    width: 100%;
+    margin: 0;
+    text-align: center;
+    font-size: 18px;
+    color: #000;
+}
+
+/* ボタン：右下 */
+.modal-buttons {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* 戻るボタン */
+.modal-back-button {
+    width: 80px;
+    height: 42px;
+    background-color: white;
+    color: #4285FF;
+    border: 2px solid #4285FF;
+    border-radius: 12px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.modal-back-button:hover {
+    background-color: #EAF2FF;
+}
+
+/* ログアウトボタン */
+.modal-logout-button {
+    width: 115px;
+    height: 42px;
+    background-color: #FF3939;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.modal-logout-button:hover {
+    background-color: #D92525;
+}

@@ -2,7 +2,10 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <link rel="stylesheet" href="/src/main/resources/static/css/user/settings.css">
+
     <title>設定</title>
 </head>
 <body>
@@ -49,7 +52,9 @@
             </div>
 
             <div class="setting-button-area">
-                <button class="setting-button logout-button" type="button">
+                <button class="setting-button logout-button"
+                        id="openLogoutModal"
+                        type="button">
                     ログアウト
                 </button>
             </div>
@@ -57,6 +62,92 @@
         </div>
 
     </div>
+
+
+    <!-- ==========================
+         ログアウト確認ポップアップ
+    ========================== -->
+
+    <div class="modal-overlay" id="logoutModal">
+
+        <div class="logout-modal">
+
+            <!-- タイトル -->
+            <h2 class="modal-title">ログアウト</h2>
+
+            <!-- 確認メッセージ -->
+            <p class="modal-message">ログアウトしますか？</p>
+
+            <!-- ボタン -->
+            <div class="modal-buttons">
+
+                <button class="modal-back-button"
+                        id="closeLogoutModal"
+                        type="button">
+                    戻る
+                </button>
+
+                <button class="modal-logout-button"
+                        id="confirmLogout"
+                        type="button">
+                    ログアウト
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- ==========================
+         JavaScript
+    ========================== -->
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const modal = document.getElementById("logoutModal");
+            const openButton = document.getElementById("openLogoutModal");
+            const closeButton = document.getElementById("closeLogoutModal");
+            const confirmButton = document.getElementById("confirmLogout");
+
+            // ポップアップを開く
+            openButton.addEventListener("click", function () {
+                modal.classList.add("active");
+            });
+
+            // ポップアップを閉じる
+            function closeModal() {
+                modal.classList.remove("active");
+            }
+
+            closeButton.addEventListener("click", closeModal);
+
+            // 背景部分をクリックしても閉じる
+            modal.addEventListener("click", function (event) {
+                if (event.target === modal) {
+                    closeModal();
+                }
+            });
+
+            // Escキーで閉じる
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    closeModal();
+                }
+            });
+
+            // ログアウト確定
+            confirmButton.addEventListener("click", function () {
+
+                // ここに実際のログアウト処理を接続する
+                // 例：ログアウト用URLへのフォーム送信など
+
+            });
+
+        });
+    </script>
 
 </body>
 </html>
