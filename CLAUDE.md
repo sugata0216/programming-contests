@@ -40,6 +40,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 ### 入力チェック
 
 - 形式のチェック（必須、文字数、使える文字など）も業務のチェック（重複、パスワードの一致など）も、service に `if` 文で書きます。最初に引っかかったところで例外を投げます。大会の URL の重複は、事前に存在を確認したうえで、確認の後に同時に登録された場合に備えて、登録時の `DuplicateKeyException` も同じ `DuplicateTournamentUrlException` に変えます（`TournamentService#createTournament` と `#updateTournament`）。問題名の重複は、事前の確認だけで `InvalidQuestionInputException` を投げます。`@Valid` と Bean Validation のアノテーションは、今は使いません。
+- 確認の後で状態が変わると困る更新（問題の削除。`QuestionService#deleteQuestion`）は、`@Transactional` のメソッドの中で対象の行を `SELECT ... FOR UPDATE` で読んでロックしてから確認します。UPDATE の WHERE にも確認と同じ条件を入れ、更新件数が 0 件なら確認をやり直して、当てはまる例外を投げます。
 - 画面のフォームでの入力エラーは、service が独自の例外を投げ、`@ControllerAdvice` のハンドラが受けます。ハンドラはフォームの画面へリダイレクトし、エラーの文言と入力値（ファイルを除く）をフラッシュ属性で渡します。一覧の画面から操作する入力（ユーザー管理画面のロール変更。自分自身のロール変更の拒否も含む）は、一覧の画面へリダイレクトし、エラーの文言だけを渡します。controller では try-catch しません。
 
 ### 例外処理
@@ -47,6 +48,8 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
 - ハンドラは `exception/handler` に置き、例外ごとに1つのクラスにします。名前は例外名 + `Handler` です（例: `UserNotFoundExceptionHandler`）。
 - ハンドラは `@ControllerAdvice` で「見つからない」「権限がない」「入力エラー」「大会の URL の重複」を受け、一覧ページやフォームの画面などへリダイレクトし、フラッシュ属性でエラーの文言を表示させます（フォームの画面へ戻す入力エラーと大会の URL の重複では、入力値も渡します）。
+- フラッシュ属性の名前は、成功の文言は `successMessage`、エラーの文言は `errorMessage` にします。
+- 決まった画面へリダイレクトするハンドラで、例外がほかの画面からも投げられうるもの（`QuestionNotFoundException` など、名前が一般的なもの）は、`@ControllerAdvice(assignableTypes = …)` で効く controller を絞ります（例: 問題の削除の4つのハンドラは `AdminQuestionController` だけ）。
 - 例外として、画像の配信で画像が見つからない場合は、`QuestionImageNotFoundExceptionHandler` がリダイレクトせずに 404 を返します。
 - URL 単位のロール制御で権限がない場合は、`SecurityConfig` により Spring Boot 標準の 403 になります。service が投げる独自の例外をリダイレクトで受けるこの決まりの対象外です。
 - `Exception` をまとめて受け取る処理は書きません。予期しないエラーは Spring Boot の標準の動き（エラーページ）に任せます。

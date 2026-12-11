@@ -41,4 +41,24 @@ public class QuestionRepository {
     public boolean existsQuestionByName(String name) {
         return questionMapper.existsQuestionByName(name);
     }
+
+    public Question getQuestionByIdForUpdate(int id) {
+        return questionMapper.getQuestionByIdForUpdate(id);
+    }
+
+    public boolean isQuestionInUpcomingTournament(int questionId) {
+        return questionMapper.isQuestionInUpcomingTournament(questionId);
+    }
+
+    public int deleteApprovedQuestion(int id, int updatedUserId) {
+        return questionMapper.deleteApprovedQuestion(id, updatedUserId);
+    }
+
+    public boolean isQuestionAwaitingReview(int questionId) {
+        return questionMapper.isQuestionAwaitingReview(questionId);
+    }
+
+    public int deleteUnapprovedQuestion(int id, int userId) {
+        return questionMapper.deleteUnapprovedQuestion(id, userId);
+    }
 }

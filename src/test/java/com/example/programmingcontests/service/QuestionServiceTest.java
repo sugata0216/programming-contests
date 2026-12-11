@@ -9,7 +9,11 @@ import com.example.programmingcontests.entity.Section;
 import com.example.programmingcontests.entity.Testcase;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
+import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
+import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
+import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
+import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.form.ModelAnswerForm;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.SectionForm;
@@ -601,5 +605,125 @@ class QuestionServiceTest {
         when(questionImageRepository.getQuestionImageByName(name)).thenReturn(image);
         when(imageFileStorage.load(name + ".png")).thenReturn(Optional.empty());
         assertThrows(QuestionImageNotFoundException.class, () -> questionService.getQuestionImage(name));
+    }
+
+    // 未削除の問題。作成者を指定する
+    private Question question(boolean approved, int createdUserId) {
+        Question question = new Question();
+        question.setId(5);
+        question.setApproved(approved);
+        question.setDeleted(false);
+        question.setCreatedUserId(createdUserId);
+        return question;
+    }
+
+    @Test
+    void 削除_問題がなければQuestionNotFoundException() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(null);
+        QuestionNotFoundException e = assertThrows(QuestionNotFoundException.class,
+                () -> questionService.deleteQuestion(5, admin()));
+        assertEquals("問題が見つかりません", e.getMessage());
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_削除済みならQuestionNotFoundException() {
+        Question question = question(true, 2);
+        question.setDeleted(true);
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question);
+        QuestionNotFoundException e = assertThrows(QuestionNotFoundException.class,
+                () -> questionService.deleteQuestion(5, admin()));
+        assertEquals("問題が見つかりません", e.getMessage());
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_大会運営は承認済みの問題を削除できない() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(true, 2));
+        QuestionDeleteNotAllowedException e = assertThrows(QuestionDeleteNotAllowedException.class,
+                () -> questionService.deleteQuestion(5, organizer()));
+        assertEquals("この問題を削除する権限がありません", e.getMessage());
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_管理者は開催前の大会で出題する承認済みの問題を削除できない() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(true, 2));
+        when(questionRepository.isQuestionInUpcomingTournament(5)).thenReturn(true);
+        QuestionInUpcomingTournamentException e = assertThrows(QuestionInUpcomingTournamentException.class,
+                () -> questionService.deleteQuestion(5, admin()));
+        assertEquals("開催前または開催中の大会で出題する問題は削除できません", e.getMessage());
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_管理者はほかの人の承認済みの問題を削除できる() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(true, 2));
+        when(questionRepository.isQuestionInUpcomingTournament(5)).thenReturn(false);
+        when(questionRepository.deleteApprovedQuestion(5, 1)).thenReturn(1);
+        assertDoesNotThrow(() -> questionService.deleteQuestion(5, admin()));
+        verify(questionRepository).deleteApprovedQuestion(5, 1);
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_ほかの人の未承認の問題は管理者でも削除できない() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(false, 2));
+        QuestionDeleteNotAllowedException e = assertThrows(QuestionDeleteNotAllowedException.class,
+                () -> questionService.deleteQuestion(5, admin()));
+        assertEquals("この問題を削除する権限がありません", e.getMessage());
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_承認待ちの問題は削除できない() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(false, 2));
+        when(questionRepository.isQuestionAwaitingReview(5)).thenReturn(true);
+        QuestionAwaitingReviewException e = assertThrows(QuestionAwaitingReviewException.class,
+                () -> questionService.deleteQuestion(5, organizer()));
+        assertEquals("承認待ちの問題は削除できません", e.getMessage());
+        verify(questionRepository, never()).deleteUnapprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_大会運営は自分の未承認の問題を削除できる() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(false, 2));
+        when(questionRepository.isQuestionAwaitingReview(5)).thenReturn(false);
+        when(questionRepository.deleteUnapprovedQuestion(5, 2)).thenReturn(1);
+        assertDoesNotThrow(() -> questionService.deleteQuestion(5, organizer()));
+        verify(questionRepository).deleteUnapprovedQuestion(5, 2);
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_管理者は自分の未承認の問題を削除できる() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(false, 1));
+        when(questionRepository.isQuestionAwaitingReview(5)).thenReturn(false);
+        when(questionRepository.deleteUnapprovedQuestion(5, 1)).thenReturn(1);
+        assertDoesNotThrow(() -> questionService.deleteQuestion(5, admin()));
+        verify(questionRepository).deleteUnapprovedQuestion(5, 1);
+        verify(questionRepository, never()).deleteApprovedQuestion(anyInt(), anyInt());
+    }
+
+    @Test
+    void 削除_承認済みの更新が0件なら確認をやり直して当てはまる例外を投げる() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(true, 2));
+        when(questionRepository.isQuestionInUpcomingTournament(5)).thenReturn(false, true);
+        when(questionRepository.deleteApprovedQuestion(5, 1)).thenReturn(0);
+        assertThrows(QuestionInUpcomingTournamentException.class,
+                () -> questionService.deleteQuestion(5, admin()));
+    }
+
+    @Test
+    void 削除_未承認の更新が0件なら確認をやり直して当てはまる例外を投げる() {
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question(false, 2));
+        when(questionRepository.isQuestionAwaitingReview(5)).thenReturn(false, true);
+        when(questionRepository.deleteUnapprovedQuestion(5, 2)).thenReturn(0);
+        assertThrows(QuestionAwaitingReviewException.class,
+                () -> questionService.deleteQuestion(5, organizer()));
     }
 }
