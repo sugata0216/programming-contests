@@ -76,4 +76,12 @@ public interface QuestionMapper {
             + " WHERE rq.question_id = #{id}"
             + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
     int deleteUnapprovedQuestion(@Param("id") int id, @Param("userId") int userId);
+
+    // 未承認・未削除で、作成者本人が、承認待ち（上と同じ条件）でない問題をリクエスト済み（下書きでない）にし、更新件数を返す
+    @Update("UPDATE questions SET is_draft = false, updated_at = current_timestamp, updated_user_id = #{userId}"
+            + " WHERE id = #{id} AND is_deleted = false AND is_approved = false AND created_user_id = #{userId}"
+            + " AND NOT EXISTS (SELECT 1 FROM request_questions rq JOIN requests r ON r.id = rq.request_id"
+            + " WHERE rq.question_id = #{id}"
+            + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
+    int markQuestionAsRequested(@Param("id") int id, @Param("userId") int userId);
 }

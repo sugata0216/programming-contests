@@ -61,4 +61,8 @@ public class QuestionRepository {
     public int deleteUnapprovedQuestion(int id, int userId) {
         return questionMapper.deleteUnapprovedQuestion(id, userId);
     }
+
+    public int markQuestionAsRequested(int id, int userId) {
+        return questionMapper.markQuestionAsRequested(id, userId);
+    }
 }
