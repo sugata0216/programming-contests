@@ -14,6 +14,8 @@ import jakarta.mail.internet.InternetAddress;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
+
+import org.apache.commons.validator.routines.EmailValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -73,10 +75,7 @@ public class SignupService {
         if (normalizedEmail.length() > 255) {
             throw new InvalidSignupEmailException("メールアドレスは255文字以内で入力してください。");
         }
-        try {
-            InternetAddress address = new InternetAddress(normalizedEmail, true);
-            address.validate();
-        } catch (AddressException e) {
+        if (!EmailValidator.getInstance().isValid(normalizedEmail)) {
             throw new InvalidSignupEmailException("メールアドレスの形式で入力してください。");
         }
         int atIndex = normalizedEmail.lastIndexOf('@');
