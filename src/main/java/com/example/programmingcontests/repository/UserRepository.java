@@ -25,4 +25,8 @@ public class UserRepository {
     public int updateRole(User user) {
         return userMapper.updateRole(user);
     }
+
+    public int insertUser(User user) {
+        return userMapper.insertUser(user);
+    }
 }

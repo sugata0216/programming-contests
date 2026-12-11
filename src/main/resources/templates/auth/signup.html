@@ -1,57 +1,46 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>新規登録</title>
-  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
-  <link rel="stylesheet" href="../../static/css/auth/signup.css">
+  <!-- Thymeleaf のテンプレートから static/css/auth/signup.css を参照 -->
+  <link rel="stylesheet" th:href="@{/css/auth/signup.css}">
 </head>
 <body class="signup-page">
 
-  <main class="signup">
-    <h1 class="signup__title">FABuilder</h1>
-    <h2 class="signup__subtitle">新規登録</h2>
+<main class="signup">
+  <h1 class="signup__title">FABuilder</h1>
+  <h2 class="signup__subtitle">新規登録</h2>
 
-    <!--
-      action / method は仮。バックエンド連携時に設定する。
-      入力チェックのJSは使わず、ブラウザ標準のチェック(required / type / pattern)のみ。
-    -->
-    <form class="signup__form" action="#" method="post">
+  <form class="signup__form" th:action="@{/signup/complete}"
+        th:object="${signupForm}" method="post">
+    <input type="hidden" name="token" th:value="${token}">
 
-      <div class="signup__field">
-        <label class="signup__label" for="email">メールアドレス</label>
-        <input class="signup__input" type="email" id="email" name="email"
-               placeholder="example@morijyobi.ac.jp"
-               autocomplete="email" required>
-      </div>
+    <div class="signup__field">
+      <label class="signup__label" for="email">メールアドレス</label>
+      <input class="signup__input" type="email" id="email" th:field="*{email}"
+             placeholder="example@morijyobi.ac.jp" autocomplete="email" required readonly>
+    </div>
 
-      <div class="signup__field">
-        <label class="signup__label" for="password">パスワード</label>
-        <input class="signup__input" type="password" id="password" name="password"
-               placeholder="英数字8文字以上"
-               autocomplete="new-password" required
-               pattern="[A-Za-z0-9]{8,}"
-               title="半角英数字8文字以上で入力してください">
-      </div>
+    <div class="signup__field">
+      <label class="signup__label" for="password">パスワード</label>
+      <input class="signup__input" type="password" id="password" th:field="*{password}"
+             placeholder="英数字8文字以上" autocomplete="new-password" required
+             pattern="[A-Za-z0-9]{8,72}" title="半角英数字8文字以上で入力してください">
+    </div>
 
-      <div class="signup__field">
-        <label class="signup__label" for="name">名前</label>
-        <input class="signup__input" type="text" id="name" name="name"
-               placeholder="山田 太郎"
-               autocomplete="name" required>
-      </div>
+    <div class="signup__field">
+      <label class="signup__label" for="name">名前</label>
+      <input class="signup__input" type="text" id="name" th:field="*{name}"
+             placeholder="山田 太郎" autocomplete="name" required maxlength="20">
+    </div>
 
-      <!--
-        エラーメッセージ表示欄(通常は hidden で非表示)。
-        サーバー側のエラー(登録済みアドレスなど)を表示するときは、
-        ここに文言を入れて hidden を外す。
-      -->
-      <p class="signup__error" role="alert" hidden></p>
+    <p class="signup__error" role="alert" th:if="${errorMessage}"
+       th:text="${errorMessage}"></p>
 
-      <button class="signup__submit" type="submit">登録</button>
-    </form>
-  </main>
-
+    <button class="signup__submit" type="submit">登録</button>
+  </form>
+</main>
 </body>
 </html>

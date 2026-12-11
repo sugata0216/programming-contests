@@ -223,3 +223,13 @@ CREATE TABLE IF NOT EXISTS rankings (
     updated_at timestamptz, -- 更新日時
     UNIQUE (tournament_id, user_id) -- 同じ大会において同じユーザを拒否する
 );
+
+-- 新規登録メール用のトークン
+CREATE TABLE IF NOT EXISTS email_verification_tokens (
+    token_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email varchar(255) NOT NULL,
+    token_hash char(64) NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT current_timestamp
+);
