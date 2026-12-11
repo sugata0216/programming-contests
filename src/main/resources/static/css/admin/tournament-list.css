@@ -1,0 +1,279 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   大会一覧ページ tournament-list
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+/* ---------- ページ全体 ---------- */
+.tournament-list-page {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --tl-bg: #e9f1fe;
+  --tl-text: #1a1a1a;
+  --tl-card: #ffffff;
+  --tl-head: #0f6b97;
+  --tl-border: #dfe5ec;
+  --tl-primary: #2563eb;
+  --tl-primary-hover: #1d4ed8;
+  --tl-open: #0f5fa8;
+  --tl-upcoming-bg: #e3eefc;
+  --tl-upcoming-fg: #1d5fa8;
+  --tl-focus: #ffb300;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--tl-bg);
+  color: var(--tl-text);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", sans-serif;
+}
+
+/* ---------- 全体の枠(中央寄せ) ---------- */
+.tournament-list {
+  box-sizing: border-box;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 2.5rem;
+}
+
+/* ---------- 見出し + 絞り込み ---------- */
+.tournament-list__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tournament-list__title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.tournament-list__filter {
+  position: relative; /* 画面外に見えない部品(ラベル・ボタン)の基準 */
+}
+
+.tournament-list__select {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--tl-border);
+  border-radius: 0.375rem;
+  background: var(--tl-card);
+  font-size: 0.8125rem;
+}
+
+/* 「状態」のラベルと「絞り込む」ボタンは、画面には出さず読み上げ・キーボード用に残す */
+.tournament-list__filter-label,
+.tournament-list__filter-submit,
+.tournament-list__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- 大会の表 ---------- */
+.tournament-list__table-wrap {
+  margin-top: 1.5rem;
+  overflow-x: auto; /* 狭い画面では表の中だけ横にスクロールさせる */
+  border: 1px solid var(--tl-border);
+  border-radius: 0.75rem;
+  background: var(--tl-card);
+}
+
+.tournament-list__table {
+  width: 100%;
+  min-width: 46rem;
+  border-collapse: collapse;
+}
+
+.tournament-list__th {
+  padding: 0.875rem 1.25rem;
+  background: var(--tl-head);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tournament-list__th--date,
+.tournament-list__cell--date {
+  width: 14rem;
+}
+
+.tournament-list__th--status,
+.tournament-list__cell--status {
+  width: 8rem;
+}
+
+.tournament-list__row {
+  border-bottom: 1px solid var(--tl-border);
+}
+
+.tournament-list__row:last-child {
+  border-bottom: none;
+}
+
+.tournament-list__cell {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.tournament-list__cell--name {
+  font-weight: 700;
+}
+
+.tournament-list__cell--date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- 状態のバッジ ---------- */
+.tournament-list__status {
+  display: inline-block;
+  min-width: 5.5rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tournament-list__status--open {
+  background: var(--tl-open);
+  color: #ffffff;
+}
+
+.tournament-list__status--upcoming {
+  background: var(--tl-upcoming-bg);
+  color: var(--tl-upcoming-fg);
+}
+
+/* ---------- 行のボタン(詳細を見る / 編集) ---------- */
+.tournament-list__actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.tournament-list__button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.25rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--tl-head);
+  border-radius: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tournament-list__button--primary {
+  background: var(--tl-head);
+  color: #ffffff;
+}
+
+.tournament-list__button--outline {
+  background: #ffffff;
+  color: var(--tl-head);
+}
+
+.tournament-list__button:hover {
+  opacity: 0.85;
+}
+
+/* ---------- 下部(ページ送り + 新規登録) ---------- */
+.tournament-list__footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr; /* 左: 空き / 中央: ページ送り / 右: 新規登録 */
+  align-items: center;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+
+.tournament-list__pagination {
+  grid-column: 2;
+}
+
+.tournament-list__create {
+  grid-column: 3;
+  justify-self: end;
+  padding: 1rem 1.75rem;
+  border-radius: 1rem;
+  background: var(--tl-primary);
+  color: #ffffff;
+  font-size: 1.375rem;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.tournament-list__create:hover {
+  background: var(--tl-primary-hover);
+}
+
+/* ---------- ページ送り ---------- */
+.tournament-list__pages {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tournament-list__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  border-radius: 0.25rem;
+  color: var(--tl-head);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.tournament-list__page:hover {
+  background: rgba(15, 107, 151, 0.12);
+}
+
+/* 現在のページ */
+.tournament-list__page[aria-current="page"] {
+  background: var(--tl-head);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* 「次へ」「前へ」 */
+.tournament-list__page--next {
+  min-width: 3.5rem;
+  height: 2rem;
+  border: 1px solid var(--tl-head);
+  background: #ffffff;
+}
+
+.tournament-list__ellipsis {
+  color: var(--tl-head);
+  font-size: 0.75rem;
+}
+
+.tournament-list__select:focus-visible,
+.tournament-list__button:focus-visible,
+.tournament-list__create:focus-visible,
+.tournament-list__page:focus-visible {
+  outline: 3px solid var(--tl-focus);
+  outline-offset: 2px;
+}
