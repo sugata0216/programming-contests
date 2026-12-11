@@ -1,22 +1,21 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>参加者一覧</title>
-  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
-  <link rel="stylesheet" href="../../static/css/admin/participant-list.css">
+  <link rel="stylesheet" th:href="@{/css/fragments/header-admin.css}"
+        href="../../static/css/fragments/header-admin.css">
+  <link rel="stylesheet" th:href="@{/css/admin/participant-list.css}"
+        href="../../static/css/admin/participant-list.css">
 </head>
 <body class="participant-page">
+  <header th:replace="~{fragments/header-admin :: siteHeader('contests')}"></header>
 
   <main class="participant">
-    <h1 class="participant__title">第一回 校内プログラミング大会</h1>
-    <p class="participant__count">参加確定人数：<span class="participant__count-number">34</span>人</p>
+    <h1 class="participant__title" th:text="${participantPage.tournamentName}">第一回 校内プログラミング大会</h1>
+    <p class="participant__count">参加確定人数：<span class="participant__count-number" th:text="${participantPage.totalCount}">34</span>人</p>
 
-    <!--
-      参加者一覧。1行 = <tr class="participant__row"> 1つ。
-      サンプルは1ページ分(8行)。1ページに表示する人数はバックエンドで決める。
-    -->
     <div class="participant__table-wrap">
       <table class="participant__table">
         <thead>
@@ -28,74 +27,35 @@
           </tr>
         </thead>
         <tbody>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">1</td>
-            <td class="participant__cell participant__cell--name">山田 太郎</td>
-            <td class="participant__cell participant__cell--email">yamada.taro@example.com</td>
-            <td class="participant__cell participant__cell--date">11/04 12:30</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">2</td>
-            <td class="participant__cell participant__cell--name">佐藤 花子</td>
-            <td class="participant__cell participant__cell--email">sato.hanako@example.com</td>
-            <td class="participant__cell participant__cell--date">11/04 9:11</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">3</td>
-            <td class="participant__cell participant__cell--name">鈴木 一郎</td>
-            <td class="participant__cell participant__cell--email">suzuki.ichiro@example.com</td>
-            <td class="participant__cell participant__cell--date">11/04 9:00</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">4</td>
-            <td class="participant__cell participant__cell--name">高橋 美咲</td>
-            <td class="participant__cell participant__cell--email">takahashi.misaki@example.com</td>
-            <td class="participant__cell participant__cell--date">11/03 16:32</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">5</td>
-            <td class="participant__cell participant__cell--name">田中 健太</td>
-            <td class="participant__cell participant__cell--email">tanaka.kenta@example.com</td>
-            <td class="participant__cell participant__cell--date">11/03 12:01</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">6</td>
-            <td class="participant__cell participant__cell--name">伊藤 さくら</td>
-            <td class="participant__cell participant__cell--email">ito.sakura@example.com</td>
-            <td class="participant__cell participant__cell--date">11/03 11:14</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">7</td>
-            <td class="participant__cell participant__cell--name">渡辺 大輝</td>
-            <td class="participant__cell participant__cell--email">watanabe.daiki@example.com</td>
-            <td class="participant__cell participant__cell--date">11/03 11:09</td>
-          </tr>
-          <tr class="participant__row">
-            <td class="participant__cell participant__cell--no">8</td>
-            <td class="participant__cell participant__cell--name">中村 優花</td>
-            <td class="participant__cell participant__cell--email">nakamura.yuka@example.com</td>
-            <td class="participant__cell participant__cell--date">11/01 18:22</td>
+          <tr class="participant__row" th:each="participant : ${participantPage.participants}">
+            <td class="participant__cell participant__cell--no" th:text="${participant.no}">1</td>
+            <td class="participant__cell participant__cell--name" th:text="${participant.name}">山田 太郎</td>
+            <td class="participant__cell participant__cell--email" th:text="${participant.mail}">yamada.taro@example.com</td>
+            <td class="participant__cell participant__cell--date" th:text="${participant.enteredAtText}">11/04 12:30</td>
           </tr>
         </tbody>
       </table>
     </div>
 
     <div class="participant__footer">
-      <a class="participant__back" href="tournament-detail.html">←大会詳細へ戻る</a>
+      <a class="participant__back" th:href="@{/admin/tournaments/{id}(id=${participantPage.tournamentId})}" href="tournament-detail.html">←大会詳細へ戻る</a>
 
-      <!--
-        ページ送り(リンク先はバックエンドで設定する)。
-        現在のページのリンクに aria-current="page" を付けると、青い四角で強調される。
-        2ページ目以降は、先頭に「前へ」のリンクを置く(1ページ目では置かない)。
-        最後のページでは「次へ」を置かない。
-      -->
-      <nav class="participant__pagination" aria-label="ページ送り">
-        <ul class="participant__pages">
-          <li><a class="participant__page" href="#" aria-current="page">1</a></li>
-          <li><a class="participant__page" href="#">2</a></li>
-          <li><a class="participant__page" href="#">3</a></li>
-          <li class="participant__ellipsis" aria-hidden="true">…</li>
-          <li><a class="participant__page participant__page--next" href="#">次へ</a></li>
+      <!--/*
+        ページ送り。今のページのリンクに aria-current="page" を付けると、青い四角で強調される。
+        番号は最大3つ(participantPage.pageNumbers)で、前後にまだページがあれば「…」を出す。
+      */-->
+      <nav class="participant__pagination" aria-label="ページ送り" th:if="${participantPage.totalPages > 1}">
+        <ul class="participant__pages"
+            th:with="current=${participantPage.currentPage}, total=${participantPage.totalPages}, numbers=${participantPage.pageNumbers}">
+          <li th:if="${current > 1}"><a class="participant__page participant__page--next"
+              th:href="@{/admin/tournaments/{id}/participants(id=${participantPage.tournamentId},page=${current - 1})}" href="#">前へ</a></li>
+          <li class="participant__ellipsis" aria-hidden="true" th:if="${numbers[0] > 1}">…</li>
+          <li th:each="number : ${numbers}"><a class="participant__page"
+              th:href="@{/admin/tournaments/{id}/participants(id=${participantPage.tournamentId},page=${number})}" href="#"
+              th:attr="aria-current=${number == current ? 'page' : null}" th:text="${number}">1</a></li>
+          <li class="participant__ellipsis" aria-hidden="true" th:if="${numbers[numbers.size() - 1] < total}">…</li>
+          <li th:if="${current < total}"><a class="participant__page participant__page--next"
+              th:href="@{/admin/tournaments/{id}/participants(id=${participantPage.tournamentId},page=${current + 1})}" href="#">次へ</a></li>
         </ul>
       </nav>
     </div>

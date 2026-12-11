@@ -2,6 +2,7 @@ package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.service.EntryUserService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,16 +13,20 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
 @RequestMapping("/admin/tournaments")
 public class AdminTournamentController {
     private final TournamentService tournamentService;
+    private final EntryUserService entryUserService;
     private final UserService userService;
 
-    public AdminTournamentController(TournamentService tournamentService, UserService userService) {
+    public AdminTournamentController(TournamentService tournamentService, EntryUserService entryUserService,
+                                     UserService userService) {
         this.tournamentService = tournamentService;
+        this.entryUserService = entryUserService;
         this.userService = userService;
     }
 
@@ -71,5 +76,13 @@ public class AdminTournamentController {
         tournamentService.updateTournament(id, tournamentForm);
         redirectAttributes.addFlashAttribute("successMessage", "大会を更新しました");
         return "redirect:/admin/tournaments";
+    }
+
+    @GetMapping("/{id}/participants")
+    public String participants(@PathVariable int id, @RequestParam(defaultValue = "1") int page,
+                               @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("participantPage", entryUserService.getParticipantPage(id, page));
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/participant-list";
     }
 }
