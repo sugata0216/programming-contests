@@ -102,4 +102,15 @@ class UserMapperTest {
     void getUserByMail_unknownMail_returnsNull() {
         assertNull(userMapper.getUserByMail("none@example.com"));
     }
+
+    @Test
+    void パスワードを更新すると本人の行だけ変わり1件と返る() {
+        User user = new User();
+        user.setId(userId);
+        user.setPassword("newhash");
+
+        assertEquals(1, userMapper.updatePassword(user));
+        assertEquals("newhash", userMapper.getUserByMail("user@example.com").getPassword());
+        assertEquals("x", userMapper.getUserByMail("admin@example.com").getPassword());
+    }
 }

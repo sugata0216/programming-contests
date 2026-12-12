@@ -17,6 +17,9 @@ public interface UserMapper {
     @Update("UPDATE users SET is_admin = #{isAdmin}, is_organizer = #{isOrganizer} WHERE id = #{id}")
     int updateRole(User user);
 
+    @Update("UPDATE users SET password = #{password} WHERE id = #{id}")
+    int updatePassword(User user);
+
     @Insert("INSERT INTO users (mail, name, password, is_admin, is_organizer, is_active, authenticated_at, created_at) "
             + "VALUES (#{mail}, #{name}, #{password}, #{admin}, #{organizer}, #{active}, #{authenticatedAt}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
