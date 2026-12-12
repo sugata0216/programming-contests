@@ -13,9 +13,12 @@ import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
+import com.example.programmingcontests.service.EntryUserService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.ParticipantPageViewModel;
+import com.example.programmingcontests.viewmodel.ParticipantViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
@@ -27,10 +30,13 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,6 +67,9 @@ class AdminTournamentControllerTest {
 
     @MockitoBean
     private TournamentService tournamentService;
+
+    @MockitoBean
+    private EntryUserService entryUserService;
 
     @MockitoBean
     private UserService userService;
@@ -411,5 +420,133 @@ class AdminTournamentControllerTest {
         mockMvc.perform(validUpdate())
                 .andExpect(redirectedUrl("/admin/tournaments"))
                 .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
+    }
+
+    private ParticipantPageViewModel participantPage(int currentPage, int totalPages, List<Integer> pageNumbers) {
+        ParticipantPageViewModel page = new ParticipantPageViewModel();
+        page.setTournamentId(10);
+        page.setTournamentName("春の大会");
+        page.setTotalCount(80);
+        page.setParticipants(List.of());
+        page.setCurrentPage(currentPage);
+        page.setTotalPages(totalPages);
+        page.setPageNumbers(pageNumbers);
+        return page;
+    }
+
+    private ParticipantViewModel participant(String name) {
+        ParticipantViewModel participant = new ParticipantViewModel();
+        participant.setNo(33);
+        participant.setName(name);
+        participant.setMail("hanako@example.com");
+        participant.setEnteredAtText("11/04 9:11");
+        return participant;
+    }
+
+    // 大会運営で参加者一覧を開いて、画面の HTML を返す
+    private String participantHtml(ParticipantPageViewModel page) throws Exception {
+        UserViewModel header = new UserViewModel();
+        header.setName("太郎");
+        header.setRole("ORGANIZER");
+        header.setRoleLabel("大会運営");
+        when(userService.toViewModel(any())).thenReturn(header);
+        when(entryUserService.getParticipantPage(10, page.getCurrentPage())).thenReturn(page);
+
+        return mockMvc.perform(get("/admin/tournaments/10/participants")
+                        .param("page", String.valueOf(page.getCurrentPage()))
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/participant-list"))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void 参加者一覧を表示する() throws Exception {
+        ParticipantPageViewModel page = participantPage(5, 10, List.of(4, 5, 6));
+        page.setParticipants(List.of(participant("花子")));
+
+        String html = participantHtml(page);
+
+        for (String expected : List.of(">春の大会</h1>", ">80</span>", ">33</td>", ">花子</td>",
+                ">hanako@example.com</td>", ">11/04 9:11</td>", "href=\"/admin/tournaments/10\"",
+                "href=\"/admin/tournaments/10/participants?page=4\"",
+                "href=\"/admin/tournaments/10/participants?page=6\"", ">前へ</a>", ">次へ</a>")) {
+            assertTrue(html.contains(expected), expected);
+        }
+        assertEquals(1, StringUtils.countOccurrencesOf(html, "class=\"participant__row\""));
+        assertEquals(1, StringUtils.countOccurrencesOf(html, "aria-current=\"page\""));
+        assertEquals(2, StringUtils.countOccurrencesOf(html, "class=\"participant__ellipsis\""));
+    }
+
+    @Test
+    void pageを省略すると1ページ目になる() throws Exception {
+        UserViewModel header = new UserViewModel();
+        header.setRole("ADMIN");
+        when(userService.toViewModel(any())).thenReturn(header);
+        when(entryUserService.getParticipantPage(10, 1)).thenReturn(participantPage(1, 1, List.of(1)));
+
+        mockMvc.perform(get("/admin/tournaments/10/participants").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk());
+
+        verify(entryUserService).getParticipantPage(10, 1);
+    }
+
+    @Test
+    void 最初のページには前へがなく最後のページには次へがない() throws Exception {
+        String first = participantHtml(participantPage(1, 10, List.of(1, 2, 3)));
+        String last = participantHtml(participantPage(10, 10, List.of(8, 9, 10)));
+
+        assertFalse(first.contains("前へ"));
+        assertTrue(first.contains(">次へ</a>"));
+        assertTrue(last.contains(">前へ</a>"));
+        assertFalse(last.contains("次へ"));
+        assertEquals(1, StringUtils.countOccurrencesOf(first, "class=\"participant__ellipsis\""));
+        assertEquals(1, StringUtils.countOccurrencesOf(last, "class=\"participant__ellipsis\""));
+    }
+
+    @Test
+    void 一ページに収まるならページ送りを出さない() throws Exception {
+        ParticipantPageViewModel page = participantPage(1, 1, List.of(1));
+        page.setTotalCount(0);
+
+        String html = participantHtml(page);
+
+        assertTrue(html.contains(">0</span>"));
+        assertFalse(html.contains("participant__pagination"));
+        assertFalse(html.contains("山田 太郎"));
+    }
+
+    @Test
+    void ユーザー名のタグは文字として出す() throws Exception {
+        ParticipantPageViewModel page = participantPage(1, 1, List.of(1));
+        page.setParticipants(List.of(participant("<b>花子</b>")));
+
+        String html = participantHtml(page);
+
+        assertTrue(html.contains("&lt;b&gt;花子"));
+        assertFalse(html.contains("<b>花子"));
+    }
+
+    @Test
+    void 参加者一覧の大会がなければ一覧へ戻す() throws Exception {
+        when(entryUserService.getParticipantPage(10, 1))
+                .thenThrow(new TournamentNotFoundException("大会が見つかりません"));
+
+        mockMvc.perform(get("/admin/tournaments/10/participants").with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", "大会が見つかりません"));
+    }
+
+    @Test
+    void 参加者一覧のpageが数字でなければ400() throws Exception {
+        mockMvc.perform(get("/admin/tournaments/10/participants").param("page", "abc")
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 利用者は参加者一覧を開けない() throws Exception {
+        mockMvc.perform(get("/admin/tournaments/10/participants").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
     }
 }
