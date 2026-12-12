@@ -46,6 +46,17 @@ public class HistoryService {
         return years().contains(year) ? year : null;
     }
 
+    /**
+     * 画面から受け取った年度の文字列を確かめる。選択肢にある年度ならその年度を、
+     * 空・数字でない・選択肢にない年度なら null(=すべての年度)を返す
+     */
+    public Integer parseSelectableYear(String year) {
+        if (year == null || !year.matches("\\d{1,9}")) {
+            return null;
+        }
+        return selectableYear(Integer.valueOf(year));
+    }
+
     /** 大会名・年度で絞り込み、画面に渡す形(ViewModel)にして返す。year が null なら、対象の全年度 */
     public List<TournamentHistoryViewModel> search(String keyword, Integer year) {
         List<Integer> years = years();
