@@ -1,0 +1,86 @@
+package com.example.programmingcontests.service;
+
+import com.example.programmingcontests.entity.Question;
+import com.example.programmingcontests.entity.Request;
+import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
+import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
+import com.example.programmingcontests.exception.QuestionNotFoundException;
+import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
+import com.example.programmingcontests.form.QuestionRequestForm;
+import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.RequestRepository;
+import com.example.programmingcontests.security.LoginUserDetails;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Objects;
+
+@Service
+public class RequestService {
+    private final RequestRepository requestRepository;
+    private final QuestionRepository questionRepository;
+
+    public RequestService(RequestRepository requestRepository, QuestionRepository questionRepository) {
+        this.requestRepository = requestRepository;
+        this.questionRepository = questionRepository;
+    }
+
+    // 選んだ問題を1件のチェックリクエストとして送る。送れない問題が1つでもあれば、全体を送らない
+    @Transactional
+    public void createRequest(QuestionRequestForm form, LoginUserDetails loginUser) {
+        if (loginUser.getRole().equals("ADMIN")) {
+            throw new QuestionRequestNotAllowedException("管理者はリクエストを送れません");
+        }
+        List<Integer> questionIds = normalizeQuestionIds(form.getQuestionIds());
+        if (questionIds.isEmpty()) {
+            throw new InvalidQuestionRequestInputException("問題を選択してください");
+        }
+        if (form.getDescription() == null || form.getDescription().isBlank()) {
+            throw new InvalidQuestionRequestInputException("説明を入力してください");
+        }
+
+        for (int questionId : questionIds) {
+            checkRequestable(questionId, loginUser);
+        }
+        for (int questionId : questionIds) {
+            if (questionRepository.markQuestionAsRequested(questionId, loginUser.getId()) == 0) {
+                // 確認の後で状態が変わったとき。当てはまる例外を投げるために確認をやり直す
+                checkRequestable(questionId, loginUser);
+                throw new IllegalStateException("リクエストを送れませんでした: " + questionId);
+            }
+        }
+
+        Request request = new Request();
+        request.setDescription(form.getDescription());
+        requestRepository.insertRequest(request);
+        for (int questionId : questionIds) {
+            requestRepository.insertRequestQuestion(request.getId(), questionId);
+        }
+    }
+
+    // 空と重複を除く。同時に送られてもデッドロックしないように、ロックする順番を id の昇順にそろえる
+    private List<Integer> normalizeQuestionIds(List<Integer> questionIds) {
+        if (questionIds == null) {
+            return List.of();
+        }
+        return questionIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
+    }
+
+    // 問題の行をロックし、見つからない → 作成者でない → 承認済み → 承認待ち の順に調べる
+    private void checkRequestable(int id, LoginUserDetails loginUser) {
+        Question question = questionRepository.getQuestionByIdForUpdate(id);
+        if (question == null || question.isDeleted()) {
+            throw new QuestionNotFoundException("問題が見つかりません");
+        }
+        if (question.getCreatedUserId() != loginUser.getId()) {
+            throw new QuestionRequestNotAllowedException("この問題のリクエストを送る権限がありません");
+        }
+        if (question.isApproved()) {
+            throw new QuestionRequestNotAllowedException("「" + question.getName() + "」は承認済みのため、リクエストできません");
+        }
+        if (questionRepository.isQuestionAwaitingReview(id)) {
+            throw new QuestionAwaitingReviewException("「" + question.getName() + "」は承認待ちのため、リクエストできません");
+        }
+    }
+}

@@ -370,4 +370,70 @@ class QuestionMapperTest {
     void 未承認用では削除済みの問題を削除しない() {
         assertEquals(0, questionMapper.deleteUnapprovedQuestion(idOf("draft-deleted"), ownerId));
     }
+
+    private boolean isDraft(String name) {
+        return jdbcTemplate.queryForObject("SELECT is_draft FROM questions WHERE name = ?", Boolean.class, name);
+    }
+
+    @Test
+    void リクエスト済みにする_自分の下書きなら更新する() {
+        assertEquals(1, questionMapper.markQuestionAsRequested(idOf("draft-owner"), ownerId));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM questions WHERE name = 'draft-owner'");
+        assertEquals(false, row.get("is_draft"));
+        assertEquals(ownerId, row.get("updated_user_id"));
+        assertNotNull(row.get("updated_at"));
+        assertTrue(isDraft("draft-other"));
+    }
+
+    @Test
+    void リクエスト済みにする_送信済みで拒否された問題なら更新する() {
+        addToRequest("requested-owner", "not_approved", true);
+
+        assertEquals(1, questionMapper.markQuestionAsRequested(idOf("requested-owner"), ownerId));
+        assertFalse(isDraft("requested-owner"));
+    }
+
+    @Test
+    void リクエスト済みにする_他人の問題は更新しない() {
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-other"), ownerId));
+        assertTrue(isDraft("draft-other"));
+    }
+
+    @Test
+    void リクエスト済みにする_承認済みの問題は更新しない() {
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("approved-draft"), ownerId));
+        assertTrue(isDraft("approved-draft"));
+    }
+
+    @Test
+    void リクエスト済みにする_削除済みの問題は更新しない() {
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-deleted"), ownerId));
+        assertTrue(isDraft("draft-deleted"));
+    }
+
+    @Test
+    void リクエスト済みにする_結果が未送信の問題は更新しない() {
+        addToRequest("draft-owner", "not_approved", false);
+
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-owner"), ownerId));
+        assertTrue(isDraft("draft-owner"));
+    }
+
+    @Test
+    void リクエスト済みにする_保留の問題は更新しない() {
+        addToRequest("draft-owner", "pending", true);
+
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-owner"), ownerId));
+        assertTrue(isDraft("draft-owner"));
+    }
+
+    @Test
+    void リクエスト済みにする_拒否後に再リクエストして結果待ちなら更新しない() {
+        addToRequest("draft-owner", "not_approved", true);
+        addToRequest("draft-owner", "not_reviewed", false);
+
+        assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-owner"), ownerId));
+        assertTrue(isDraft("draft-owner"));
+    }
 }

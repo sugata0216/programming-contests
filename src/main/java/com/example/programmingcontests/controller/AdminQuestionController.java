@@ -1,10 +1,12 @@
 package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.form.QuestionForm;
+import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.QuestionService;
+import com.example.programmingcontests.service.RequestService;
 import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import org.springframework.http.MediaType;
@@ -26,13 +28,16 @@ public class AdminQuestionController {
     private final LanguageService languageService;
     private final DifficultyService difficultyService;
     private final UserService userService;
+    private final RequestService requestService;
 
     public AdminQuestionController(QuestionService questionService, LanguageService languageService,
-                                   DifficultyService difficultyService, UserService userService) {
+                                   DifficultyService difficultyService, UserService userService,
+                                   RequestService requestService) {
         this.questionService = questionService;
         this.languageService = languageService;
         this.difficultyService = difficultyService;
         this.userService = userService;
+        this.requestService = requestService;
     }
 
     // 3つのタブの一覧をまとめて渡し、タブの切り替えは画面で行う
@@ -70,6 +75,16 @@ public class AdminQuestionController {
                          RedirectAttributes redirectAttributes) {
         questionService.deleteQuestion(id, loginUser);
         redirectAttributes.addFlashAttribute("successMessage", "問題を削除しました");
+        return "redirect:/admin/questions";
+    }
+
+    // 一覧で選んだ問題を、まとめて1件のチェックリクエストとして送る
+    @PostMapping("/requests")
+    public String createRequest(@AuthenticationPrincipal LoginUserDetails loginUser,
+                                @ModelAttribute QuestionRequestForm questionRequestForm,
+                                RedirectAttributes redirectAttributes) {
+        requestService.createRequest(questionRequestForm, loginUser);
+        redirectAttributes.addFlashAttribute("successMessage", "リクエストを送信しました");
         return "redirect:/admin/questions";
     }
 
