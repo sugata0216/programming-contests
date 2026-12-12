@@ -2,78 +2,74 @@
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <link rel="stylesheet" href="/src/main/resources/static/css/user/tournament-detail.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
+    <link rel="stylesheet" th:href="@{/css/user/tournament-detail.css}">
     <title>大会詳細(利用者側)</title>
 </head>
-    <body>
-    <!-- 既存のタイトル -->
-    <h1 class="page-title">大会詳細</h1>
+<body>
+<aside th:replace="~{fragments/header-user :: header('tournament-detail')}"></aside>
+<div>
+    <main class="tournament-detail-page">
+        <h1 class="page-title">大会詳細</h1>
+        <div class="profile-list">
+            <div class="profile-card">
+                <img th:src="@{/images/gold_trophy.png}" alt="トロフィー画像">
+                <div class="profile-info">
+                    <h3 th:text="${tournament.name}">第111回校内プログラミング大会</h3>
+                </div>
+            </div>
 
-    <div class="profile-list">
+            <div class="detail-card">
+                <div class="detail-header">
+                    <img th:src="@{/images/memo.png}" alt="詳細画像">
+                    <h2>詳細</h2>
+                </div>
 
-        <!-- 大会名 -->
-        <div class="profile-card">
-            <img src="/src/main/resources/static/images/gold_trophy.png" alt="トロフィー画像">
-            <div class="profile-info">
-                <h3>第111回校内プログラミング大会</h3>
+                <div class="detail-content">
+                    <div class="detail-row">
+                        <div class="detail-label">日時</div>
+                        <div class="detail-value" th:text="${tournament.dateText}">
+                            11月11日(水)11:00～13:00
+                        </div>
+                    </div>
+                    <div class="detail-row">
+                        <div class="detail-label">使用言語</div>
+                        <div class="detail-value" th:text="${tournament.languagesText}">Java・Python・C#</div>
+                    </div>
+                    <div class="detail-row">
+                        <div class="detail-label">制限時間</div>
+                        <div class="detail-value"><span th:text="${tournament.timeLimit}">120</span>分</div>
+                    </div>
+                    <div class="detail-row overview-row">
+                        <div class="detail-label">概要</div>
+                        <div class="detail-value" th:text="${tournament.description}">
+                            学内で開催されるプログラミング大会です。
+                        </div>
+                    </div>
+                </div>
+
+                <div class="entry-area">
+                    <p th:if="${successMessage}" role="status" th:text="${successMessage}"></p>
+                    <p th:if="${errorMessage}" role="alert" th:text="${errorMessage}"></p>
+                    <p class="role-yellow" th:if="${tournament.entered and tournament.confirmed}">参加確定</p>
+                    <p class="role-yellow" th:if="${tournament.entered and !tournament.confirmed}">参加予定</p>
+
+                    <form th:if="${!tournament.entered and tournament.entryOpen}"
+                          th:action="@{/programmingContests/{url}/entry(url=${tournament.url})}" method="post">
+                        <button type="submit" class="entry-button">エントリー</button>
+                    </form>
+                    <form th:if="${tournament.withdrawalOpen}"
+                          th:action="@{/programmingContests/{url}/withdraw(url=${tournament.url})}" method="post">
+                        <button type="submit" class="entry-button">辞退</button>
+                    </form>
+                    <p th:if="${!tournament.entered and !tournament.entryOpen}">エントリー受付は終了しました。</p>
+                    <p th:if="${tournament.entered and tournament.confirmed}">開始30分前を過ぎたため、辞退できません。</p>
+                </div>
             </div>
         </div>
-
-        <!-- 大会詳細 -->
-        <div class="detail-card">
-
-            <!-- 詳細タイトル -->
-            <div class="detail-header">
-                <img src="/src/main/resources/static/images/memo.png" alt="トロフィー画像">
-                <h2>詳細</h2>
-            </div>
-
-            <!-- 詳細内容 -->
-            <div class="detail-content">
-
-                <div class="detail-row">
-                    <div class="detail-label">日時</div>
-                    <div class="detail-value">
-                        11月11日(水)11:00～13:00時まで
-                    </div>
-                </div>
-
-                <div class="detail-row">
-                    <div class="detail-label">使用言語</div>
-                    <div class="detail-value">
-                        Java・Python・C#
-                    </div>
-                </div>
-
-                <div class="detail-row">
-                    <div class="detail-label">制限時間</div>
-                    <div class="detail-value">
-                        120分
-                    </div>
-                </div>
-
-                <div class="detail-row overview-row">
-                    <div class="detail-label">概要</div>
-                    <div class="detail-value">
-                        学内で開催される111回目のプログラミング大会、
-                        2コマ目の時間を使って行いますので履修科目と
-                        相談しご参加ください。
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- エントリーボタン -->
-            <div class="entry-area">
-                <button type="button" class="entry-button">
-                    エントリー
-                </button>
-            </div>
-
-        </div>
-    </div>
-
-</body>
+    </main>
+</div>
 
 </body>
 </html>

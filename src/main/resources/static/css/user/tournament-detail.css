@@ -11,8 +11,15 @@ body {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    margin: 0 11rem;
 }
 
+.tournament-detail-page {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
 /* タイトル */
 .page-title {
     font-size: 38px;
