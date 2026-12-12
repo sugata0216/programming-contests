@@ -4,10 +4,14 @@ import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
+import com.example.programmingcontests.exception.InvalidQuestionReviewInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
+import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.form.QuestionRequestForm;
+import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -16,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -224,5 +229,121 @@ class RequestServiceTest {
 
         assertThrows(IllegalStateException.class, () -> requestService.createRequest(form(3), organizer()));
         verifyNoInteractions(requestRepository);
+    }
+
+    // ===== 問題ごとの判断（reviewQuestion） =====
+
+    // 未送信のリクエスト 1 を用意し、問題 2 の更新が 1 件になるようにする
+    private Request openRequest() {
+        Request request = new Request();
+        request.setId(1);
+        when(requestRepository.getRequestByIdForUpdate(1)).thenReturn(request);
+        when(requestRepository.updateRequestQuestionReview(eq(1), eq(2), any(), any())).thenReturn(1);
+        return request;
+    }
+
+    private QuestionReviewForm reviewForm(String decision, String reason) {
+        QuestionReviewForm form = new QuestionReviewForm();
+        form.setDecision(decision);
+        form.setReason(reason);
+        return form;
+    }
+
+    private <T extends Exception> void assertReviewRejected(Class<T> type, String message,
+                                                            QuestionReviewForm form, LoginUserDetails loginUser) {
+        T e = assertThrows(type, () -> requestService.reviewQuestion(1, 2, form, loginUser));
+        assertEquals(message, e.getMessage());
+    }
+
+    @Test
+    void 許可を保存する() {
+        openRequest();
+
+        requestService.reviewQuestion(1, 2, reviewForm("approved", null), admin());
+
+        verify(requestRepository).updateRequestQuestionReview(1, 2, "approved", null);
+    }
+
+    @Test
+    void 許可で理由が空白だけなら理由なしで保存する() {
+        openRequest();
+
+        requestService.reviewQuestion(1, 2, reviewForm("approved", "  "), admin());
+
+        verify(requestRepository).updateRequestQuestionReview(1, 2, "approved", null);
+    }
+
+    @Test
+    void 拒否を理由つきで保存する() {
+        openRequest();
+
+        requestService.reviewQuestion(1, 2, reviewForm("not_approved", "直してください"), admin());
+
+        verify(requestRepository).updateRequestQuestionReview(1, 2, "not_approved", "直してください");
+    }
+
+    @Test
+    void 管理者でなければ判断できない() {
+        assertReviewRejected(QuestionReviewNotAllowedException.class, "問題の判断は管理者だけが行えます",
+                reviewForm("approved", null), organizer());
+
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void 判断の値が正しくなければエラー() {
+        assertReviewRejected(InvalidQuestionReviewInputException.class, "判断の値が正しくありません",
+                reviewForm("pending", null), admin());
+        assertReviewRejected(InvalidQuestionReviewInputException.class, "判断の値が正しくありません",
+                reviewForm(null, null), admin());
+
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void 拒否で理由がなければエラー() {
+        assertReviewRejected(InvalidQuestionReviewInputException.class, "拒否の理由を入力してください",
+                reviewForm("not_approved", null), admin());
+        assertReviewRejected(InvalidQuestionReviewInputException.class, "拒否の理由を入力してください",
+                reviewForm("not_approved", "  "), admin());
+
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void 許可で理由があればエラー() {
+        assertReviewRejected(InvalidQuestionReviewInputException.class, "許可のときは理由を入力できません",
+                reviewForm("approved", "ok"), admin());
+
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void リクエストがなければエラー() {
+        when(requestRepository.getRequestByIdForUpdate(1)).thenReturn(null);
+
+        assertReviewRejected(RequestQuestionNotFoundException.class, "リクエストが見つかりません",
+                reviewForm("approved", null), admin());
+
+        verify(requestRepository, never()).updateRequestQuestionReview(anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    void 送信済みなら判断できない() {
+        openRequest().setReviewedAt(OffsetDateTime.now());
+
+        assertReviewRejected(QuestionReviewNotAllowedException.class, "結果を送信済みのため、判断を変更できません",
+                reviewForm("approved", null), admin());
+
+        verify(requestRepository, never()).updateRequestQuestionReview(anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    void リクエストに含まれない問題ならエラー() {
+        openRequest();
+        when(requestRepository.updateRequestQuestionReview(eq(1), eq(2), any(), any())).thenReturn(0);
+
+        assertReviewRejected(RequestQuestionNotFoundException.class, "この問題はリクエストに含まれていません",
+                reviewForm("approved", null), admin());
     }
 }
