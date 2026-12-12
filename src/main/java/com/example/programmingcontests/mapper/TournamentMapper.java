@@ -104,4 +104,11 @@ public interface TournamentMapper {
 
     @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
     void deleteQuestionList(int tournamentId);
+
+    // 利用者側の詳細画面用。非公開・削除済み大会は返さない。
+    @Select("SELECT * FROM tournaments WHERE url = #{url} AND is_published = true AND is_deleted = false")
+    Tournament selectPublishedTournamentByUrl(@Param("url") String url);
+
+    @Select("SELECT name FROM languages ORDER BY name")
+    List<String> selectAllLanguageNames();
 }

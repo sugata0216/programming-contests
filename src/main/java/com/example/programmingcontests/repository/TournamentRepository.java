@@ -62,4 +62,12 @@ public class TournamentRepository {
     public void deleteQuestionList(int tournamentId) {
         tournamentMapper.deleteQuestionList(tournamentId);
     }
+
+    public Tournament selectPublishedTournamentByUrl(String url) {
+        return tournamentMapper.selectPublishedTournamentByUrl(url);
+    }
+
+    public List<String> selectAllLanguageNames() {
+        return tournamentMapper.selectAllLanguageNames();
+    }
 }

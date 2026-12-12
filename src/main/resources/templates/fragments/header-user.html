@@ -24,7 +24,7 @@
     <ul class="header-user__list">
       <li>
         <a class="header-user__link" href="../user/top.html" th:href="@{/top}"
-           th:classappend="${active == 'top'} ? 'header-user__link--active'"
+           th:classappend="${active == 'top' || active == 'tournament-detail'} ? 'header-user__link--active'"
            th:attr="aria-current=${active == 'top'} ? 'page'">
           <img class="header-user__icon" src="../../static/images/icon-home.png" th:src="@{/images/icon-home.png}" alt="">
           <span class="header-user__label">ホーム</span>
