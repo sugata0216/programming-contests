@@ -19,4 +19,12 @@ public class RequestRepository {
     public void insertRequestQuestion(int requestId, int questionId) {
         requestMapper.insertRequestQuestion(requestId, questionId);
     }
+
+    public Request getRequestByIdForUpdate(int id) {
+        return requestMapper.getRequestByIdForUpdate(id);
+    }
+
+    public int updateRequestQuestionReview(int requestId, int questionId, String status, String reason) {
+        return requestMapper.updateRequestQuestionReview(requestId, questionId, status, reason);
+    }
 }
