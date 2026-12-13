@@ -1,0 +1,583 @@
+
+@charset "utf-8";
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background-color: #EAF6FC;
+    font-family: "Noto Sans JP", sans-serif;
+    color: #173B50;
+}
+
+/* 全体 */
+.page-container {
+    width: 84%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 35px 0 40px;
+}
+
+/* ページタイトル */
+.page-heading {
+    margin-bottom: 22px;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 8px;
+    color: #0876A8;
+    font-size: 12px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+.title-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.title-area h1 {
+    margin: 0;
+    font-size: 28px;
+    color: #000;
+}
+
+.new-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    background-color: #D9F0FA;
+    color: #0876A8;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* 共通カード */
+.form-card {
+    margin-bottom: 28px;
+    padding: 20px;
+    background-color: white;
+    border: 1px solid #B9D8E9;
+    border-radius: 10px;
+}
+
+.sub-card {
+    background-color: #F8FCFE;
+}
+
+/* セクションタイトル */
+.section-title {
+    margin: 0 0 16px;
+    font-size: 16px;
+    font-weight: bold;
+    color: #173B50;
+}
+
+.section-title .required,
+.section-title .optional {
+    margin-left: 4px;
+}
+
+/* 必須・任意 */
+.required,
+.optional {
+    display: inline-block;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: bold;
+    vertical-align: middle;
+}
+
+.required {
+    background-color: #D92D2D;
+    color: white;
+}
+
+.optional {
+    background-color: #E6F0F4;
+    color: #557486;
+}
+
+/* 入力欄共通 */
+.form-group {
+    min-width: 0;
+    margin-bottom: 18px;
+}
+
+.form-group:last-child {
+    margin-bottom: 0;
+}
+
+.form-group > label,
+.language-group label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.text-input,
+.large-textarea,
+.example-textarea,
+.language-group select {
+    width: 100%;
+    border: 1px solid #B9D8E9;
+    border-radius: 6px;
+    background-color: white;
+    color: #173B50;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.text-input {
+    height: 40px;
+    padding: 0 12px;
+}
+
+.large-textarea {
+    min-height: 90px;
+    padding: 10px 12px;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.text-input:focus,
+.large-textarea:focus,
+.example-textarea:focus,
+.language-group select:focus {
+    border-color: #0876A8;
+    box-shadow: 0 0 0 2px rgba(8, 118, 168, 0.1);
+}
+
+/* 難易度 */
+.difficulty-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.difficulty-option {
+    width: 110px;
+    height: 75px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+
+    background-color: white;
+    border: 1px solid #9CC7DE;
+    border-radius: 7px;
+
+    color: #173B50;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.difficulty-option strong {
+    font-size: 13px;
+}
+
+.difficulty-option span {
+    font-size: 11px;
+}
+
+.difficulty-option.selected {
+    background-color: #D9EFFB;
+    border: 2px solid #0876A8;
+    color: #075C7D;
+}
+
+.difficulty-option:hover {
+    background-color: #EDF8FD;
+}
+
+/* セクション見出し */
+.section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.section-heading .section-title {
+    margin-bottom: 5px;
+}
+
+.section-description {
+    margin: 0;
+    color: #668293;
+    font-size: 10px;
+}
+
+.count-label {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: #365B72;
+}
+
+/* 入力例・出力例 */
+.example-item,
+.test-item {
+    position: relative;
+    margin-bottom: 15px;
+    padding: 14px;
+    background-color: #EEF7FD;
+    border: 1px solid #B9D8E9;
+    border-radius: 7px;
+}
+
+.item-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.item-heading strong {
+    font-size: 12px;
+}
+
+.delete-button {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    background-color: #D92D2D;
+    color: white;
+    font-size: 10px;
+    cursor: pointer;
+}
+
+.delete-button:hover {
+    background-color: #B91C1C;
+}
+
+/* 左右2列 */
+.example-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+.example-fields .form-group {
+    margin-bottom: 0;
+}
+
+.example-textarea {
+    min-height: 65px;
+    padding: 8px;
+    resize: vertical;
+}
+
+/* 追加ボタン */
+.add-button {
+    padding: 7px 14px;
+    margin-top: 0;
+    border: 1px dashed #0876A8;
+    border-radius: 5px;
+    background-color: white;
+    color: #0876A8;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.add-button:hover {
+    background-color: #EAF6FC;
+}
+
+/* 画像アップロード */
+.image-group {
+    margin-top: 28px;
+    margin-bottom: 0;
+}
+
+.image-upload {
+    min-height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    border: 1px dashed #78B8D9;
+    border-radius: 7px;
+    background-color: #EDF8FD;
+    text-align: center;
+    transition: 0.2s;
+}
+
+.image-upload.dragover {
+    background-color: #D9EFFB;
+    border: 2px dashed #0876A8;
+}
+
+.image-icon {
+    color: #0876A8;
+    font-size: 30px;
+}
+
+#uploadMessage p {
+    margin: 8px 0 12px;
+    font-size: 12px;
+}
+
+.file-button {
+    padding: 8px 25px;
+    border: none;
+    border-radius: 6px;
+    background-color: #08749B;
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.file-button:hover {
+    background-color: #075C7D;
+}
+
+.image-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.image-preview img {
+    max-width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    border-radius: 5px;
+}
+
+.remove-image {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 5px;
+    background-color: #D92D2D;
+    color: white;
+    cursor: pointer;
+    font-size: 11px;
+}
+
+/* 模範解答 */
+.answer-card {
+    margin-bottom: 20px;
+}
+
+.answer-toolbar {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.language-group {
+    width: 150px;
+}
+
+.language-group select {
+    height: 38px;
+    padding: 0 10px;
+}
+
+.run-button {
+    height: 38px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 6px;
+    background-color: #08749B;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.run-button:hover {
+    background-color: #075C7D;
+}
+
+/* コード入力欄 */
+.code-editor {
+    width: 100%;
+    min-height: 300px;
+    padding: 18px;
+    border: none;
+    border-radius: 7px;
+    background-color: #050505;
+    color: #F1F1F1;
+    font-family: Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    resize: vertical;
+    outline: none;
+    tab-size: 4;
+}
+
+/* 実行結果 */
+.execution-area {
+    margin-top: 25px;
+}
+
+.execution-area h3 {
+    margin: 0 0 12px;
+    font-size: 13px;
+}
+
+.execution-count {
+    margin-left: 6px;
+    color: #D92D2D;
+    font-size: 10px;
+}
+
+.execution-result {
+    margin-bottom: 7px;
+    padding: 9px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 5px;
+    font-size: 11px;
+}
+
+.execution-result small {
+    font-size: 9px;
+}
+
+.execution-result.success {
+    background-color: #EAF7F0;
+    color: #17683A;
+}
+
+.execution-result.error {
+    display: block;
+    background-color: #FDEBEA;
+    border: 1px solid #F2BDB9;
+    color: #A52828;
+}
+
+.error-output {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.error-output label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 10px;
+}
+
+.error-output input {
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 5px;
+    background-color: white;
+    color: #173B50;
+}
+
+/* 保存ボタン */
+.bottom-area {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 10px;
+}
+
+.bottom-area p {
+    margin: 0;
+    color: #668293;
+    font-size: 10px;
+}
+
+.save-button {
+    width: 100px;
+    height: 40px;
+    border: none;
+    border-radius: 7px;
+    background-color: #08749B;
+    color: white;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.save-button:hover {
+    background-color: #075C7D;
+}
+
+/* ==========================
+   レスポンシブ
+========================== */
+
+@media screen and (max-width: 768px) {
+
+    .page-container {
+        width: 94%;
+        padding-top: 20px;
+    }
+
+    .title-area h1 {
+        font-size: 23px;
+    }
+
+    .form-card {
+        padding: 15px;
+    }
+
+    .example-fields {
+        gap: 10px;
+    }
+
+    .difficulty-options {
+        gap: 8px;
+    }
+
+    .difficulty-option {
+        width: calc(50% - 4px);
+    }
+
+    .code-editor {
+        min-height: 250px;
+    }
+}
+
+@media screen and (max-width: 500px) {
+
+    .example-fields,
+    .error-output {
+        grid-template-columns: 1fr;
+    }
+
+    .section-heading {
+        flex-direction: column;
+    }
+
+    .bottom-area {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .bottom-area p {
+        text-align: right;
+    }
+
+    .save-button {
+        width: 100%;
+    }
+
+}

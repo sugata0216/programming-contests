@@ -559,3 +559,31 @@ body {
 .problem-row.drag-over {
     border-top: 3px solid #0876A8;
 }
+
+/* ==========================
+   登録ボタン
+========================== */
+
+.form-submit-area {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 15px;
+    padding-bottom: 5px;
+}
+
+.register-button {
+    width: 90px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background-color: #08749B;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.register-button:hover {
+    background-color: #075C7D;
+}
