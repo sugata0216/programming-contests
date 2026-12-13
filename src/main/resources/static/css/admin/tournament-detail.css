@@ -1,0 +1,449 @@
+
+@charset "utf-8";
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background-color: #EAF6FC;
+    font-family: "Noto Sans JP", sans-serif;
+    color: #173B50;
+}
+
+/* 全体 */
+.page-container {
+    width: 84%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-top: 15px;
+}
+
+/* 戻るボタン */
+.back-link {
+    display: inline-block;
+    color: #0876A8;
+    font-size: 12px;
+    font-weight: bold;
+    text-decoration: none;
+    margin-bottom: 8px;
+}
+
+.back-link:hover {
+    text-decoration: underline;
+}
+
+/* タイトル */
+.title-area {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.title-area h1 {
+    margin: 0;
+    font-size: 34px;
+    font-weight: bold;
+    color: #000;
+}
+
+.published-badge {
+    display: inline-block;
+    padding: 3px 11px;
+    background-color: #D9F0FA;
+    color: #0876A8;
+    border: 1px solid #A8D8EA;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* メインレイアウト */
+.main-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2.65fr) minmax(200px, 1fr);
+    gap: 60px;
+    align-items: start;
+}
+
+/* 共通カード */
+.detail-card,
+.side-card {
+    background-color: white;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #D5DDE2;
+}
+
+/* カードタイトル */
+.card-header {
+    height: 43px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    background-color: #08749B;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/* 左側：詳細行 */
+.detail-row {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    border-bottom: 1px solid #D9DDE0;
+    padding: 9px 10px;
+    font-size: 14px;
+}
+
+.detail-label {
+    width: 82px;
+    min-width: 82px;
+    font-weight: bold;
+    color: #365B72;
+}
+
+.detail-value {
+    flex: 1;
+    min-width: 0;
+    color: #173B50;
+}
+
+/* 概要 */
+.overview-row {
+    min-height: 61px;
+}
+
+/* URL */
+.url-row {
+    min-height: 46px;
+}
+
+.url-value {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.url-value a {
+    color: #0876B4;
+    text-decoration: underline;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.copy-button {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #9CB7C7;
+    border-radius: 4px;
+    background-color: white;
+    color: #0876B4;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.copy-button:hover {
+    background-color: #EAF6FC;
+}
+
+/* 出題問題 */
+.problems-row {
+    align-items: flex-start;
+    padding-top: 12px;
+    padding-bottom: 16px;
+}
+
+.problems-row .detail-label {
+    padding-top: 3px;
+}
+
+/* 問題一覧 */
+.problem-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 14px;
+}
+
+.problem-item {
+    height: 27px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    background-color: #F4F9FC;
+    border: 1px solid #E2EDF3;
+    border-radius: 6px;
+    min-width: 0;
+}
+
+.problem-number {
+    color: #0876B4;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.problem-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 難易度 */
+.difficulty {
+    display: inline-block;
+    min-width: 53px;
+    padding: 2px 7px;
+    text-align: center;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.beginner {
+    background-color: #DDF4E5;
+    color: #17683A;
+}
+
+.intermediate {
+    background-color: #D8EFFA;
+    color: #086A9A;
+}
+
+.advanced {
+    background-color: #FFF0D7;
+    color: #995000;
+}
+
+.expert {
+    background-color: #EDE2FA;
+    color: #633A99;
+}
+
+/* スコアボード停止 */
+.scoreboard-stop-row {
+    min-height: 45px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 20px;
+    font-size: 13px;
+}
+
+.scoreboard-stop-row .detail-label {
+    width: auto;
+    min-width: auto;
+}
+
+.stop-value {
+    color: #173B50;
+}
+
+/* 右側 */
+.side-area {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* 操作カード */
+.operation-content {
+    padding: 25px 23px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+/* 公開状態 */
+.published-status {
+    min-height: 37px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #E1F5E8;
+    color: #17683A;
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* 公開ボタン */
+.publish-button,
+.edit-button {
+    width: 100%;
+    height: 37px;
+    border: none;
+    border-radius: 7px;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.publish-button {
+    background-color: #A2D65A;
+}
+
+.publish-button:hover {
+    background-color: #8CC443;
+}
+
+.edit-button {
+    background-color: #08749B;
+}
+
+.edit-button:hover {
+    background-color: #075C7D;
+}
+
+/* 参加者・スコアカード */
+.participant-card {
+    margin: 0 0 0 3px;
+}
+
+.side-link-list {
+    padding: 14px 23px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.side-link {
+    min-height: 52px;
+    padding: 8px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid #B9D8E9;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #173B50;
+    transition: 0.2s;
+}
+
+.side-link:hover {
+    background-color: #F0F8FC;
+    border-color: #0876B4;
+}
+
+.side-link strong {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.side-link small {
+    display: block;
+    font-size: 9px;
+}
+
+.arrow {
+    font-size: 23px;
+    color: #0876B4;
+    font-weight: normal;
+}
+
+
+/* ==========================
+   レスポンシブ対応
+========================== */
+
+@media screen and (max-width: 900px) {
+
+    .page-container {
+        width: 92%;
+    }
+
+    .main-layout {
+        gap: 20px;
+        grid-template-columns: minmax(0, 2fr) minmax(180px, 1fr);
+    }
+
+    .title-area h1 {
+        font-size: 27px;
+    }
+
+    .detail-label {
+        width: 75px;
+        min-width: 75px;
+    }
+
+    .problem-list {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media screen and (max-width: 650px) {
+
+    body {
+        overflow: auto;
+    }
+
+    .page-container {
+        width: 94%;
+        padding-top: 12px;
+        padding-bottom: 30px;
+    }
+
+    .title-area {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .title-area h1 {
+        font-size: 23px;
+    }
+
+    .main-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .side-area {
+        gap: 15px;
+    }
+
+    .problem-list {
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+    }
+
+    .detail-row {
+        font-size: 12px;
+    }
+
+    .detail-label {
+        width: 75px;
+        min-width: 75px;
+    }
+
+    .problem-name {
+        font-size: 11px;
+    }
+
+    .difficulty {
+        min-width: 45px;
+        font-size: 10px;
+    }
+
+}
+
