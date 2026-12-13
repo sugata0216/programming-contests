@@ -1,10 +1,248 @@
+
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>大会履歴詳細(大会運営・管理者側)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/src/main/resources/static/css/admin/history-detail.css">
+    <title>大会結果</title>
 </head>
 <body>
 
+<div class="page-container">
+
+    <!-- 大会情報 -->
+    <div class="contest-header">
+
+        <h1>2024年 新入生歓迎プログラミング大会</h1>
+
+        <span class="status-badge">結果 未公開</span>
+
+    </div>
+
+    <div class="contest-info">
+        <span>開催日時：2024/07/21(土) 13:00～15:30</span>
+        <span class="info-divider">|</span>
+        <span>参加者 38人</span>
+    </div>
+
+    <!-- 結果未公開のお知らせ -->
+    <div class="notice-area">
+
+        <p class="notice-title">
+            この大会の結果はまだ公開されていません
+        </p>
+
+        <p class="notice-description">
+            ランキングと問題を確認して、問題がなければ結果を公開してください。
+            公開すると、大会履歴詳細画面から最終結果を見られるようになります。
+        </p>
+
+        <div class="notice-buttons">
+            <button type="button" class="publish-button openPublishModal">
+                結果を公開する
+            </button>
+        </div>
+
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="result-layout">
+
+        <!-- ランキング -->
+        <section class="content-card ranking-card">
+
+            <div class="card-header">
+                <h2>ランキング</h2>
+                <span>上位10名の順位</span>
+            </div>
+
+            <div class="ranking-list">
+
+                <div class="ranking-item rank-first">
+                    <span class="rank-number first">1</span>
+                    <span class="player-name">ディオ・ブランドー</span>
+                    <span class="crown">👑</span>
+                    <span class="player-score">1,400<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item rank-second">
+                    <span class="rank-number second">2</span>
+                    <span class="player-name">皇宮 いちご</span>
+                    <span class="player-score">1,000<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item rank-third">
+                    <span class="rank-number third">3</span>
+                    <span class="player-name">花京院 院典明</span>
+                    <span class="player-score">990<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">4</span>
+                    <span class="player-name">ブローノ・ブチャラティ</span>
+                    <span class="player-score">950<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">5</span>
+                    <span class="player-name">佐藤 光寿</span>
+                    <span class="player-score">800<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">6</span>
+                    <span class="player-name">下斗米 恵</span>
+                    <span class="player-score">770<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">7</span>
+                    <span class="player-name">堀北 真希</span>
+                    <span class="player-score">600<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">8</span>
+                    <span class="player-name">八神 月</span>
+                    <span class="player-score">550<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">9</span>
+                    <span class="player-name">鈴木 ヒメ</span>
+                    <span class="player-score">20<small> 点</small></span>
+                </div>
+
+                <div class="ranking-item">
+                    <span class="rank-number">10</span>
+                    <span class="player-name">田中 ヒナ</span>
+                    <span class="player-score">3<small> 点</small></span>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 出題された問題 -->
+        <section class="content-card problem-card">
+
+            <div class="card-header">
+                <h2>出題された問題</h2>
+                <span>全10問</span>
+            </div>
+
+            <div class="problem-list">
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問1</span>
+                    <span class="problem-name">偶数の合計値の計算</span>
+                    <span class="difficulty beginner">初級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問2</span>
+                    <span class="problem-name">FizzBuzz</span>
+                    <span class="difficulty beginner">初級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問3</span>
+                    <span class="problem-name">文字列の反転</span>
+                    <span class="difficulty beginner">初級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問4</span>
+                    <span class="problem-name">素数判定</span>
+                    <span class="difficulty intermediate">中級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問5</span>
+                    <span class="problem-name">最大公約数</span>
+                    <span class="difficulty intermediate">中級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問6</span>
+                    <span class="problem-name">フィボナッチ数列</span>
+                    <span class="difficulty advanced">上級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問7</span>
+                    <span class="problem-name">バブルソート</span>
+                    <span class="difficulty advanced">上級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問8</span>
+                    <span class="problem-name">うるう年判定</span>
+                    <span class="difficulty advanced">上級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問9</span>
+                    <span class="problem-name">二分探索</span>
+                    <span class="difficulty expert">超級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+                <a href="#" class="problem-item">
+                    <span class="problem-number">問10</span>
+                    <span class="problem-name">風人自作めちゃむず問題</span>
+                    <span class="difficulty expert">超級</span>
+                    <span class="arrow">→</span>
+                </a>
+
+            </div>
+        </section>
+
+    </main>
+
+</div>
+
+<!-- 結果公開確認ポップアップ -->
+<div class="modal-overlay" id="publishModal">
+
+    <div class="publish-modal">
+
+        <h2 class="modal-title">結果を公開しますか？</h2>
+
+        <p class="modal-message">
+            この大会の結果を公開します。公開すると、利用者が大会履歴詳細画面から結果を確認できるようになります。
+        </p>
+
+        <div class="modal-buttons">
+
+            <button type="button"
+                    class="modal-back-button"
+                    id="closePublishModal">
+                キャンセル
+            </button>
+
+            <button type="button"
+                    class="modal-publish-button"
+                    id="confirmPublish">
+                結果を公開する
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- JavaScript読み込み -->
+<script type="text/javascript" src="/src/main/resources/static/js/admin/history-detail.js"></script>
 </body>
 </html>
