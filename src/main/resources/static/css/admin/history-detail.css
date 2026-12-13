@@ -1,0 +1,538 @@
+
+@charset "utf-8";
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background-color: #EAF6FC;
+    font-family: "Noto Sans JP", sans-serif;
+    color: #173B50;
+}
+
+/* 全体 */
+.page-container {
+    width: 88%;
+    max-width: 1250px;
+    margin: 0 auto;
+    padding: 35px 0 25px;
+}
+
+/* 大会タイトル */
+.contest-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.contest-header h1 {
+    margin: 0;
+    font-size: 34px;
+    font-weight: bold;
+    color: #000;
+}
+
+.status-badge {
+    padding: 4px 13px;
+    background-color: #FFF0D7;
+    color: #995000;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+/* 開催情報 */
+.contest-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: #365B72;
+}
+
+.info-divider {
+    color: #9AAEB9;
+}
+
+/* 未公開のお知らせ */
+.notice-area {
+    margin-top: 15px;
+    padding: 15px 16px;
+    background-color: #FFF2D8;
+    border: 1px solid #FFC45E;
+    border-radius: 10px;
+}
+
+.notice-title {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #874400;
+}
+
+.notice-description {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #874400;
+}
+
+/* 公開ボタン */
+.notice-buttons {
+    margin-top: 12px;
+}
+
+.publish-button {
+    width: 125px;
+    height: 38px;
+    border: none;
+    border-radius: 8px;
+    background-color: #A2D65A;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.publish-button:hover {
+    background-color: #8CC443;
+}
+
+/* メインレイアウト */
+.result-layout {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 28px;
+    align-items: start;
+    margin-top: 18px;
+}
+
+/* 共通カード */
+.content-card {
+    min-width: 0;
+    background-color: white;
+    border: 1px solid #D5DDE2;
+    border-radius: 15px;
+    overflow: hidden;
+}
+
+/* カード見出し */
+.card-header {
+    height: 40px;
+    padding: 0 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: #08749B;
+    color: white;
+}
+
+.card-header h2 {
+    margin: 0;
+    font-size: 15px;
+}
+
+.card-header span {
+    font-size: 10px;
+}
+
+/* ランキング */
+.ranking-list {
+    width: 100%;
+}
+
+.ranking-item {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0 13px;
+    gap: 12px;
+    border-bottom: 1px solid #D9DDE0;
+    background-color: white;
+}
+
+.ranking-item:last-child {
+    border-bottom: none;
+}
+
+.rank-first {
+    background-color: #FFF8DD;
+}
+
+.rank-second {
+    background-color: #F3F8FA;
+}
+
+.rank-third {
+    background-color: #FFF1E8;
+}
+
+/* 順位 */
+.rank-number {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #365B72;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.rank-number.first {
+    background-color: #FFC400;
+    color: #000;
+}
+
+.rank-number.second {
+    background-color: #C8C8C8;
+    color: #000;
+}
+
+.rank-number.third {
+    background-color: #C77A35;
+    color: #000;
+}
+
+/* プレイヤー名 */
+.player-name {
+    min-width: 0;
+    flex: 1;
+    font-size: 14px;
+    color: #000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.crown {
+    font-size: 15px;
+    margin-left: -5px;
+}
+
+/* スコア */
+.player-score {
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.player-score small {
+    font-size: 10px;
+    font-weight: normal;
+}
+
+/* 問題一覧 */
+.problem-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.problem-item {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 13px;
+    border-bottom: 1px solid #D9DDE0;
+    color: #173B50;
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.problem-item:last-child {
+    border-bottom: none;
+}
+
+.problem-item:hover {
+    background-color: #F0F8FC;
+}
+
+/* 問題番号 */
+.problem-number {
+    min-width: 39px;
+    color: #0876A8;
+    font-size: 13px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* 問題名 */
+.problem-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 難易度 */
+.difficulty {
+    min-width: 52px;
+    padding: 3px 7px;
+    border-radius: 20px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.beginner {
+    background-color: #DDF4E5;
+    color: #17683A;
+}
+
+.intermediate {
+    background-color: #D8EFFA;
+    color: #086A9A;
+}
+
+.advanced {
+    background-color: #FFF0D7;
+    color: #995000;
+}
+
+.expert {
+    background-color: #EDE2FA;
+    color: #633A99;
+}
+
+/* 矢印 */
+.arrow {
+    width: 22px;
+    min-width: 22px;
+    text-align: center;
+    color: #0876B4;
+    font-size: 22px;
+}
+
+/* ==========================
+   レスポンシブ対応
+========================== */
+
+@media screen and (max-width: 900px) {
+
+    .page-container {
+        width: 94%;
+    }
+
+    .contest-header h1 {
+        font-size: 27px;
+    }
+
+    .result-layout {
+        gap: 15px;
+    }
+
+    .ranking-item {
+        gap: 8px;
+        padding: 0 9px;
+    }
+
+    .problem-item {
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    .problem-name {
+        font-size: 12px;
+    }
+}
+
+@media screen and (max-width: 650px) {
+
+    .page-container {
+        width: 94%;
+        padding-top: 20px;
+    }
+
+    .contest-header h1 {
+        font-size: 23px;
+    }
+
+    .contest-info {
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 11px;
+    }
+
+    .notice-area {
+        padding: 13px;
+    }
+
+    .notice-description {
+        font-size: 11px;
+    }
+
+    .result-layout {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .ranking-item,
+    .problem-item {
+        min-height: 46px;
+    }
+
+}
+/* ==========================
+   結果公開確認ポップアップ
+========================== */
+
+/* 背景 */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.65);
+    z-index: 9999;
+
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+/* ポップアップ本体 */
+.publish-modal {
+    position: relative;
+    width: 700px;
+    height: 300px;
+    max-width: 90%;
+    background-color: white;
+    border-radius: 18px;
+    box-sizing: border-box;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* タイトル */
+.modal-title {
+    position: absolute;
+    top: 35px;
+    left: 35px;
+
+    margin: 0;
+    font-size: 28px;
+    font-weight: bold;
+    color: #173B50;
+}
+
+/* 説明文 */
+.modal-message {
+    position: absolute;
+    top: 115px;
+    left: 35px;
+    right: 35px;
+
+    margin: 0;
+    font-size: 18px;
+    line-height: 1.7;
+    color: #000;
+    text-align: left;
+}
+
+/* ボタン配置 */
+.modal-buttons {
+    position: absolute;
+    right: 35px;
+    bottom: 25px;
+
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+/* キャンセルボタン */
+.modal-back-button {
+    width: 155px;
+    height: 55px;
+
+    background-color: #08749B;
+    color: white;
+
+    border: none;
+    border-radius: 13px;
+
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.modal-back-button:hover {
+    background-color: #075C7D;
+}
+
+/* 公開確定ボタン */
+.modal-publish-button {
+    width: 185px;
+    height: 55px;
+
+    background-color: #A2D65A;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 13px;
+
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.modal-publish-button:hover {
+    background-color: #299c0c;
+}
+
+/* スマホ対応 */
+@media screen and (max-width: 650px) {
+
+    .publish-modal {
+        width: 90%;
+        height: 280px;
+    }
+
+    .modal-title {
+        top: 25px;
+        left: 22px;
+        font-size: 21px;
+    }
+
+    .modal-message {
+        top: 95px;
+        left: 22px;
+        right: 22px;
+        font-size: 14px;
+    }
+
+    .modal-buttons {
+        right: 20px;
+        bottom: 20px;
+        gap: 8px;
+    }
+
+    .modal-back-button {
+        width: 110px;
+        height: 45px;
+        font-size: 14px;
+    }
+
+    .modal-publish-button {
+        width: 140px;
+        height: 45px;
+        font-size: 14px;
+    }
+}
