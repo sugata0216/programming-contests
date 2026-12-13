@@ -1,10 +1,247 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>大会詳細(大会運営・管理者側)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/src/main/resources/static/css/admin/tournament-detail.css">
+
+    <title>大会詳細</title>
 </head>
 <body>
+
+<div class="page-container">
+
+    <!-- 戻るボタン -->
+    <a href="#" class="back-link">← 問題一覧へ戻る</a>
+
+    <!-- 大会タイトル -->
+    <div class="title-area">
+        <h1>2024年 新入生歓迎プログラミング大会</h1>
+        <span class="published-badge">公開済み</span>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="main-layout">
+
+        <!-- 左側：大会情報 -->
+        <section class="detail-card">
+
+            <div class="card-header">
+                下書き内容の確認
+            </div>
+
+            <!-- 開始日時 -->
+            <div class="detail-row">
+                <div class="detail-label">開始日時</div>
+                <div class="detail-value">
+                    2026/12/18（金）11:30～12:30
+                </div>
+            </div>
+
+            <!-- 制限時間 -->
+            <div class="detail-row">
+                <div class="detail-label">制限時間</div>
+                <div class="detail-value">
+                    60分
+                </div>
+            </div>
+
+            <!-- 概要 -->
+            <div class="detail-row overview-row">
+                <div class="detail-label">概要</div>
+                <div class="detail-value">
+                    学内で開催される第4回のプログラミング大会です。<br>
+                    2コマ目の時間を使って行います。
+                </div>
+            </div>
+
+            <!-- 大会URL -->
+            <div class="detail-row url-row">
+                <div class="detail-label">大会のURL</div>
+
+                <div class="detail-value url-value">
+                    <a href="https://himehina.jp/"
+                       target="_blank"
+                       id="contestUrl">
+                        https://himehina.jp/
+                    </a>
+
+                    <button class="copy-button"
+                            type="button"
+                            onclick="copyContestUrl()">
+                        <span>▢</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 出題問題 -->
+            <div class="detail-row problems-row">
+
+                <div class="detail-label">出題問題</div>
+
+                <div class="detail-value">
+
+                    <div class="problem-list">
+
+                        <div class="problem-item">
+                            <span class="problem-number">問1</span>
+                            <span class="problem-name">偶数の合計値の計算</span>
+                            <span class="difficulty beginner">初級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問2</span>
+                            <span class="problem-name">FizzBuzz</span>
+                            <span class="difficulty beginner">初級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問3</span>
+                            <span class="problem-name">文字列の反転</span>
+                            <span class="difficulty beginner">初級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問4</span>
+                            <span class="problem-name">素数判定</span>
+                            <span class="difficulty intermediate">中級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問5</span>
+                            <span class="problem-name">最大公約数</span>
+                            <span class="difficulty intermediate">中級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問6</span>
+                            <span class="problem-name">回分の判定</span>
+                            <span class="difficulty intermediate">中級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問7</span>
+                            <span class="problem-name">フィボナッチ数列</span>
+                            <span class="difficulty advanced">上級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問8</span>
+                            <span class="problem-name">バブルソート</span>
+                            <span class="difficulty advanced">上級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問9</span>
+                            <span class="problem-name">ナップサック問題</span>
+                            <span class="difficulty expert">超級</span>
+                        </div>
+
+                        <div class="problem-item">
+                            <span class="problem-number">問10</span>
+                            <span class="problem-name">最短経路問題</span>
+                            <span class="difficulty expert">超級</span>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- スコアボード停止 -->
+            <div class="scoreboard-stop-row">
+                <span class="detail-label">スコアボード停止</span>
+                <span class="stop-value">
+                    する（終了の5分前 12:25 から）
+                </span>
+            </div>
+
+        </section>
+
+
+        <!-- 右側 -->
+        <aside class="side-area">
+
+            <!-- 操作カード -->
+            <section class="side-card">
+
+                <div class="card-header">
+                    操作
+                </div>
+
+                <div class="operation-content">
+
+                    <div class="published-status">
+                        公開済み（通知メール送信済み）
+                    </div>
+
+                    <button class="publish-button" type="button">
+                        公開する
+                    </button>
+
+                    <button class="edit-button" type="button">
+                        編集する
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- 参加者・スコアカード -->
+            <section class="side-card participant-card">
+
+                <div class="card-header">
+                    参加者・スコア
+                </div>
+
+                <div class="side-link-list">
+
+                    <a href="#" class="side-link">
+                        <div>
+                            <strong>参加者一覧</strong>
+                            <small>エントリー38人</small>
+                        </div>
+                        <span class="arrow">→</span>
+                    </a>
+
+                    <a href="#" class="side-link">
+                        <div>
+                            <strong>スコアボード</strong>
+                            <small>順位表を表示します</small>
+                        </div>
+                        <span class="arrow">→</span>
+                    </a>
+
+                </div>
+
+            </section>
+
+        </aside>
+
+    </main>
+
+</div>
+
+
+<!-- URLコピー処理 -->
+<script>
+    function copyContestUrl() {
+
+        const url = document.getElementById("contestUrl").href;
+
+        navigator.clipboard.writeText(url)
+            .then(() => {
+                alert("大会URLをコピーしました！");
+            })
+            .catch(() => {
+                alert("URLのコピーに失敗しました。");
+            });
+
+    }
+</script>
 
 </body>
 </html>
