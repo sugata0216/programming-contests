@@ -1,10 +1,250 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <title>大会作成・編集</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/src/main/resources/static/css/admin/tournament-form.css">
+    <title>大会登録・編集</title>
 </head>
 <body>
 
+<div class="page-container">
+
+    <!-- 戻る・タイトル -->
+    <a href="#" class="back-link">← 大会一覧へ戻る</a>
+
+    <div class="title-area">
+        <h1>大会登録・編集</h1>
+        <span class="status-badge">新規作成</span>
+    </div>
+
+    <!-- ==========================
+         大会情報
+    ========================== -->
+    <section class="form-card">
+
+        <h2 class="section-title">大会の情報</h2>
+
+        <!-- 大会名 -->
+        <div class="form-group">
+            <label>大会名 <span class="required">必須</span></label>
+            <input type="text" class="text-input"
+                   value="2023年 暴品華章！プログラミング大会">
+        </div>
+
+        <!-- 開催日時・開始時刻・制限時間 -->
+        <div class="form-grid">
+
+            <div class="form-group">
+                <label>開催日 <span class="required">必須</span></label>
+                <input type="date" class="text-input" value="2023-12-18">
+            </div>
+
+            <div class="form-group">
+                <label>開始時刻 <span class="required">必須</span></label>
+                <input type="time" class="text-input" value="11:30">
+            </div>
+
+            <div class="form-group">
+                <label>制限時間 <span class="required">必須</span></label>
+                <div class="time-input">
+                    <input type="number" class="text-input" value="60" min="1">
+                    <span>分</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 概要 -->
+        <div class="form-group">
+            <label>概要 <span class="required">必須</span></label>
+            <textarea class="text-input overview-input">学内で開催される第4回のプログラミング大会です。
+2コマ目の時間を使って行います。</textarea>
+        </div>
+
+        <!-- 大会URL -->
+        <div class="form-group">
+            <label>大会のURL <span class="optional">任意</span></label>
+
+            <div class="url-input-area">
+                <span class="url-icon">↗</span>
+                <span class="url-domain">https://morijyobi.ac.jp/programmingContests/</span>
+                <input type="text" value="2026-01-19-Spring" class="url-input">
+            </div>
+
+            <p class="help-text">
+                参加者が大会にエントリーするときに使用します。
+                URLの末尾部分を入力してください。
+            </p>
+        </div>
+
+    </section>
+
+
+    <!-- ==========================
+         出題問題
+    ========================== -->
+    <section class="form-card problem-section">
+
+        <div class="section-heading">
+            <h2 class="section-title">
+                出題問題 <span class="required">必須</span>
+            </h2>
+            <span class="section-note">承認済みの問題から選べます</span>
+        </div>
+
+        <div id="problemList" class="problem-list">
+
+            <!-- 問題1 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問1</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="even">
+                        <span class="selected-text">偶数の合計値の計算（初級）</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+            <!-- 問題2 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問2</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="fizzbuzz">
+                        <span class="selected-text">FizzBuzz（初級）</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+            <!-- 問題3 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問3</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="prime">
+                        <span class="selected-text">素数判定（中級）</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+            <!-- 問題4 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問4</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="gcd">
+                        <span class="selected-text">最大公約数（中級）</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+            <!-- 問題5 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問5</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="fibonacci">
+                        <span class="selected-text">フィボナッチ数列（上級）</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+            <!-- 問題6：未選択 -->
+            <div class="problem-row" draggable="true">
+                <span class="question-number">問6</span>
+
+                <div class="custom-select">
+                    <button type="button" class="select-button"
+                            data-value="">
+                        <span class="selected-text">問題を選択してください</span>
+                        <span class="select-arrow">⌄</span>
+                    </button>
+                    <div class="select-options"></div>
+                </div>
+
+                <button type="button" class="drag-button" title="並べ替え">☰</button>
+                <button type="button" class="remove-button" title="削除">×</button>
+            </div>
+
+        </div>
+
+        <button type="button" id="addProblemButton" class="add-button">
+            ＋ 問題を追加
+        </button>
+
+        <p class="problem-help">
+            右の ☰ をつかんで上下に動かすと、出題の順番を変えられます。
+        </p>
+
+    </section>
+
+
+    <!-- ==========================
+         スコアボード停止
+    ========================== -->
+    <section class="form-card scoreboard-section">
+
+        <h2 class="section-title">スコアボードの更新停止</h2>
+
+        <div class="scoreboard-setting">
+
+            <label class="switch">
+                <input type="checkbox" id="scoreboardToggle" checked>
+                <span class="slider"></span>
+            </label>
+
+            <span class="toggle-label">更新を止める（ON）</span>
+
+            <span>終了の</span>
+
+            <input type="number" class="freeze-input"
+                   id="freezeMinutes" value="10" min="1">
+
+            <span>分前に止める</span>
+
+        </div>
+
+        <p class="help-text">
+            止めたあとは、終了までスコアボードの順位が動きません。
+            （終了の5分前から12:25）
+        </p>
+
+    </section>
+
+</div>
+
+<script type="text/javascript" src="/src/main/resources/static/js/admin/tournament-form.js"></script>
 </body>
 </html>
