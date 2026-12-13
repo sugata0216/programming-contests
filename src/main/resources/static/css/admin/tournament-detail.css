@@ -447,3 +447,171 @@ body {
 
 }
 
+/* ==========================
+   大会公開確認ポップアップ
+========================== */
+
+/* 背景 */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.65);
+    z-index: 9999;
+
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+/* ポップアップ本体 */
+.publish-modal {
+    position: relative;
+    width: 700px;
+    height: 300px;
+    max-width: 90%;
+    background-color: white;
+    border-radius: 18px;
+    box-sizing: border-box;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+/* タイトル */
+.modal-header {
+    position: absolute;
+    top: 35px;
+    left: 35px;
+}
+
+.modal-header h2 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: bold;
+    color: #173B50;
+}
+
+/* 説明文 */
+.modal-content {
+    position: absolute;
+    top: 115px;
+    left: 35px;
+    right: 35px;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content p {
+    margin: 0;
+    width: 100%;
+    font-size: 18px;
+    line-height: 1.7;
+    color: #000;
+    text-align: left;
+}
+
+/* ボタン配置 */
+.modal-footer {
+    position: absolute;
+    right: 35px;
+    bottom: 25px;
+
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+/* キャンセルボタン */
+.modal-cancel-button {
+    width: 155px;
+    height: 55px;
+
+    background-color: #08749B;
+    color: white;
+
+    border: none;
+    border-radius: 13px;
+
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.modal-cancel-button:hover {
+    background-color: #075C7D;
+}
+
+/* 公開確定ボタン */
+.modal-confirm-button {
+    width: 185px;
+    height: 55px;
+
+    background-color: #A2D65A;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 13px;
+
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.modal-confirm-button:hover {
+    background-color: #299c0c;
+}
+
+/* スマホ対応 */
+@media screen and (max-width: 650px) {
+
+    .publish-modal {
+        width: 90%;
+        height: 280px;
+    }
+
+    .modal-header {
+        top: 25px;
+        left: 22px;
+    }
+
+    .modal-header h2 {
+        font-size: 21px;
+    }
+
+    .modal-content {
+        top: 95px;
+        left: 22px;
+        right: 22px;
+    }
+
+    .modal-content p {
+        font-size: 14px;
+    }
+
+    .modal-footer {
+        right: 20px;
+        bottom: 20px;
+        gap: 8px;
+    }
+
+    .modal-cancel-button {
+        width: 110px;
+        height: 45px;
+        font-size: 14px;
+    }
+
+    .modal-confirm-button {
+        width: 140px;
+        height: 45px;
+        font-size: 14px;
+    }
+}
+

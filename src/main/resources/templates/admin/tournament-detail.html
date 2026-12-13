@@ -177,7 +177,7 @@
                         公開済み（通知メール送信済み）
                     </div>
 
-                    <button class="publish-button" type="button">
+                    <button class="publish-button" id="openPublishModal" type="button">
                         公開する
                     </button>
 
@@ -241,6 +241,92 @@
             });
 
     }
+</script>
+
+<!-- 公開確認ポップアップ -->
+<div class="modal-overlay" id="publishModal">
+
+    <div class="publish-modal">
+
+        <!-- タイトル -->
+        <div class="modal-header">
+            <h2>この大会を公開しますか？</h2>
+        </div>
+
+        <!-- 説明文 -->
+        <div class="modal-content">
+            <p>
+                「2024年 新入生歓迎プログラミング大会」を公開します。
+                公開すると、<br>
+                メール認証が済んでいる利用者に、大会の通知メールが送信されます。
+            </p>
+        </div>
+
+        <!-- ボタン -->
+        <div class="modal-footer">
+
+            <button class="modal-cancel-button"
+                    id="closePublishModal"
+                    type="button">
+                キャンセル
+            </button>
+
+            <button class="modal-confirm-button"
+                    id="confirmPublish"
+                    type="button">
+                結果を公開する
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const modal = document.getElementById("publishModal");
+    const openButton = document.getElementById("openPublishModal");
+    const closeButton = document.getElementById("closePublishModal");
+    const confirmButton = document.getElementById("confirmPublish");
+
+    // ポップアップを開く
+    openButton.addEventListener("click", function () {
+        modal.classList.add("active");
+    });
+
+    // ポップアップを閉じる
+    function closeModal() {
+        modal.classList.remove("active");
+    }
+
+    closeButton.addEventListener("click", closeModal);
+
+    // 背景をクリックした場合も閉じる
+    modal.addEventListener("click", function (event) {
+        if (event.target === modal) {
+            closeModal();
+        }
+    });
+
+    // Escキーで閉じる
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeModal();
+        }
+    });
+
+    // 公開確定
+    confirmButton.addEventListener("click", function () {
+
+        // ここに実際の大会公開処理を接続する
+        // 例：公開用URLへのフォーム送信など
+
+    });
+
+});
 </script>
 
 </body>
