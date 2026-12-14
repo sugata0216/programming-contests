@@ -4,6 +4,8 @@ import com.example.programmingcontests.exception.Judge0UnavailableException;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -27,7 +29,9 @@ public class Judge0Client {
 
     @Autowired
     public Judge0Client(@Value("${judge0.base-url}") String baseUrl) {
-        this(RestClient.builder(), baseUrl);
+        // Judge0 1.13.1 は chunked 転送の本文を読めない（提出が0件に見える）ので、本文を溜めて Content-Length を付けて送る
+        this(RestClient.builder().requestFactory(new BufferingClientHttpRequestFactory(new JdkClientHttpRequestFactory())),
+                baseUrl);
     }
 
     // テストでは、MockRestServiceServer をつないだ builder を渡す
