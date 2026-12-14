@@ -193,6 +193,92 @@
 
     </section>
 
+    <!-- 模範解答 -->
+    <section class="form-card answer-card">
+
+        <h2 class="section-title">
+            模範解答
+            <span class="required">必須</span>
+        </h2>
+
+        <div class="answer-toolbar">
+
+            <div class="language-group">
+                <label for="languageSelect">言語（試し実行）</label>
+
+                <select id="languageSelect">
+                    <option value="java">Java</option>
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="php">PHP</option>
+                    <option value="c">C</option>
+                    <option value="cpp">C++</option>
+                    <option value="csharp">C#</option>
+                </select>
+            </div>
+
+            <button type="button" class="run-button" id="runButton">
+                試し実行
+            </button>
+
+        </div>
+
+        <!-- コード入力欄 -->
+        <textarea class="code-editor" id="sampleCode" spellcheck="false">import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        int n = sc.nextInt();
+        int ans = 0;
+
+        for (int i = 1; i &lt;= n; i++) {
+            if (i % 2 == 0) {
+                ans += i;
+            }
+        }
+        System.out.println(ans);
+    }
+}</textarea>
+
+        <!-- 実行結果 -->
+        <div class="execution-area">
+
+            <h3>
+                実行結果
+                <span class="execution-count">2 / 3 通過</span>
+            </h3>
+
+            <div class="execution-result success">
+                <span>テストケース1　正常</span>
+                <small>実行結果 0.02秒</small>
+            </div>
+
+            <div class="execution-result success">
+                <span>テストケース2　正常</span>
+                <small>実行結果 0.03秒</small>
+            </div>
+
+            <div class="execution-result error">
+                <span>テストケース3　不正解</span>
+                <small>実行結果 0.04秒</small>
+
+                <div class="error-output">
+                    <div>
+                        <label>期待出力</label>
+                        <input type="text" value="2550" readonly>
+                    </div>
+
+                    <div>
+                        <label>実際の出力</label>
+                        <input type="text" value="2500" readonly>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </section>
 
     <!-- テストケース -->
     <section class="form-card sub-card">
@@ -286,93 +372,6 @@
 
     </section>
 
-
-    <!-- 模範解答 -->
-    <section class="form-card answer-card">
-
-        <h2 class="section-title">
-            模範解答
-            <span class="required">必須</span>
-        </h2>
-
-        <div class="answer-toolbar">
-
-            <div class="language-group">
-                <label for="languageSelect">言語（試し実行）</label>
-
-                <select id="languageSelect">
-                    <option value="java">Java</option>
-                    <option value="python">Python</option>
-                    <option value="javascript">JavaScript</option>
-                    <option value="php">PHP</option>
-                    <option value="c">C</option>
-                    <option value="cpp">C++</option>
-                    <option value="csharp">C#</option>
-                </select>
-            </div>
-
-            <button type="button" class="run-button" id="runButton">
-                試し実行
-            </button>
-
-        </div>
-
-        <!-- コード入力欄 -->
-        <textarea class="code-editor" id="sampleCode" spellcheck="false">import java.util.Scanner;
-
-public class Main {
-    public static void main(String[] args) {
-        Scanner sc = new Scanner(System.in);
-        int n = sc.nextInt();
-        int ans = 0;
-
-        for (int i = 1; i &lt;= n; i++) {
-            if (i % 2 == 0) {
-                ans += i;
-            }
-        }
-        System.out.println(ans);
-    }
-}</textarea>
-
-        <!-- 実行結果 -->
-        <div class="execution-area">
-
-            <h3>
-                実行結果
-                <span class="execution-count">2 / 3 通過</span>
-            </h3>
-
-            <div class="execution-result success">
-                <span>テストケース1　正常</span>
-                <small>実行結果 0.02秒</small>
-            </div>
-
-            <div class="execution-result success">
-                <span>テストケース2　正常</span>
-                <small>実行結果 0.03秒</small>
-            </div>
-
-            <div class="execution-result error">
-                <span>テストケース3　不正解</span>
-                <small>実行結果 0.04秒</small>
-
-                <div class="error-output">
-                    <div>
-                        <label>期待出力</label>
-                        <input type="text" value="2550" readonly>
-                    </div>
-
-                    <div>
-                        <label>実際の出力</label>
-                        <input type="text" value="2500" readonly>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-    </section>
 
 
     <!-- 保存ボタン -->

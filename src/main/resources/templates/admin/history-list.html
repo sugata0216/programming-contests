@@ -1,10 +1,179 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <title>大会履歴一覧(大会運営・管理者側)</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大会履歴</title>
+  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
+  <link rel="stylesheet" href="../../static/css/admin/history-list.css">
 </head>
-<body>
+<body class="history-list-page">
+
+  <main class="history-list">
+    <h1 class="history-list__title">大会履歴</h1>
+
+    <!--
+      検索フォーム。action / method は仮。バックエンド連携時に設定する。
+      左から「キーワード欄 → 検索ボタン → 開催年」の順(画面の並びと同じ順に書く)。
+      JSを使わないので、「検索」ボタンを押したときに送信される(開催年は選んだだけでは送信されない)。
+    -->
+    <form class="history-list__search" action="#" method="get" role="search">
+      <div class="history-list__keyword">
+        <label class="history-list__visually-hidden" for="keyword">大会名で検索</label>
+        <img class="history-list__search-icon" src="../../static/images/magnifying_glass.png" alt="検索">
+        <input class="history-list__input" type="search" id="keyword" name="keyword"
+               placeholder="大会名で検索" autocomplete="off">
+      </div>
+
+      <button class="history-list__search-button" type="submit">検索</button>
+
+      <div class="history-list__year">
+        <label class="history-list__year-label" for="year">開催年</label>
+        <select class="history-list__select" id="year" name="year">
+          <option value="" selected>すべての年</option>
+          <option value="2026">2026年</option>
+          <option value="2025">2025年</option>
+          <option value="2024">2024年</option>
+          <option value="2023">2023年</option>
+        </select>
+      </div>
+    </form>
+
+    <!--
+      大会履歴の表(10件)。1行 = <tr class="history-list__row"> 1つ。
+      大会名の右に「結果 未公開」のバッジを出すときは、大会名の span の次に置く。
+        <span class="history-list__badge history-list__badge--unpublished">結果 未公開</span>
+      公開済みの大会は、バッジを置かない。
+    -->
+    <div class="history-list__table-wrap">
+      <table class="history-list__table">
+        <thead>
+          <tr>
+            <th class="history-list__th history-list__th--name" scope="col">大会名</th>
+            <th class="history-list__th history-list__th--date" scope="col">開催日時</th>
+            <th class="history-list__th history-list__th--actions" scope="col"><span class="history-list__visually-hidden">操作</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">第3回 校内プログラミング大会</span>
+              <span class="history-list__badge history-list__badge--unpublished">結果 未公開</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2026/12/05(土) 13:36</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="第3回 校内プログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2026年 秋のプログラミング大会</span>
+              <span class="history-list__badge history-list__badge--unpublished">結果 未公開</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2026/10/17(土) 09:30</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2026年 秋のプログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2026年 春のプログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2026/06/02(火) 10:30</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2026年 春のプログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2025年 冬のプログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2025/12/13(土) 10:00</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2025年 冬のプログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2025年 新入生歓迎プログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2025/07/21(月) 15:30</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2025年 新入生歓迎プログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2024年 秋のプログラミング大会 Day2</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2024/10/02(水) 10:00</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2024年 秋のプログラミング大会 Day2の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2024年 秋のプログラミング大会 Day1</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2024/10/01(火) 10:00</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2024年 秋のプログラミング大会 Day1の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2024年 景品豪華!プログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2024/08/22(木) 08:00</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2024年 景品豪華!プログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2023年 夏のプログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2023/08/05(土) 09:30</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2023年 夏のプログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+          <tr class="history-list__row">
+            <td class="history-list__cell history-list__cell--name">
+              <span class="history-list__name">2023年 春のプログラミング大会</span>
+            </td>
+            <td class="history-list__cell history-list__cell--date">2023/04/15(土) 13:00</td>
+            <td class="history-list__cell history-list__cell--actions">
+              <a class="history-list__button" href="#" aria-label="2023年 春のプログラミング大会の詳細を見る">詳細を見る</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!--
+      ページ送り(リンク先はバックエンドで設定する)。
+      現在のページのリンクに aria-current="page" を付けると、青い四角で強調される。
+      ・「最後へ」: 最後のページへ移動する。最後のページでは置かない。
+      ・「最初へ」: 最初のページへ移動する。1ページ目では置かず、2ページ目以降は先頭(左端)に置く。
+        2ページ目のとき(例):
+          <li><a class="history-list__page history-list__page--edge" href="#">最初へ</a></li>
+          <li><a class="history-list__page" href="#">1</a></li>
+          <li><a class="history-list__page" href="#" aria-current="page">2</a></li>
+          <li><a class="history-list__page" href="#">3</a></li>
+          <li class="history-list__ellipsis" aria-hidden="true">…</li>
+          <li><a class="history-list__page history-list__page--edge" href="#">最後へ</a></li>
+    -->
+    <nav class="history-list__pagination" aria-label="ページ送り">
+      <ul class="history-list__pages">
+        <li><a class="history-list__page" href="#" aria-current="page">1</a></li>
+        <li><a class="history-list__page" href="#">2</a></li>
+        <li><a class="history-list__page" href="#">3</a></li>
+        <li class="history-list__ellipsis" aria-hidden="true">…</li>
+        <li><a class="history-list__page history-list__page--edge" href="#">最後へ</a></li>
+      </ul>
+    </nav>
+  </main>
 
 </body>
 </html>
