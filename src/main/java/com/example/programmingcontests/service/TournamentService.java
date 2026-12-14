@@ -7,6 +7,7 @@ import com.example.programmingcontests.exception.DuplicateTournamentUrlException
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
+import com.example.programmingcontests.exception.TournamentNotPublishableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
@@ -153,6 +154,32 @@ public class TournamentService {
         }
         tournamentRepository.deleteQuestionList(id);
         insertQuestionList(id, questionIds);
+    }
+
+    // 下書きの大会を、開始日時と出題する問題を確かめてから公開する。確認から更新まで大会の行をロックする
+    @Transactional
+    public void publishTournament(int id) {
+        Tournament tournament = tournamentRepository.selectTournamentByIdForUpdate(id);
+        if (tournament == null) {
+            throw new TournamentNotFoundException("大会が見つかりません");
+        }
+        if (!isDraft(tournament)) {
+            throw new TournamentNotPublishableException("公開できるのは下書きの大会だけです");
+        }
+        if (!tournament.getDate().isAfter(OffsetDateTime.now(ZONE))) {
+            throw new TournamentNotPublishableException(
+                    "開始日時を過ぎた大会は公開できません。開始日時を変えてから公開してください");
+        }
+        if (tournamentRepository.selectQuestionIdsByTournamentId(id).isEmpty()) {
+            throw new TournamentNotPublishableException("出題する問題がない大会は公開できません");
+        }
+        if (tournamentRepository.existsUnusableQuestion(id)) {
+            throw new TournamentNotPublishableException("出題する問題に、承認されていないか削除された問題があります");
+        }
+        if (tournamentRepository.publishDraftTournament(id) == 0) {
+            // ロックしているので通常は起きないが、確認のあとに公開・削除された場合
+            throw new TournamentNotPublishableException("公開できるのは下書きの大会だけです");
+        }
     }
 
     // 大会がなければ TournamentNotFoundException、下書きでなければ TournamentNotEditableException

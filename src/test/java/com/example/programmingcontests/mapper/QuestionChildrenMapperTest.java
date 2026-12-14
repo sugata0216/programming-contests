@@ -3,6 +3,7 @@ package com.example.programmingcontests.mapper;
 import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Section;
 import com.example.programmingcontests.entity.Testcase;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
@@ -111,5 +112,36 @@ class QuestionChildrenMapperTest {
         assertEquals(userId, row.get("created_user_id"));
         assertNotNull(row.get("created_at"));
         assertNull(row.get("updated_user_id"));
+    }
+
+    @Test
+    void 問題ごとに取得し削除できる() {
+        jdbcTemplate.update("INSERT INTO sections (question_id, name, content, display_order) VALUES (?, 'b', 'B', 2), (?, 'a', 'A', 1)",
+                questionId, questionId);
+        jdbcTemplate.update("INSERT INTO testcases (question_id, stdin, expected_output, is_sample, display_order)"
+                + " VALUES (?, '2', 'out2', false, 2), (?, NULL, 'out1', true, 1)", questionId, questionId);
+        jdbcTemplate.update("INSERT INTO model_answers (question_id, language_id, answer, created_user_id) VALUES (?, ?, 'code', ?)",
+                questionId, languageId, userId);
+
+        List<Section> sections = sectionMapper.getSectionsByQuestionId(questionId);
+        assertEquals(List.of("a", "b"), sections.stream().map(Section::getName).toList());
+        assertEquals("A", sections.get(0).getContent());
+        List<Testcase> testcases = testcaseMapper.getTestcasesByQuestionId(questionId);
+        assertEquals(List.of("out1", "out2"), testcases.stream().map(Testcase::getExpectedOutput).toList());
+        assertNull(testcases.get(0).getStdin());
+        assertTrue(testcases.get(0).isSample());
+        assertFalse(testcases.get(1).isSample());
+        List<ModelAnswer> modelAnswers = modelAnswerMapper.getModelAnswersByQuestionId(questionId);
+        assertEquals(1, modelAnswers.size());
+        assertEquals(languageId, modelAnswers.get(0).getLanguageId());
+        assertEquals("code", modelAnswers.get(0).getAnswer());
+
+        sectionMapper.deleteSectionsByQuestionId(questionId);
+        testcaseMapper.deleteTestcasesByQuestionId(questionId);
+        modelAnswerMapper.deleteModelAnswersByQuestionId(questionId);
+
+        assertTrue(sectionMapper.getSectionsByQuestionId(questionId).isEmpty());
+        assertTrue(testcaseMapper.getTestcasesByQuestionId(questionId).isEmpty());
+        assertTrue(modelAnswerMapper.getModelAnswersByQuestionId(questionId).isEmpty());
     }
 }

@@ -78,6 +78,13 @@ public class AdminTournamentController {
         return "redirect:/admin/tournaments";
     }
 
+    @PostMapping("/{id}/publish")
+    public String publish(@PathVariable int id, RedirectAttributes redirectAttributes) {
+        tournamentService.publishTournament(id);
+        redirectAttributes.addFlashAttribute("successMessage", "大会を公開しました");
+        return "redirect:/admin/tournaments";
+    }
+
     @GetMapping("/{id}/participants")
     public String participants(@PathVariable int id, @RequestParam(defaultValue = "1") int page,
                                @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {

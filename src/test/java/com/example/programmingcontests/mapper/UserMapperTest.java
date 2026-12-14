@@ -113,4 +113,13 @@ class UserMapperTest {
         assertEquals("newhash", userMapper.getUserByMail("user@example.com").getPassword());
         assertEquals("x", userMapper.getUserByMail("admin@example.com").getPassword());
     }
+
+    @Test
+    void 管理者のメールアドレスだけをid順に返す() {
+        // setUp の admin@example.com は is_active = false の管理者
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_admin) VALUES ('admin2@example.com', 'admin2', 'x', true)");
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer) VALUES ('organizer@example.com', 'organizer', 'x', true)");
+
+        assertEquals(List.of("admin@example.com", "admin2@example.com"), userMapper.getAdminMails());
+    }
 }

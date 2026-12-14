@@ -14,6 +14,10 @@ public interface UserMapper {
     @Select("SELECT id, mail, name, password, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users WHERE mail = #{mail}")
     User getUserByMail(String mail);
 
+    // 管理者全員のメールアドレス(id の順)。is_active が false でもログインできるので絞らない
+    @Select("SELECT mail FROM users WHERE is_admin = true ORDER BY id")
+    List<String> getAdminMails();
+
     @Update("UPDATE users SET is_admin = #{isAdmin}, is_organizer = #{isOrganizer} WHERE id = #{id}")
     int updateRole(User user);
 

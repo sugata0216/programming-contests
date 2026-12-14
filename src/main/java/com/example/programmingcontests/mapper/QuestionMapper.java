@@ -84,4 +84,32 @@ public interface QuestionMapper {
             + " WHERE rq.question_id = #{id}"
             + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
     int markQuestionAsRequested(@Param("id") int id, @Param("userId") int userId);
+
+    // リクエストで許可された問題を承認済みにする。承認は内容の編集ではないので、updated_at などは変えない
+    @Update("UPDATE questions SET is_approved = true"
+            + " WHERE id IN (SELECT question_id FROM request_questions"
+            + " WHERE request_id = #{requestId} AND question_status = 'approved')")
+    int approveRequestedQuestions(int requestId);
+
+    // 編集の画面用。全カラムを取る。論理削除済みも返す。なければ null
+    @Select("SELECT * FROM questions WHERE id = #{id}")
+    Question getQuestionById(int id);
+
+    // 編集のとき、自分以外に同じ名前の問題があるか。論理削除済みも数える
+    @Select("SELECT EXISTS (SELECT 1 FROM questions WHERE name = #{name} AND id <> #{id})")
+    boolean existsOtherQuestionByName(@Param("name") String name, @Param("id") int id);
+
+    // 開催中・終了した大会の出題に入っているか。採点結果がテストケースを参照するので、削除済みの大会も含める
+    @Select("SELECT EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id WHERE ql.question_id = #{questionId} AND t.status IN ('ongoing', 'after'))")
+    boolean isQuestionInStartedTournament(int questionId);
+
+    // 問題の内容を更新し、更新件数を返す。状態(is_draft・is_approved)は変えない。
+    // 承認済みは管理者(admin = true)だけ、未承認は作成者本人だけが更新でき、開催中・終了した大会の問題は更新しない
+    @Update("UPDATE questions SET name = #{q.name}, difficulty = #{q.difficulty}, notes = #{q.notes},"
+            + " statement = #{q.statement}, explanation_input = #{q.explanationInput}, explanation_output = #{q.explanationOutput},"
+            + " updated_at = current_timestamp, updated_user_id = #{q.updatedUserId}"
+            + " WHERE id = #{q.id} AND is_deleted = false"
+            + " AND ((is_approved = true AND #{admin} = true) OR (is_approved = false AND created_user_id = #{q.updatedUserId}))"
+            + " AND NOT EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id WHERE ql.question_id = #{q.id} AND t.status IN ('ongoing', 'after'))")
+    int updateQuestion(@Param("q") Question question, @Param("admin") boolean admin);
 }

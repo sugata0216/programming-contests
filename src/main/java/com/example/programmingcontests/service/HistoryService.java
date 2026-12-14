@@ -1,15 +1,24 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.RankingDto;
+import com.example.programmingcontests.dto.TournamentHistoryDetailDto;
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentQuestionDto;
+import com.example.programmingcontests.exception.TournamentHistoryNotFoundException;
 import com.example.programmingcontests.repository.TournamentRepository;
+import com.example.programmingcontests.viewmodel.RankingViewModel;
+import com.example.programmingcontests.viewmodel.TournamentHistoryDetailViewModel;
 import com.example.programmingcontests.viewmodel.TournamentHistoryViewModel;
+import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -24,6 +33,15 @@ public class HistoryService {
     /** 画面に出す開催日の形式。例「2026年8月3日(月)」 */
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy年M月d日(E)", Locale.JAPANESE);
+    /** 詳細の開催日時の形式。例「2024/07/21(日) 13:00」 */
+    private static final DateTimeFormatter DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd(E) HH:mm", Locale.JAPANESE);
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    /** 難易度の名前と、画面で色を付けるクラス(history-detail.css) */
+    private static final Map<String, String> DIFFICULTY_CLASSES = Map.of(
+            "初級", "beginner", "中級", "intermediate", "上級", "advanced", "超級", "expert");
+    private static final List<String> TOP_ITEM_CLASSES = List.of("rank-first", "rank-second", "rank-third");
+    private static final List<String> TOP_NUMBER_CLASSES = List.of("first", "second", "third");
 
     private final TournamentRepository tournamentRepository;
 
@@ -73,6 +91,62 @@ public class HistoryService {
         return dtos.stream()
                 .map(HistoryService::toViewModel)
                 .toList();
+    }
+
+    /**
+     * 大会履歴詳細(運営側)の画面に渡す値を作る。終了した公開済みの大会でなければ例外を投げる。
+     * 順位は rankings の確定した値を使い、公開前のものも含める。
+     */
+    public TournamentHistoryDetailViewModel getDetail(String url) {
+        TournamentHistoryDetailDto dto = tournamentRepository.findHistoryDetail(url);
+        if (dto == null) {
+            throw new TournamentHistoryNotFoundException("大会が見つかりません。");
+        }
+        List<RankingDto> rankings = tournamentRepository.findTopRankings(dto.getId());
+        List<TournamentQuestionDto> questions = tournamentRepository.findTournamentQuestions(dto.getId());
+
+        TournamentHistoryDetailViewModel viewModel = new TournamentHistoryDetailViewModel();
+        viewModel.setName(dto.getName());
+        viewModel.setDateText(dateText(dto.getStartAt(), dto.getTimeLimit()));
+        viewModel.setParticipantCount(dto.getParticipantCount());
+        viewModel.setResultPublished(dto.isResultPublished());
+        viewModel.setRankings(rankings.stream().map(HistoryService::toViewModel).toList());
+        viewModel.setQuestions(IntStream.range(0, questions.size())
+                .mapToObj(i -> toViewModel(i + 1, questions.get(i)))
+                .toList());
+        return viewModel;
+    }
+
+    /** 開催日時を日本時間で「開始～終了」にする。終了の日付が違えば、終了にも日付を付ける */
+    static String dateText(OffsetDateTime startAt, int timeLimit) {
+        ZonedDateTime start = startAt.atZoneSameInstant(JST);
+        ZonedDateTime end = start.plusMinutes(timeLimit);
+        String endText = end.toLocalDate().equals(start.toLocalDate())
+                ? end.format(TIME_FORMAT)
+                : end.format(DATE_TIME_FORMAT);
+        return start.format(DATE_TIME_FORMAT) + "～" + endText;
+    }
+
+    static RankingViewModel toViewModel(RankingDto dto) {
+        int rank = dto.getRank();
+        boolean top = rank <= TOP_ITEM_CLASSES.size();
+        RankingViewModel viewModel = new RankingViewModel();
+        viewModel.setRank(rank);
+        viewModel.setUserName(dto.getUserName());
+        viewModel.setScoreText(String.format("%,d", dto.getScore()));
+        viewModel.setItemClass(top ? TOP_ITEM_CLASSES.get(rank - 1) : "");
+        viewModel.setNumberClass(top ? TOP_NUMBER_CLASSES.get(rank - 1) : "");
+        viewModel.setCrown(rank == 1);
+        return viewModel;
+    }
+
+    static TournamentQuestionViewModel toViewModel(int number, TournamentQuestionDto dto) {
+        TournamentQuestionViewModel viewModel = new TournamentQuestionViewModel();
+        viewModel.setNumber(number);
+        viewModel.setName(dto.getName());
+        viewModel.setDifficultyName(dto.getDifficultyName());
+        viewModel.setDifficultyClass(DIFFICULTY_CLASSES.getOrDefault(dto.getDifficultyName(), ""));
+        return viewModel;
     }
 
     /** DTO → ViewModel の詰め替え。このとき、開催日を日本時間で整形する */

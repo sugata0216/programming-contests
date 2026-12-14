@@ -5,9 +5,11 @@ import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.QuestionImage;
 import com.example.programmingcontests.entity.Section;
 import com.example.programmingcontests.entity.Testcase;
+import com.example.programmingcontests.exception.InvalidQuestionEditInputException;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
+import com.example.programmingcontests.exception.QuestionEditNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
@@ -101,12 +103,115 @@ public class QuestionService {
         List<TestcaseForm> testcases = nonEmptyTestcases(form.getTestcases());
         List<ModelAnswerForm> modelAnswers = nonEmptyModelAnswers(form.getModelAnswers());
 
-        validateQuestion(form);
+        validateQuestion(form, null);
         validateSections(sections);
         validateTestcases(testcases);
         validateModelAnswers(modelAnswers);
-        List<ImageData> images = validateImages(form.getImages());
+        List<ImageData> images = validateImages(form.getImages(), 0);
 
+        Question question = toQuestion(form);
+        question.setCreatedUserId(loginUser.getId());
+        questionRepository.insertQuestion(question);
+        int questionId = question.getId();
+
+        insertChildren(questionId, sections, testcases, modelAnswers, loginUser);
+        saveImages(images, questionId, loginUser);
+        return questionId;
+    }
+
+    // 編集の画面に出す、今の値を入れたフォームを返す。画像は今あるものを残すので、フォームには入れない
+    public QuestionForm getQuestionForm(int id, LoginUserDetails loginUser) {
+        Question question = questionRepository.getQuestionById(id);
+        checkEditable(question, loginUser);
+
+        QuestionForm form = new QuestionForm();
+        form.setName(question.getName());
+        form.setDifficulty(question.getDifficulty());
+        form.setNotes(question.getNotes());
+        form.setStatement(question.getStatement());
+        form.setExplanationInput(question.getExplanationInput());
+        form.setExplanationOutput(question.getExplanationOutput());
+        for (Section section : sectionRepository.getSectionsByQuestionId(id)) {
+            SectionForm sectionForm = new SectionForm();
+            sectionForm.setName(section.getName());
+            sectionForm.setContent(section.getContent());
+            form.getSections().add(sectionForm);
+        }
+        for (Testcase testcase : testcaseRepository.getTestcasesByQuestionId(id)) {
+            TestcaseForm testcaseForm = new TestcaseForm();
+            testcaseForm.setStdin(testcase.getStdin());
+            testcaseForm.setExpectedOutput(testcase.getExpectedOutput());
+            testcaseForm.setSample(testcase.isSample());
+            form.getTestcases().add(testcaseForm);
+        }
+        for (ModelAnswer modelAnswer : modelAnswerRepository.getModelAnswersByQuestionId(id)) {
+            ModelAnswerForm modelAnswerForm = new ModelAnswerForm();
+            modelAnswerForm.setLanguageId(modelAnswer.getLanguageId());
+            modelAnswerForm.setAnswer(modelAnswer.getAnswer());
+            form.getModelAnswers().add(modelAnswerForm);
+        }
+        return form;
+    }
+
+    // 権限を確かめてから入力をチェックし、問題を更新して、セクション・テストケース・模範解答を入れ直す。
+    // 画像は今あるものを残し、選んだものを足す。問題の状態（下書き・承認済みなど）は変えない
+    @Transactional
+    public void updateQuestion(int id, QuestionForm form, LoginUserDetails loginUser) {
+        checkEditable(questionRepository.getQuestionByIdForUpdate(id), loginUser);
+
+        List<SectionForm> sections = nonEmptySections(form.getSections());
+        List<TestcaseForm> testcases = nonEmptyTestcases(form.getTestcases());
+        List<ModelAnswerForm> modelAnswers = nonEmptyModelAnswers(form.getModelAnswers());
+        int existingImageCount = questionImageRepository.countQuestionImagesByQuestionId(id);
+        List<ImageData> images;
+        try {
+            validateQuestion(form, id);
+            validateSections(sections);
+            validateTestcases(testcases);
+            validateModelAnswers(modelAnswers);
+            images = validateImages(form.getImages(), existingImageCount);
+        } catch (InvalidQuestionInputException e) {
+            // 登録の画面ではなく編集の画面へ戻すため、問題の id を持つ例外にする
+            throw new InvalidQuestionEditInputException(id, e.getMessage());
+        }
+
+        Question question = toQuestion(form);
+        question.setId(id);
+        question.setUpdatedUserId(loginUser.getId());
+        if (questionRepository.updateQuestion(question, isAdmin(loginUser)) == 0) {
+            // 確認の後で状態が変わったとき（大会が始まったなど）。当てはまる例外を投げるために確認をやり直す
+            checkEditable(questionRepository.getQuestionByIdForUpdate(id), loginUser);
+            throw new IllegalStateException("問題を更新できませんでした: " + id);
+        }
+
+        sectionRepository.deleteSectionsByQuestionId(id);
+        testcaseRepository.deleteTestcasesByQuestionId(id);
+        modelAnswerRepository.deleteModelAnswersByQuestionId(id);
+        insertChildren(id, sections, testcases, modelAnswers, loginUser);
+        saveImages(images, id, loginUser);
+    }
+
+    // 見つからない → 権限（承認済みは管理者だけ、未承認は作成者だけ）→ 開催中・終了した大会で出題したか、の順に調べる
+    private void checkEditable(Question question, LoginUserDetails loginUser) {
+        if (question == null || question.isDeleted()) {
+            throw new QuestionNotFoundException("問題が見つかりません");
+        }
+        boolean allowed = question.isApproved()
+                ? isAdmin(loginUser)
+                : question.getCreatedUserId() == loginUser.getId();
+        if (!allowed) {
+            throw new QuestionEditNotAllowedException("この問題を編集する権限がありません");
+        }
+        if (questionRepository.isQuestionInStartedTournament(question.getId())) {
+            throw new QuestionEditNotAllowedException("開催中または終了した大会で出題した問題は編集できません");
+        }
+    }
+
+    private boolean isAdmin(LoginUserDetails loginUser) {
+        return loginUser.getRole().equals("ADMIN");
+    }
+
+    private Question toQuestion(QuestionForm form) {
         Question question = new Question();
         question.setName(form.getName());
         question.setDifficulty(form.getDifficulty());
@@ -114,10 +219,11 @@ public class QuestionService {
         question.setStatement(form.getStatement());
         question.setExplanationInput(form.getExplanationInput());
         question.setExplanationOutput(form.getExplanationOutput());
-        question.setCreatedUserId(loginUser.getId());
-        questionRepository.insertQuestion(question);
-        int questionId = question.getId();
+        return question;
+    }
 
+    private void insertChildren(int questionId, List<SectionForm> sections, List<TestcaseForm> testcases,
+                                List<ModelAnswerForm> modelAnswers, LoginUserDetails loginUser) {
         int order = 1;
         for (SectionForm sectionForm : sections) {
             Section section = new Section();
@@ -148,9 +254,6 @@ public class QuestionService {
             modelAnswer.setCreatedUserId(loginUser.getId());
             modelAnswerRepository.insertModelAnswer(modelAnswer);
         }
-
-        saveImages(images, questionId, loginUser);
-        return questionId;
     }
 
     // 問題を論理削除する。確認のあと、承認済みか未承認かに合わせた更新を、操作した人の id で発行する
@@ -252,14 +355,18 @@ public class QuestionService {
         }
     }
 
-    private void validateQuestion(QuestionForm form) {
+    // editingId は編集中の問題の id。登録では null。編集では、自分以外に同じ名前の問題があるかを調べる
+    private void validateQuestion(QuestionForm form, Integer editingId) {
         if (isBlank(form.getName())) {
             throw new InvalidQuestionInputException("問題名を入力してください");
         }
         if (length(form.getName()) > NAME_MAX_LENGTH) {
             throw new InvalidQuestionInputException("問題名は" + NAME_MAX_LENGTH + "文字以内で入力してください");
         }
-        if (questionRepository.existsQuestionByName(form.getName())) {
+        boolean duplicated = editingId == null
+                ? questionRepository.existsQuestionByName(form.getName())
+                : questionRepository.existsOtherQuestionByName(form.getName(), editingId);
+        if (duplicated) {
             throw new InvalidQuestionInputException("この問題名はすでに使われています");
         }
         if (form.getDifficulty() == null) {
@@ -323,11 +430,12 @@ public class QuestionService {
         }
     }
 
-    private List<ImageData> validateImages(List<MultipartFile> files) {
+    // existingCount は問題にすでにある画像の枚数。登録では 0
+    private List<ImageData> validateImages(List<MultipartFile> files, int existingCount) {
         List<MultipartFile> given = files.stream()
                 .filter(file -> file != null && !file.isEmpty())
                 .toList();
-        if (given.size() > IMAGE_MAX_COUNT) {
+        if (existingCount + given.size() > IMAGE_MAX_COUNT) {
             throw new InvalidQuestionInputException("画像は" + IMAGE_MAX_COUNT + "枚まで登録できます");
         }
         List<ImageData> images = new ArrayList<>();

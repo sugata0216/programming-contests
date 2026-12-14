@@ -1,6 +1,9 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.RankingDto;
+import com.example.programmingcontests.dto.TournamentHistoryDetailDto;
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentQuestionDto;
 import com.example.programmingcontests.dto.TournamentListDto;
 import com.example.programmingcontests.entity.Tournament;
 import java.time.OffsetDateTime;
@@ -43,6 +46,57 @@ public interface TournamentMapper {
     List<TournamentHistoryDto> selectHistory(@Param("from") OffsetDateTime from,
                                              @Param("to") OffsetDateTime to,
                                              @Param("keyword") String keyword);
+
+    /**
+     * 大会履歴詳細(運営側)用。一覧(selectHistory)と同じ条件の大会だけを返し、なければ null。
+     * participant_count は entry_users の件数、result_published は一覧と同じ決め方。
+     */
+    @Select("""
+            SELECT t.id,
+                   t.name,
+                   t.date AS start_at,
+                   t.time_limit,
+                   (SELECT count(*) FROM entry_users e WHERE e.tournament_id = t.id) AS participant_count,
+                   EXISTS (SELECT 1 FROM rankings r
+                           WHERE r.tournament_id = t.id
+                             AND r.is_published = true) AS result_published
+            FROM tournaments t
+            WHERE t.url = #{url}
+              AND t.is_published = true
+              AND t.is_deleted = false
+              AND t.status = 'after'
+            """)
+    TournamentHistoryDetailDto selectHistoryDetail(String url);
+
+    /**
+     * 大会の順位のうち、10位以内の行をすべて返す(10位が同点なら11行以上になる)。
+     * 同点は同じ順位にし、次の順位は飛ばす(RANK)。同点の中はユーザー名の順。
+     * 運営が公開前に確かめる画面で使うので、rankings.is_published では絞らない。
+     */
+    @Select("""
+            SELECT ranked.rank, ranked.user_name, ranked.score
+            FROM (SELECT RANK() OVER (ORDER BY r.score DESC) AS rank,
+                         u.name AS user_name,
+                         r.score,
+                         r.user_id
+                  FROM rankings r
+                  JOIN users u ON u.id = r.user_id
+                  WHERE r.tournament_id = #{tournamentId}) ranked
+            WHERE ranked.rank <= 10
+            ORDER BY ranked.rank, ranked.user_name, ranked.user_id
+            """)
+    List<RankingDto> selectTopRankings(int tournamentId);
+
+    /** 大会で出題した問題を、出題順に難易度の名前付きで返す */
+    @Select("""
+            SELECT ql.question_order, q.name, d.name AS difficulty_name
+            FROM question_list ql
+            JOIN questions q ON q.id = ql.question_id
+            JOIN difficulty d ON d.id = q.difficulty
+            WHERE ql.tournament_id = #{tournamentId}
+            ORDER BY ql.question_order
+            """)
+    List<TournamentQuestionDto> selectTournamentQuestions(int tournamentId);
 
     /**
      * TOPページ(大会一覧)用。公開済みで、開催予定(before)か開催中(ongoing)の大会を返す。
@@ -101,6 +155,20 @@ public interface TournamentMapper {
             + " updated_at = current_timestamp"
             + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
     int updateDraftTournament(Tournament tournament);
+
+    // 公開の確認から更新までのあいだ、大会の行をロックする。削除済みなら null
+    @Select("SELECT * FROM tournaments WHERE id = #{id} AND is_deleted = false FOR UPDATE")
+    Tournament selectTournamentByIdForUpdate(int id);
+
+    // 出題する問題に、承認されていないか削除された問題があるか
+    @Select("SELECT EXISTS (SELECT 1 FROM question_list ql JOIN questions q ON q.id = ql.question_id"
+            + " WHERE ql.tournament_id = #{tournamentId} AND (q.is_approved = false OR q.is_deleted = true))")
+    boolean existsUnusableQuestion(int tournamentId);
+
+    // 下書き(未公開かつ開催前で、削除されていない)のときだけ公開する。更新した件数を返す
+    @Update("UPDATE tournaments SET is_published = true, updated_at = current_timestamp"
+            + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
+    int publishDraftTournament(int id);
 
     @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
     void deleteQuestionList(int tournamentId);

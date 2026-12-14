@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
@@ -9,28 +10,40 @@ import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
+import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.util.RequestMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class RequestService {
     private final RequestRepository requestRepository;
     private final QuestionRepository questionRepository;
+    private final RequestMailSender requestMailSender;
+    private final UserRepository userRepository;
 
-    public RequestService(RequestRepository requestRepository, QuestionRepository questionRepository) {
+    public RequestService(RequestRepository requestRepository, QuestionRepository questionRepository,
+                          RequestMailSender requestMailSender, UserRepository userRepository) {
         this.requestRepository = requestRepository;
         this.questionRepository = questionRepository;
+        this.requestMailSender = requestMailSender;
+        this.userRepository = userRepository;
     }
 
-    // 選んだ問題を1件のチェックリクエストとして送る。送れない問題が1つでもあれば、全体を送らない
+    // 選んだ問題を1件のチェックリクエストとして送り、管理者にメールで知らせる。送れない問題が1つでもあれば、全体を送らない。
+    // メールを送れなければ例外をそのまま投げ、保存も取り消す(送り直せるようにするため)
     @Transactional
     public void createRequest(QuestionRequestForm form, LoginUserDetails loginUser) {
         if (loginUser.getRole().equals("ADMIN")) {
@@ -44,8 +57,9 @@ public class RequestService {
             throw new InvalidQuestionRequestInputException("説明を入力してください");
         }
 
+        List<String> questionNames = new ArrayList<>();
         for (int questionId : questionIds) {
-            checkRequestable(questionId, loginUser);
+            questionNames.add(checkRequestable(questionId, loginUser).getName());
         }
         for (int questionId : questionIds) {
             if (questionRepository.markQuestionAsRequested(questionId, loginUser.getId()) == 0) {
@@ -60,6 +74,11 @@ public class RequestService {
         requestRepository.insertRequest(request);
         for (int questionId : questionIds) {
             requestRepository.insertRequestQuestion(request.getId(), questionId);
+        }
+
+        List<String> adminMails = userRepository.getAdminMails();
+        if (!adminMails.isEmpty()) {
+            requestMailSender.sendRequestNotice(adminMails, loginUser.getName(), form.getDescription(), questionNames);
         }
     }
 
@@ -97,6 +116,41 @@ public class RequestService {
         }
     }
 
+    // 判断の結果を送信する。リクエストを送信済みにし、許可した問題を承認済みにして、問題の作成者にメールで知らせる。
+    // メールは DB の更新の後に送り、失敗したら全体をロールバックする（未送信のまま残るので、送り直せる）
+    @Transactional
+    public void sendReviewResult(int requestId, LoginUserDetails loginUser) {
+        if (!loginUser.getRole().equals("ADMIN")) {
+            throw new QuestionReviewNotAllowedException("結果の送信は管理者だけが行えます");
+        }
+        // 確認の後で判断が変わったり、二重に送信されたりしないように、リクエストの行をロックしてから調べる
+        Request request = requestRepository.getRequestByIdForUpdate(requestId);
+        if (request == null) {
+            throw new RequestQuestionNotFoundException("リクエストが見つかりません");
+        }
+        if (request.getReviewedAt() != null) {
+            throw new QuestionReviewNotAllowedException("結果を送信済みです");
+        }
+        if (requestRepository.countUnreviewedRequestQuestions(requestId) > 0) {
+            throw new UnreviewedQuestionRemainingException("まだ判断していない問題があります");
+        }
+
+        if (requestRepository.updateRequestReviewed(requestId, loginUser.getId()) == 0) {
+            // リクエストの行をロックしているので、通常は起きない
+            throw new QuestionReviewNotAllowedException("結果を送信済みです");
+        }
+        questionRepository.approveRequestedQuestions(requestId);
+
+        // 作成者ごとに、その人の問題の結果だけを1通にまとめる（並びはリクエストに追加した順）
+        Map<String, List<ReviewResultDto>> resultsByCreator = new LinkedHashMap<>();
+        for (ReviewResultDto result : requestRepository.getReviewResults(requestId)) {
+            resultsByCreator.computeIfAbsent(result.getCreatorMail(), mail -> new ArrayList<>()).add(result);
+        }
+        for (Map.Entry<String, List<ReviewResultDto>> entry : resultsByCreator.entrySet()) {
+            requestMailSender.sendReviewResult(entry.getKey(), request.getDescription(), entry.getValue());
+        }
+    }
+
     // 空と重複を除く。同時に送られてもデッドロックしないように、ロックする順番を id の昇順にそろえる
     private List<Integer> normalizeQuestionIds(List<Integer> questionIds) {
         if (questionIds == null) {
@@ -105,8 +159,8 @@ public class RequestService {
         return questionIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
     }
 
-    // 問題の行をロックし、見つからない → 作成者でない → 承認済み → 承認待ち の順に調べる
-    private void checkRequestable(int id, LoginUserDetails loginUser) {
+    // 問題の行をロックし、見つからない → 作成者でない → 承認済み → 承認待ち の順に調べる。送れるなら読んだ問題を返す
+    private Question checkRequestable(int id, LoginUserDetails loginUser) {
         Question question = questionRepository.getQuestionByIdForUpdate(id);
         if (question == null || question.isDeleted()) {
             throw new QuestionNotFoundException("問題が見つかりません");
@@ -120,5 +174,6 @@ public class RequestService {
         if (questionRepository.isQuestionAwaitingReview(id)) {
             throw new QuestionAwaitingReviewException("「" + question.getName() + "」は承認待ちのため、リクエストできません");
         }
+        return question;
     }
 }

@@ -1,13 +1,18 @@
 package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.exception.TournamentHistoryNotFoundException;
+import com.example.programmingcontests.exception.handler.TournamentHistoryNotFoundExceptionHandler;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.service.HistoryService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.RankingViewModel;
+import com.example.programmingcontests.viewmodel.TournamentHistoryDetailViewModel;
 import com.example.programmingcontests.viewmodel.TournamentHistoryViewModel;
+import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -25,13 +32,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 @WebMvcTest(controllers = AdminHistoryController.class)
-@Import({SecurityConfig.class, LoginUserDetailsService.class})
+@Import({SecurityConfig.class, LoginUserDetailsService.class, TournamentHistoryNotFoundExceptionHandler.class})
 class AdminHistoryControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -173,5 +182,112 @@ class AdminHistoryControllerTest {
 
         verify(historyService).parseSelectableYear("abc");
         verify(historyService).search("", null);
+    }
+
+    private static TournamentHistoryDetailViewModel detail(List<RankingViewModel> rankings, boolean published) {
+        TournamentHistoryDetailViewModel detail = new TournamentHistoryDetailViewModel();
+        detail.setName("春の大会");
+        detail.setDateText("2024/07/21(日) 13:00～15:30");
+        detail.setParticipantCount(38);
+        detail.setResultPublished(published);
+        detail.setRankings(rankings);
+        TournamentQuestionViewModel question = new TournamentQuestionViewModel();
+        question.setNumber(1);
+        question.setName("FizzBuzz");
+        question.setDifficultyName("初級");
+        question.setDifficultyClass("beginner");
+        detail.setQuestions(List.of(question));
+        return detail;
+    }
+
+    private static RankingViewModel first() {
+        RankingViewModel ranking = new RankingViewModel();
+        ranking.setRank(1);
+        ranking.setUserName("ディオ");
+        ranking.setScoreText("1,400");
+        ranking.setItemClass("rank-first");
+        ranking.setNumberClass("first");
+        ranking.setCrown(true);
+        return ranking;
+    }
+
+    @Test
+    void 詳細を表示する() throws Exception {
+        LoginUserDetails organizer = organizer();
+        UserViewModel loginUser = new UserViewModel();
+        TournamentHistoryDetailViewModel detail = detail(List.of(first()), false);
+        when(userService.toViewModel(organizer)).thenReturn(loginUser);
+        when(historyService.getDetail("spring")).thenReturn(detail);
+
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/history-detail"))
+                .andExpect(model().attribute("loginUser", loginUser))
+                .andExpect(model().attribute("detail", detail))
+                .andExpect(content().string(containsString("春の大会")))
+                .andExpect(content().string(containsString("2024/07/21(日) 13:00～15:30")))
+                .andExpect(content().string(containsString("参加者 38人")))
+                .andExpect(content().string(containsString("ディオ")))
+                .andExpect(content().string(containsString("1,400")))
+                .andExpect(content().string(containsString("全1問")))
+                .andExpect(content().string(containsString("FizzBuzz")))
+                .andExpect(content().string(containsString("結果 未公開")))
+                .andExpect(content().string(containsString("この大会の結果はまだ公開されていません")));
+    }
+
+    @Test
+    void 公開済みならお知らせを出さない() throws Exception {
+        when(historyService.getDetail("spring")).thenReturn(detail(List.of(first()), true));
+
+        mockMvc.perform(get("/admin/history/spring").with(user(admin())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("結果 公開済み")))
+                .andExpect(content().string(not(containsString("この大会の結果はまだ公開されていません"))));
+    }
+
+    @Test
+    void 順位がなければまだ順位はありませんと出す() throws Exception {
+        when(historyService.getDetail("spring")).thenReturn(detail(List.of(), false));
+
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("まだ順位はありません。")));
+    }
+
+    @Test
+    void 大会がなければ一覧へ戻す() throws Exception {
+        when(historyService.getDetail("none")).thenThrow(new TournamentHistoryNotFoundException("大会が見つかりません。"));
+
+        mockMvc.perform(get("/admin/history/none").with(user(organizer())))
+                .andExpect(redirectedUrl("/admin/history"))
+                .andExpect(flash().attribute("errorMessage", "大会が見つかりません。"));
+    }
+
+    @Test
+    void 利用者は詳細を開けない() throws Exception {
+        mockMvc.perform(get("/admin/history/spring").with(user(loginUser(false, false))))
+                .andExpect(status().isForbidden());
+
+        verify(historyService, never()).getDetail(any());
+    }
+
+    @Test
+    void 一覧に詳細へのリンクと文言を出す() throws Exception {
+        TournamentHistoryViewModel tournament = new TournamentHistoryViewModel();
+        tournament.setName("春の大会");
+        tournament.setUrl("spring");
+        tournament.setStartDateText("2026年8月3日(月)");
+        tournament.setResultPublished(false);
+        when(historyService.parseSelectableYear(null)).thenReturn(null);
+        when(historyService.search("", null)).thenReturn(List.of(tournament));
+        when(historyService.years()).thenReturn(List.of(2026, 2025));
+
+        mockMvc.perform(get("/admin/history").with(user(organizer())).flashAttr("errorMessage", "大会が見つかりません。"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/history/spring\"")))
+                .andExpect(content().string(containsString("2026年8月3日(月)")))
+                .andExpect(content().string(containsString("結果 未公開")))
+                .andExpect(content().string(containsString("value=\"2025\"")))
+                .andExpect(content().string(containsString("大会が見つかりません。")));
     }
 }
