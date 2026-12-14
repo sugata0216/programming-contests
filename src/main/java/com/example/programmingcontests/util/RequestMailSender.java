@@ -47,4 +47,27 @@ public class RequestMailSender {
         message.setText(text.toString());
         mailSender.send(message);
     }
+
+    // 大会運営がチェックリクエストを送ったことを、管理者に1人1通で知らせる。送信に失敗したら例外をそのまま投げる
+    public void sendRequestNotice(List<String> to, String requesterName, String description, List<String> questionNames) {
+        StringBuilder text = new StringBuilder();
+        text.append("チェックリクエストが届きました。\n\n");
+        text.append("送った人: ").append(requesterName).append("\n\n");
+        text.append("リクエストの説明:\n").append(description).append("\n\n");
+        text.append("問題:\n");
+        for (String questionName : questionNames) {
+            text.append("- ").append(questionName).append("\n");
+        }
+        text.append("\n問題一覧: ").append(baseUrl).append("/admin/questions\n");
+
+        SimpleMailMessage[] messages = to.stream().map(address -> {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromAddress);
+            message.setTo(address);
+            message.setSubject("FABuilder チェックリクエストが届きました");
+            message.setText(text.toString());
+            return message;
+        }).toArray(SimpleMailMessage[]::new);
+        mailSender.send(messages);
+    }
 }
