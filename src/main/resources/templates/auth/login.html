@@ -28,7 +28,7 @@
         <label class="login__label" for="password">パスワード</label>
         <input class="login__input" type="password" id="password" name="password"
                autocomplete="current-password" required aria-describedby="login-error">
-        <a class="login__forgot" href="password-reset-request.html">&gt; パスワードをお忘れの方はこちら</a>
+        <a class="login__forgot" th:href="@{/password/reset}">&gt; パスワードをお忘れの方はこちら</a>
       </div>
 
       <button class="login__submit" type="submit">ログイン(Login)</button>
