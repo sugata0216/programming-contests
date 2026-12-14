@@ -1,0 +1,297 @@
+@charset "UTF-8";
+
+/* ==========================================================
+   大会履歴ページ history-list
+   命名規則: BEM (block__element--modifier)
+   ========================================================== */
+
+/* ---------- ページ全体 ---------- */
+.history-list-page {
+  /* デザイントークン(色・サイズはここだけ変更すればOK) */
+  --hl-bg: #e9f1fe;
+  --hl-text: #1a1a1a;
+  --hl-card: #ffffff;
+  --hl-head: #0f6b97;
+  --hl-border: #dfe5ec;
+  --hl-placeholder: #757575;
+  --hl-badge-bg: #ffeccb;
+  --hl-badge-fg: #8a4b00;
+  --hl-focus: #ffb300;
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--hl-bg);
+  color: var(--hl-text);
+  font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
+    "Meiryo", sans-serif;
+}
+
+/* ---------- 全体の枠(中央寄せ) ---------- */
+.history-list {
+  box-sizing: border-box;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 2.5rem;
+}
+
+.history-list__title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+/* 画面には出さず、読み上げ用に残す文字 */
+.history-list__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- 検索フォーム ---------- */
+.history-list__search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.history-list__keyword {
+  position: relative;
+  flex: 1 1 14rem;
+}
+
+.history-list__search-icon {
+  position: absolute;
+  top: 50%;
+  left: 0.75rem;
+  transform: translateY(-50%);
+  object-fit: contain;
+  width: 1rem;
+  height: 1rem;
+  pointer-events: none;
+}
+
+.history-list__input,
+.history-list__select {
+  box-sizing: border-box;
+  height: 2.25rem;
+  border: 1px solid var(--hl-border);
+  border-radius: 0.375rem;
+  background: var(--hl-card);
+  font-size: 0.8125rem;
+}
+
+.history-list__input {
+  display: block;
+  width: 100%;
+  padding: 0 0.75rem 0 2.25rem; /* 左は虫めがねの分をあける */
+}
+
+.history-list__input::placeholder {
+  color: var(--hl-placeholder);
+}
+
+/* 開催年(ラベル + プルダウン)は右端に寄せる */
+.history-list__year {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.history-list__year-label {
+  color: var(--hl-head);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.history-list__select {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+}
+
+.history-list__search-button {
+  height: 2.25rem;
+  padding: 0 1.5rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: var(--hl-head);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.history-list__search-button:hover {
+  opacity: 0.85;
+}
+
+/* ---------- 大会の表 ---------- */
+.history-list__table-wrap {
+  margin-top: 1rem;
+  overflow-x: auto; /* 狭い画面では表の中だけ横にスクロールさせる */
+  border: 1px solid var(--hl-border);
+  border-radius: 0.75rem;
+  background: var(--hl-card);
+}
+
+.history-list__table {
+  width: 100%;
+  min-width: 38rem;
+  border-collapse: collapse;
+}
+
+.history-list__th {
+  padding: 0.875rem 1.25rem;
+  background: var(--hl-head);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.history-list__th--date,
+.history-list__cell--date {
+  width: 14rem;
+}
+
+.history-list__th--actions,
+.history-list__cell--actions {
+  width: 8rem;
+}
+
+.history-list__row {
+  border-bottom: 1px solid var(--hl-border);
+}
+
+.history-list__row:last-child {
+  border-bottom: none;
+}
+
+.history-list__cell {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.8125rem;
+}
+
+.history-list__cell--name {
+  display: table-cell;
+}
+
+.history-list__name {
+  margin-right: 0.5rem;
+  font-weight: 700;
+}
+
+.history-list__cell--date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-list__cell--actions {
+  text-align: right;
+}
+
+/* ---------- 「結果 未公開」のバッジ ---------- */
+.history-list__badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.history-list__badge--unpublished {
+  background: var(--hl-badge-bg);
+  color: var(--hl-badge-fg);
+}
+
+/* ---------- 「詳細を見る」ボタン ---------- */
+.history-list__button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.25rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 0.375rem;
+  background: var(--hl-head);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.history-list__button:hover {
+  opacity: 0.85;
+}
+
+/* ---------- ページ送り ---------- */
+.history-list__pagination {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.history-list__pages {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list__page {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  border-radius: 0.25rem;
+  color: var(--hl-head);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.history-list__page:hover {
+  background: rgba(15, 107, 151, 0.12);
+}
+
+/* 現在のページ */
+.history-list__page[aria-current="page"] {
+  background: var(--hl-head);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* 「最初へ」「最後へ」 */
+.history-list__page--edge {
+  min-width: 3.5rem;
+  height: 2rem;
+  border: 1px solid var(--hl-head);
+  background: #ffffff;
+}
+
+.history-list__ellipsis {
+  color: var(--hl-head);
+  font-size: 0.75rem;
+}
+
+.history-list__input:focus-visible,
+.history-list__select:focus-visible,
+.history-list__search-button:focus-visible,
+.history-list__button:focus-visible,
+.history-list__page:focus-visible {
+  outline: 3px solid var(--hl-focus);
+  outline-offset: 2px;
+}
