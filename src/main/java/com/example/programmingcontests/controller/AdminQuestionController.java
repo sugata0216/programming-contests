@@ -101,6 +101,16 @@ public class AdminQuestionController {
         return "redirect:/admin/questions";
     }
 
+    // チェックリクエストの判断の結果を送信する（許可した問題を承認済みにし、作成者にメールで知らせる）
+    @PostMapping("/requests/{requestId}/send")
+    public String sendReviewResult(@AuthenticationPrincipal LoginUserDetails loginUser,
+                                   @PathVariable int requestId,
+                                   RedirectAttributes redirectAttributes) {
+        requestService.sendReviewResult(requestId, loginUser);
+        redirectAttributes.addFlashAttribute("successMessage", "結果を送信しました");
+        return "redirect:/admin/questions";
+    }
+
     // <img> から読み込まれる。保存した画像を、スクリプトとして解釈されないようにして返す
     @GetMapping("/images/{name}")
     public ResponseEntity<byte[]> image(@PathVariable String name) {

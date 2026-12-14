@@ -18,6 +18,7 @@ import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
+import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionRequestInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionReviewInputExceptionHandler;
@@ -29,6 +30,7 @@ import com.example.programmingcontests.exception.handler.QuestionNotFoundExcepti
 import com.example.programmingcontests.exception.handler.QuestionRequestNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionReviewNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.RequestQuestionNotFoundExceptionHandler;
+import com.example.programmingcontests.exception.handler.UnreviewedQuestionRemainingExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.service.DifficultyService;
@@ -80,7 +82,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         QuestionDeleteNotAllowedExceptionHandler.class, QuestionInUpcomingTournamentExceptionHandler.class,
         QuestionAwaitingReviewExceptionHandler.class, InvalidQuestionRequestInputExceptionHandler.class,
         QuestionRequestNotAllowedExceptionHandler.class, QuestionReviewNotAllowedExceptionHandler.class,
-        InvalidQuestionReviewInputExceptionHandler.class, RequestQuestionNotFoundExceptionHandler.class})
+        InvalidQuestionReviewInputExceptionHandler.class, RequestQuestionNotFoundExceptionHandler.class,
+        UnreviewedQuestionRemainingExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -518,5 +521,48 @@ class AdminQuestionControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(requestService, never()).reviewQuestion(anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    void 結果を送信すると一覧へ戻り成功の文言を出す() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests/1/send")
+                        .with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "結果を送信しました"));
+
+        verify(requestService).sendReviewResult(eq(1), argThat(u -> u != null && u.getId() == 1));
+    }
+
+    @Test
+    void 送信の権限がなければ一覧へ戻りエラーを出す() throws Exception {
+        assertSendError(new QuestionReviewNotAllowedException("結果を送信済みです"));
+    }
+
+    @Test
+    void 送信するリクエストがなければ一覧へ戻りエラーを出す() throws Exception {
+        assertSendError(new RequestQuestionNotFoundException("リクエストが見つかりません"));
+    }
+
+    @Test
+    void 未判断の問題があれば一覧へ戻りエラーを出す() throws Exception {
+        assertSendError(new UnreviewedQuestionRemainingException("まだ判断していない問題があります"));
+    }
+
+    private void assertSendError(RuntimeException e) throws Exception {
+        doThrow(e).when(requestService).sendReviewResult(anyInt(), any());
+
+        mockMvc.perform(post("/admin/questions/requests/1/send")
+                        .with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", e.getMessage()));
+    }
+
+    @Test
+    void 利用者は結果を送信できない() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests/1/send")
+                        .with(csrf()).with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+
+        verify(requestService, never()).sendReviewResult(anyInt(), any());
     }
 }
