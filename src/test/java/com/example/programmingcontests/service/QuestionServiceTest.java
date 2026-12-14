@@ -8,9 +8,11 @@ import com.example.programmingcontests.entity.QuestionImage;
 import com.example.programmingcontests.entity.Section;
 import com.example.programmingcontests.entity.Testcase;
 import com.example.programmingcontests.entity.User;
+import com.example.programmingcontests.exception.InvalidQuestionEditInputException;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
+import com.example.programmingcontests.exception.QuestionEditNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
@@ -41,6 +43,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -725,5 +728,262 @@ class QuestionServiceTest {
         when(questionRepository.deleteUnapprovedQuestion(5, 2)).thenReturn(0);
         assertThrows(QuestionAwaitingReviewException.class,
                 () -> questionService.deleteQuestion(5, organizer()));
+    }
+
+    // ---- 編集 ----
+
+    // 編集の対象（id 5）を用意する。画面用と更新用（FOR UPDATE）の両方で同じ行を返す
+    private void givenQuestion(Question question) {
+        when(questionRepository.getQuestionById(5)).thenReturn(question);
+        when(questionRepository.getQuestionByIdForUpdate(5)).thenReturn(question);
+    }
+
+    private void assertEditNotAllowed(Question question, LoginUserDetails loginUser, String message) {
+        givenQuestion(question);
+        QuestionEditNotAllowedException e = assertThrows(QuestionEditNotAllowedException.class,
+                () -> questionService.getQuestionForm(5, loginUser));
+        assertEquals(message, e.getMessage());
+        e = assertThrows(QuestionEditNotAllowedException.class,
+                () -> questionService.updateQuestion(5, validForm(), loginUser));
+        assertEquals(message, e.getMessage());
+        verify(questionRepository, never()).updateQuestion(any(), anyBoolean());
+        verify(testcaseRepository, never()).deleteTestcasesByQuestionId(anyInt());
+    }
+
+    @Test
+    void 編集_大会運営は承認済みの問題を編集できない() {
+        assertEditNotAllowed(question(true, 2), organizer(), "この問題を編集する権限がありません");
+    }
+
+    @Test
+    void 編集_大会運営は他人の未承認の問題を編集できない() {
+        assertEditNotAllowed(question(false, 3), organizer(), "この問題を編集する権限がありません");
+    }
+
+    @Test
+    void 編集_管理者でも他人の未承認の問題は編集できない() {
+        assertEditNotAllowed(question(false, 2), admin(), "この問題を編集する権限がありません");
+    }
+
+    @Test
+    void 編集_開催中か終了した大会で出題した問題は編集できない() {
+        when(questionRepository.isQuestionInStartedTournament(5)).thenReturn(true);
+        assertEditNotAllowed(question(true, 2), admin(), "開催中または終了した大会で出題した問題は編集できません");
+    }
+
+    @Test
+    void 編集_作成者でも開催中か終了した大会で出題した問題は編集できない() {
+        when(questionRepository.isQuestionInStartedTournament(5)).thenReturn(true);
+        assertEditNotAllowed(question(false, 2), organizer(), "開催中または終了した大会で出題した問題は編集できません");
+    }
+
+    @Test
+    void 編集_問題がないか削除済みならQuestionNotFoundException() {
+        givenQuestion(null);
+        assertThrows(QuestionNotFoundException.class, () -> questionService.getQuestionForm(5, admin()));
+        assertThrows(QuestionNotFoundException.class, () -> questionService.updateQuestion(5, validForm(), admin()));
+
+        Question deleted = question(false, 1);
+        deleted.setDeleted(true);
+        givenQuestion(deleted);
+        QuestionNotFoundException e = assertThrows(QuestionNotFoundException.class,
+                () -> questionService.getQuestionForm(5, admin()));
+        assertEquals("問題が見つかりません", e.getMessage());
+        verify(questionRepository, never()).updateQuestion(any(), anyBoolean());
+    }
+
+    @Test
+    void 編集_画面には今の値を入れたフォームを返す() {
+        Question question = question(true, 2);
+        question.setName("問題5");
+        question.setDifficulty(1);
+        question.setNotes("備考");
+        question.setStatement("問題文");
+        question.setExplanationInput("入力の説明");
+        question.setExplanationOutput("出力の説明");
+        givenQuestion(question);
+        Section section = new Section();
+        section.setName("ヒント");
+        section.setContent("内容");
+        when(sectionRepository.getSectionsByQuestionId(5)).thenReturn(List.of(section));
+        Testcase sample = new Testcase();
+        sample.setStdin(null);
+        sample.setExpectedOutput("3");
+        sample.setSample(true);
+        Testcase grading = new Testcase();
+        grading.setStdin("4 5");
+        grading.setExpectedOutput("9");
+        when(testcaseRepository.getTestcasesByQuestionId(5)).thenReturn(List.of(sample, grading));
+        ModelAnswer modelAnswer = new ModelAnswer();
+        modelAnswer.setLanguageId(2);
+        modelAnswer.setAnswer("code");
+        when(modelAnswerRepository.getModelAnswersByQuestionId(5)).thenReturn(List.of(modelAnswer));
+
+        QuestionForm form = questionService.getQuestionForm(5, admin());
+
+        assertEquals("問題5", form.getName());
+        assertEquals(1, form.getDifficulty());
+        assertEquals("備考", form.getNotes());
+        assertEquals("問題文", form.getStatement());
+        assertEquals("入力の説明", form.getExplanationInput());
+        assertEquals("出力の説明", form.getExplanationOutput());
+        assertEquals(1, form.getSections().size());
+        assertEquals("ヒント", form.getSections().get(0).getName());
+        assertEquals("内容", form.getSections().get(0).getContent());
+        assertEquals(2, form.getTestcases().size());
+        assertNull(form.getTestcases().get(0).getStdin());
+        assertEquals("3", form.getTestcases().get(0).getExpectedOutput());
+        assertTrue(form.getTestcases().get(0).isSample());
+        assertEquals("4 5", form.getTestcases().get(1).getStdin());
+        assertFalse(form.getTestcases().get(1).isSample());
+        assertEquals(1, form.getModelAnswers().size());
+        assertEquals(2, form.getModelAnswers().get(0).getLanguageId());
+        assertEquals("code", form.getModelAnswers().get(0).getAnswer());
+        assertTrue(form.getImages().isEmpty());
+    }
+
+    @Test
+    void 編集_作成者は自分の未承認の問題の画面を開ける() {
+        givenQuestion(question(false, 2));
+        assertNotNull(questionService.getQuestionForm(5, organizer()));
+    }
+
+    @Test
+    void 編集_管理者は承認済みの問題を更新し子の行を入れ直す() {
+        givenQuestion(question(true, 3));
+        when(questionRepository.updateQuestion(any(), eq(true))).thenReturn(1);
+        QuestionForm form = validForm();
+        form.getTestcases().get(0).setStdin("  ");
+
+        questionService.updateQuestion(5, form, admin());
+
+        ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
+        InOrder inOrder = inOrder(questionRepository, sectionRepository, testcaseRepository, modelAnswerRepository);
+        inOrder.verify(questionRepository).getQuestionByIdForUpdate(5);
+        inOrder.verify(questionRepository).updateQuestion(captor.capture(), eq(true));
+        inOrder.verify(sectionRepository).deleteSectionsByQuestionId(5);
+        inOrder.verify(testcaseRepository).deleteTestcasesByQuestionId(5);
+        inOrder.verify(modelAnswerRepository).deleteModelAnswersByQuestionId(5);
+        inOrder.verify(sectionRepository).insertSection(any());
+        inOrder.verify(testcaseRepository, times(3)).insertTestcase(any());
+        inOrder.verify(modelAnswerRepository).insertModelAnswer(any());
+        Question updated = captor.getValue();
+        assertEquals(5, updated.getId());
+        assertEquals("問題1", updated.getName());
+        assertEquals(1, updated.getDifficulty());
+        assertEquals("備考", updated.getNotes());
+        assertEquals("問題文", updated.getStatement());
+        assertEquals("入力の説明", updated.getExplanationInput());
+        assertEquals("出力の説明", updated.getExplanationOutput());
+        assertEquals(1, updated.getUpdatedUserId());
+
+        ArgumentCaptor<Testcase> testcases = ArgumentCaptor.forClass(Testcase.class);
+        verify(testcaseRepository, times(3)).insertTestcase(testcases.capture());
+        assertEquals(5, testcases.getAllValues().get(0).getQuestionId());
+        assertNull(testcases.getAllValues().get(0).getStdin());
+        assertEquals(List.of(1, 2, 3), testcases.getAllValues().stream().map(Testcase::getDisplayOrder).toList());
+        ArgumentCaptor<Section> sections = ArgumentCaptor.forClass(Section.class);
+        verify(sectionRepository).insertSection(sections.capture());
+        assertEquals(5, sections.getValue().getQuestionId());
+        ArgumentCaptor<ModelAnswer> modelAnswers = ArgumentCaptor.forClass(ModelAnswer.class);
+        verify(modelAnswerRepository).insertModelAnswer(modelAnswers.capture());
+        assertEquals(5, modelAnswers.getValue().getQuestionId());
+        assertEquals(1, modelAnswers.getValue().getCreatedUserId());
+        verify(questionRepository, never()).insertQuestion(any());
+    }
+
+    @Test
+    void 編集_作成者は自分の未承認の問題を更新できる() {
+        givenQuestion(question(false, 2));
+        when(questionRepository.updateQuestion(any(), eq(false))).thenReturn(1);
+
+        questionService.updateQuestion(5, validForm(), organizer());
+
+        verify(questionRepository).updateQuestion(any(), eq(false));
+        verify(testcaseRepository, times(3)).insertTestcase(any());
+    }
+
+    @Test
+    void 編集_名前を変えなければ重複にならず自分以外と同じ名前なら入力エラー() {
+        givenQuestion(question(true, 3));
+        when(questionRepository.updateQuestion(any(), anyBoolean())).thenReturn(1);
+        when(questionRepository.existsQuestionByName(anyString())).thenReturn(true);
+        when(questionRepository.existsOtherQuestionByName("問題1", 5)).thenReturn(false);
+
+        questionService.updateQuestion(5, validForm(), admin());
+        verify(questionRepository).updateQuestion(any(), eq(true));
+
+        when(questionRepository.existsOtherQuestionByName("問題1", 5)).thenReturn(true);
+        InvalidQuestionEditInputException e = assertThrows(InvalidQuestionEditInputException.class,
+                () -> questionService.updateQuestion(5, validForm(), admin()));
+        assertEquals("この問題名はすでに使われています", e.getMessage());
+        assertEquals(5, e.getQuestionId());
+    }
+
+    @Test
+    void 編集_入力エラーは問題のidを持つ例外にして何も更新しない() {
+        givenQuestion(question(true, 3));
+        QuestionForm form = validForm();
+        form.setStatement(" ");
+
+        InvalidQuestionEditInputException e = assertThrows(InvalidQuestionEditInputException.class,
+                () -> questionService.updateQuestion(5, form, admin()));
+
+        assertEquals("問題文を入力してください", e.getMessage());
+        assertEquals(5, e.getQuestionId());
+        verify(questionRepository, never()).updateQuestion(any(), anyBoolean());
+        verify(testcaseRepository, never()).deleteTestcasesByQuestionId(anyInt());
+    }
+
+    @Test
+    void 編集_権限がなければ入力エラーより先に権限のエラーにする() {
+        givenQuestion(question(false, 3));
+        QuestionForm form = validForm();
+        form.setName("");
+        assertThrows(QuestionEditNotAllowedException.class, () -> questionService.updateQuestion(5, form, organizer()));
+    }
+
+    @Test
+    void 編集_画像は今ある枚数と合わせて10枚まで() {
+        givenQuestion(question(true, 3));
+        when(questionImageRepository.countQuestionImagesByQuestionId(5)).thenReturn(9);
+        QuestionForm form = validForm();
+        form.getImages().add(png("a.png"));
+        form.getImages().add(png("b.png"));
+
+        InvalidQuestionEditInputException e = assertThrows(InvalidQuestionEditInputException.class,
+                () -> questionService.updateQuestion(5, form, admin()));
+        assertEquals("画像は10枚まで登録できます", e.getMessage());
+        verify(questionRepository, never()).updateQuestion(any(), anyBoolean());
+    }
+
+    @Test
+    void 編集_足した画像は今の問題に保存する() {
+        givenQuestion(question(true, 3));
+        when(questionRepository.updateQuestion(any(), anyBoolean())).thenReturn(1);
+        when(questionImageRepository.countQuestionImagesByQuestionId(5)).thenReturn(9);
+        QuestionForm form = validForm();
+        form.getImages().add(png("a.png"));
+
+        questionService.updateQuestion(5, form, admin());
+
+        ArgumentCaptor<QuestionImage> captor = ArgumentCaptor.forClass(QuestionImage.class);
+        verify(questionImageRepository).insertQuestionImage(captor.capture());
+        assertEquals(5, captor.getValue().getQuestionId());
+        assertEquals("a.png", captor.getValue().getTitle());
+        verify(imageFileStorage).save(anyString(), any(byte[].class));
+    }
+
+    @Test
+    void 編集_更新が0件なら確かめ直して当てはまる例外を投げる() {
+        givenQuestion(question(true, 3));
+        when(questionRepository.updateQuestion(any(), anyBoolean())).thenReturn(0);
+        // 確認のあとで大会が始まった
+        when(questionRepository.isQuestionInStartedTournament(5)).thenReturn(false, true);
+
+        QuestionEditNotAllowedException e = assertThrows(QuestionEditNotAllowedException.class,
+                () -> questionService.updateQuestion(5, validForm(), admin()));
+        assertEquals("開催中または終了した大会で出題した問題は編集できません", e.getMessage());
+        verify(testcaseRepository, never()).deleteTestcasesByQuestionId(anyInt());
     }
 }
