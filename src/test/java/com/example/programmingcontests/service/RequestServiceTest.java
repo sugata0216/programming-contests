@@ -16,6 +16,7 @@ import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.RequestMailSender;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,7 @@ class RequestServiceTest {
     private RequestRepository requestRepository;
     private QuestionRepository questionRepository;
     private RequestMailSender requestMailSender;
+    private UserRepository userRepository;
     private RequestService requestService;
 
     @BeforeEach
@@ -45,7 +47,8 @@ class RequestServiceTest {
         requestRepository = mock(RequestRepository.class);
         questionRepository = mock(QuestionRepository.class);
         requestMailSender = mock(RequestMailSender.class);
-        requestService = new RequestService(requestRepository, questionRepository, requestMailSender);
+        userRepository = mock(UserRepository.class);
+        requestService = new RequestService(requestRepository, questionRepository, requestMailSender, userRepository);
         doAnswer(invocation -> {
             invocation.getArgument(0, Request.class).setId(10);
             return null;
@@ -56,6 +59,7 @@ class RequestServiceTest {
     private LoginUserDetails organizer() {
         User user = new User();
         user.setId(2);
+        user.setName("運営太郎");
         user.setOrganizer(true);
         return new LoginUserDetails(user);
     }
@@ -90,6 +94,7 @@ class RequestServiceTest {
         T e = assertThrows(type, () -> requestService.createRequest(form, loginUser));
         assertEquals(message, e.getMessage());
         verify(questionRepository, never()).markQuestionAsRequested(anyInt(), anyInt());
+        verify(requestMailSender, never()).sendRequestNotice(any(), any(), any(), any());
         verifyNoInteractions(requestRepository);
     }
 
@@ -111,6 +116,65 @@ class RequestServiceTest {
         inOrder.verify(requestRepository).insertRequestQuestion(10, 5);
         verifyNoMoreInteractions(requestRepository);
         assertEquals("確認お願いします", request.getValue().getDescription());
+    }
+
+    @Test
+    void リクエストを送ると管理者に知らせる() {
+        draft(5);
+        draft(3);
+        when(userRepository.getAdminMails()).thenReturn(List.of("admin1@example.com", "admin2@example.com"));
+
+        requestService.createRequest(form(5, 3), organizer());
+
+        // 問題はロックの順をそろえるため id の順に扱うので、問題名も id の順になる
+        InOrder inOrder = inOrder(requestRepository, requestMailSender);
+        inOrder.verify(requestRepository).insertRequestQuestion(10, 5);
+        inOrder.verify(requestMailSender).sendRequestNotice(List.of("admin1@example.com", "admin2@example.com"),
+                "運営太郎", "確認お願いします", List.of("問題3", "問題5"));
+    }
+
+    @Test
+    void 重複した問題は1回だけ知らせる() {
+        draft(5);
+        when(userRepository.getAdminMails()).thenReturn(List.of("admin1@example.com"));
+
+        requestService.createRequest(form(5, 5), organizer());
+
+        verify(requestMailSender).sendRequestNotice(List.of("admin1@example.com"), "運営太郎", "確認お願いします",
+                List.of("問題5"));
+    }
+
+    @Test
+    void 管理者がいなければ知らせずに保存する() {
+        draft(5);
+        when(userRepository.getAdminMails()).thenReturn(List.of());
+
+        requestService.createRequest(form(5), organizer());
+
+        verify(requestRepository).insertRequestQuestion(10, 5);
+        verify(requestMailSender, never()).sendRequestNotice(any(), any(), any(), any());
+    }
+
+    @Test
+    void 知らせを送れなければ例外を投げる() {
+        draft(5);
+        when(userRepository.getAdminMails()).thenReturn(List.of("admin1@example.com"));
+        MailSendException error = new MailSendException("送れません");
+        doThrow(error).when(requestMailSender).sendRequestNotice(any(), any(), any(), any());
+
+        MailSendException e = assertThrows(MailSendException.class,
+                () -> requestService.createRequest(form(5), organizer()));
+        assertSame(error, e);
+    }
+
+    @Test
+    void 入力エラーなら知らせない() {
+        when(userRepository.getAdminMails()).thenReturn(List.of("admin1@example.com"));
+        QuestionRequestForm form = form(5);
+        form.setDescription(" ");
+
+        assertThrows(InvalidQuestionRequestInputException.class, () -> requestService.createRequest(form, organizer()));
+        verify(requestMailSender, never()).sendRequestNotice(any(), any(), any(), any());
     }
 
     @Test

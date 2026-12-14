@@ -15,6 +15,7 @@ import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
+import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.RequestMailSender;
 import org.springframework.stereotype.Service;
@@ -31,15 +32,18 @@ public class RequestService {
     private final RequestRepository requestRepository;
     private final QuestionRepository questionRepository;
     private final RequestMailSender requestMailSender;
+    private final UserRepository userRepository;
 
     public RequestService(RequestRepository requestRepository, QuestionRepository questionRepository,
-                          RequestMailSender requestMailSender) {
+                          RequestMailSender requestMailSender, UserRepository userRepository) {
         this.requestRepository = requestRepository;
         this.questionRepository = questionRepository;
         this.requestMailSender = requestMailSender;
+        this.userRepository = userRepository;
     }
 
-    // 選んだ問題を1件のチェックリクエストとして送る。送れない問題が1つでもあれば、全体を送らない
+    // 選んだ問題を1件のチェックリクエストとして送り、管理者にメールで知らせる。送れない問題が1つでもあれば、全体を送らない。
+    // メールを送れなければ例外をそのまま投げ、保存も取り消す(送り直せるようにするため)
     @Transactional
     public void createRequest(QuestionRequestForm form, LoginUserDetails loginUser) {
         if (loginUser.getRole().equals("ADMIN")) {
@@ -53,8 +57,9 @@ public class RequestService {
             throw new InvalidQuestionRequestInputException("説明を入力してください");
         }
 
+        List<String> questionNames = new ArrayList<>();
         for (int questionId : questionIds) {
-            checkRequestable(questionId, loginUser);
+            questionNames.add(checkRequestable(questionId, loginUser).getName());
         }
         for (int questionId : questionIds) {
             if (questionRepository.markQuestionAsRequested(questionId, loginUser.getId()) == 0) {
@@ -69,6 +74,11 @@ public class RequestService {
         requestRepository.insertRequest(request);
         for (int questionId : questionIds) {
             requestRepository.insertRequestQuestion(request.getId(), questionId);
+        }
+
+        List<String> adminMails = userRepository.getAdminMails();
+        if (!adminMails.isEmpty()) {
+            requestMailSender.sendRequestNotice(adminMails, loginUser.getName(), form.getDescription(), questionNames);
         }
     }
 
@@ -149,8 +159,8 @@ public class RequestService {
         return questionIds.stream().filter(Objects::nonNull).distinct().sorted().toList();
     }
 
-    // 問題の行をロックし、見つからない → 作成者でない → 承認済み → 承認待ち の順に調べる
-    private void checkRequestable(int id, LoginUserDetails loginUser) {
+    // 問題の行をロックし、見つからない → 作成者でない → 承認済み → 承認待ち の順に調べる。送れるなら読んだ問題を返す
+    private Question checkRequestable(int id, LoginUserDetails loginUser) {
         Question question = questionRepository.getQuestionByIdForUpdate(id);
         if (question == null || question.isDeleted()) {
             throw new QuestionNotFoundException("問題が見つかりません");
@@ -164,5 +174,6 @@ public class RequestService {
         if (questionRepository.isQuestionAwaitingReview(id)) {
             throw new QuestionAwaitingReviewException("「" + question.getName() + "」は承認待ちのため、リクエストできません");
         }
+        return question;
     }
 }
