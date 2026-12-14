@@ -252,28 +252,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // ==========================
-    // 試し実行
-    // ==========================
-
-    const runButton = document.getElementById("runButton");
-
-    runButton.addEventListener("click", function () {
-
-        const language = document.getElementById("languageSelect").value;
-        const code = document.getElementById("sampleCode").value;
-
-        if (!code.trim()) {
-            alert("模範解答のコードを入力してください。");
-            return;
-        }
-
-        // ここにSpring Boot側のコード実行APIを接続する
-        alert(language + " のコード実行APIはまだ接続されていません。");
-
-    });
-
-
-    // ==========================
     // 保存
     // ==========================
 
