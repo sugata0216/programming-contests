@@ -23,4 +23,8 @@ public class QuestionImageRepository {
     public QuestionImage getQuestionImageByName(String name) {
         return questionImageMapper.getQuestionImageByName(name);
     }
+
+    public int countQuestionImagesByQuestionId(int questionId) {
+        return questionImageMapper.countQuestionImagesByQuestionId(questionId);
+    }
 }
