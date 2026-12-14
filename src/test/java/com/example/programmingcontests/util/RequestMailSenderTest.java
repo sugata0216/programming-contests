@@ -52,4 +52,38 @@ class RequestMailSenderTest {
                 問題一覧: http://localhost:8080/admin/questions
                 """, message.getText());
     }
+
+    @Test
+    void 管理者ごとに1通ずつ知らせを送る() {
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        RequestMailSender sender = new RequestMailSender(mailSender, "from@example.com", "http://localhost:8080");
+
+        sender.sendRequestNotice(List.of("admin1@example.com", "admin2@example.com"), "運営太郎", "確認お願いします",
+                List.of("問題A", "問題B"));
+
+        ArgumentCaptor<SimpleMailMessage[]> captor = ArgumentCaptor.forClass(SimpleMailMessage[].class);
+        verify(mailSender).send(captor.capture());
+        SimpleMailMessage[] messages = captor.getValue();
+        assertEquals(2, messages.length);
+        assertArrayEquals(new String[]{"admin1@example.com"}, messages[0].getTo());
+        assertArrayEquals(new String[]{"admin2@example.com"}, messages[1].getTo());
+        for (SimpleMailMessage message : messages) {
+            assertEquals("from@example.com", message.getFrom());
+            assertEquals("FABuilder チェックリクエストが届きました", message.getSubject());
+            assertEquals("""
+                    チェックリクエストが届きました。
+
+                    送った人: 運営太郎
+
+                    リクエストの説明:
+                    確認お願いします
+
+                    問題:
+                    - 問題A
+                    - 問題B
+
+                    問題一覧: http://localhost:8080/admin/questions
+                    """, message.getText());
+        }
+    }
 }
