@@ -1,8 +1,11 @@
 package com.example.programmingcontests.repository;
 
+import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.mapper.RequestMapper;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 @Repository
 public class RequestRepository {
@@ -26,5 +29,17 @@ public class RequestRepository {
 
     public int updateRequestQuestionReview(int requestId, int questionId, String status, String reason) {
         return requestMapper.updateRequestQuestionReview(requestId, questionId, status, reason);
+    }
+
+    public int countUnreviewedRequestQuestions(int requestId) {
+        return requestMapper.countUnreviewedRequestQuestions(requestId);
+    }
+
+    public int updateRequestReviewed(int requestId, int reviewedUserId) {
+        return requestMapper.updateRequestReviewed(requestId, reviewedUserId);
+    }
+
+    public List<ReviewResultDto> getReviewResults(int requestId) {
+        return requestMapper.getReviewResults(requestId);
     }
 }
