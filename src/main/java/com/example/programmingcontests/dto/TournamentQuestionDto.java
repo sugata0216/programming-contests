@@ -1,0 +1,14 @@
+package com.example.programmingcontests.dto;
+
+import lombok.Data;
+
+/** 大会で出題した問題の1件。TournamentMapper.selectTournamentQuestions の結果を受ける */
+@Data
+public class TournamentQuestionDto {
+    /** 出題順(question_list.question_order) */
+    private int questionOrder;
+    /** 問題名(questions.name) */
+    private String name;
+    /** 難易度の名前(difficulty.name) */
+    private String difficultyName;
+}

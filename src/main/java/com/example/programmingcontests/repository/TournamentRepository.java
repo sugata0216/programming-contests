@@ -1,6 +1,9 @@
 package com.example.programmingcontests.repository;
 
+import com.example.programmingcontests.dto.RankingDto;
+import com.example.programmingcontests.dto.TournamentHistoryDetailDto;
 import com.example.programmingcontests.dto.TournamentHistoryDto;
+import com.example.programmingcontests.dto.TournamentQuestionDto;
 import com.example.programmingcontests.dto.TournamentListDto;
 import com.example.programmingcontests.entity.Tournament;
 import com.example.programmingcontests.mapper.TournamentMapper;
@@ -20,6 +23,18 @@ public class TournamentRepository {
 
     public List<TournamentHistoryDto> findHistory(OffsetDateTime from, OffsetDateTime to, String keyword) {
         return tournamentMapper.selectHistory(from, to, keyword);
+    }
+
+    public TournamentHistoryDetailDto findHistoryDetail(String url) {
+        return tournamentMapper.selectHistoryDetail(url);
+    }
+
+    public List<RankingDto> findTopRankings(int tournamentId) {
+        return tournamentMapper.selectTopRankings(tournamentId);
+    }
+
+    public List<TournamentQuestionDto> findTournamentQuestions(int tournamentId) {
+        return tournamentMapper.selectTournamentQuestions(tournamentId);
     }
 
     /** 開催予定・開催中の大会。userId は、出場登録済みかの判定に使う(null 可) */
