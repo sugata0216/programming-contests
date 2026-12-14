@@ -1,10 +1,392 @@
+
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link rel="stylesheet" href="/src/main/resources/static/css/admin/question-form.css">
     <title>問題登録・編集</title>
 </head>
 <body>
+
+<div class="page-container">
+
+    <!-- ページタイトル -->
+    <div class="page-heading">
+        <a href="#" class="back-link">← 問題一覧へ戻る</a>
+
+        <div class="title-area">
+            <h1>問題登録・編集</h1>
+            <span class="new-badge">新規作成</span>
+        </div>
+    </div>
+
+    <!-- 基本情報 -->
+    <section class="form-card">
+
+        <h2 class="section-title">基本情報</h2>
+
+        <!-- 問題名 -->
+        <div class="form-group">
+            <label>問題名 <span class="required">必須</span></label>
+            <input type="text" class="text-input"
+                   value="偶数の合計値の計算">
+        </div>
+
+        <!-- 難易度 -->
+        <div class="form-group">
+            <label>難易度 <span class="required">必須</span></label>
+
+            <div class="difficulty-options">
+
+                <button type="button" class="difficulty-option">
+                    <strong>初級</strong>
+                    <span>目安 5分</span>
+                    <span>100点</span>
+                </button>
+
+                <button type="button"
+                        class="difficulty-option selected">
+                    <strong>中級</strong>
+                    <span>目安 10分</span>
+                    <span>300点</span>
+                </button>
+
+                <button type="button" class="difficulty-option">
+                    <strong>上級</strong>
+                    <span>目安 15分</span>
+                    <span>600点</span>
+                </button>
+
+                <button type="button" class="difficulty-option">
+                    <strong>超級</strong>
+                    <span>目安 30分</span>
+                    <span>1000点</span>
+                </button>
+
+            </div>
+        </div>
+
+        <!-- 問題文 -->
+        <div class="form-group">
+            <label>問題文 <span class="required">必須</span></label>
+            <textarea class="large-textarea">整数 N が与えられます。1から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</textarea>
+        </div>
+
+        <!-- 入力される値 -->
+        <div class="form-group">
+            <label>入力される値 <span class="required">必須</span></label>
+            <textarea class="large-textarea">1行目に整数 a、2行目に整数 b が与えられます。</textarea>
+        </div>
+
+        <!-- 期待する出力 -->
+        <div class="form-group">
+            <label>期待する出力 <span class="required">必須</span></label>
+            <textarea class="large-textarea">a から b までの整数を小さい順に1行ずつ出力してください。
+3 の倍数なら Fizz、5 の倍数なら Buzz、両方の倍数なら FizzBuzz を、数字の代わりに出力してください。</textarea>
+        </div>
+
+        <!-- 備考 -->
+        <div class="form-group">
+            <label>備考 <span class="optional">任意</span></label>
+            <textarea class="large-textarea">去年の問題を数値だけ変えました。
+想定解法は for ループ。</textarea>
+        </div>
+
+    </section>
+
+
+    <!-- 入力例・出力例 -->
+    <section class="form-card sub-card">
+
+        <div class="section-heading">
+            <div>
+                <h2 class="section-title">
+                    入力例・出力例
+                    <span class="required">必須</span>
+                    <span class="required">最低2つ</span>
+                </h2>
+                <p class="section-description">
+                    問題を解く際に使用する、入力例と出力例を設定してください。
+                </p>
+            </div>
+
+            <span class="count-label" id="exampleCount">全2件</span>
+        </div>
+
+        <div id="exampleList">
+
+            <div class="example-item">
+
+                <div class="item-heading">
+                    <strong>例1</strong>
+                    <button type="button" class="delete-button">削除</button>
+                </div>
+
+                <div class="example-fields">
+                    <div class="form-group">
+                        <label>入力例1</label>
+                        <textarea class="example-textarea">10</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>出力例1</label>
+                        <textarea class="example-textarea">30</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="example-item">
+
+                <div class="item-heading">
+                    <strong>例2</strong>
+                    <button type="button" class="delete-button">削除</button>
+                </div>
+
+                <div class="example-fields">
+                    <div class="form-group">
+                        <label>入力例2</label>
+                        <textarea class="example-textarea">1</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>出力例2</label>
+                        <textarea class="example-textarea">0</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <button type="button" class="add-button" id="addExample">
+            ＋ 例を追加
+        </button>
+
+        <!-- 画像 -->
+        <div class="form-group image-group">
+            <label>画像 <span class="optional">任意</span></label>
+
+            <div class="image-upload" id="imageUpload">
+
+                <input type="file" id="imageInput" accept="image/*" hidden>
+
+                <div id="uploadMessage">
+                    <div class="image-icon">▧</div>
+                    <p>ここに画像をドラッグするか、ファイルを選択してください</p>
+                    <button type="button" class="file-button" id="selectImage">
+                        ファイルを選択
+                    </button>
+                </div>
+
+                <div class="image-preview" id="imagePreview" hidden>
+                    <img id="previewImage" src="" alt="画像プレビュー">
+                    <button type="button" id="removeImage" class="remove-image">
+                        画像を削除
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+    </section>
+
+
+    <!-- テストケース -->
+    <section class="form-card sub-card">
+
+        <div class="section-heading">
+            <div>
+                <h2 class="section-title">
+                    テストケース
+                    <span class="required">必須</span>
+                    <span class="required">最低2つ</span>
+                </h2>
+
+                <p class="section-description">
+                    実際に使うテストケースを、入力例・期待する出力とともに設定します。
+                </p>
+            </div>
+
+            <span class="count-label" id="testCount">全3件</span>
+        </div>
+
+        <div id="testList">
+
+            <div class="test-item">
+
+                <div class="item-heading">
+                    <strong>テストケース1</strong>
+                    <button type="button" class="delete-button">削除</button>
+                </div>
+
+                <div class="example-fields">
+                    <div class="form-group">
+                        <label>標準入力</label>
+                        <textarea class="example-textarea">10</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>期待出力</label>
+                        <textarea class="example-textarea">30</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="test-item">
+
+                <div class="item-heading">
+                    <strong>テストケース2</strong>
+                    <button type="button" class="delete-button">削除</button>
+                </div>
+
+                <div class="example-fields">
+                    <div class="form-group">
+                        <label>標準入力</label>
+                        <textarea class="example-textarea">1</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>期待出力</label>
+                        <textarea class="example-textarea">0</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="test-item">
+
+                <div class="item-heading">
+                    <strong>テストケース3</strong>
+                    <button type="button" class="delete-button">削除</button>
+                </div>
+
+                <div class="example-fields">
+                    <div class="form-group">
+                        <label>標準入力</label>
+                        <textarea class="example-textarea">100</textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>期待出力</label>
+                        <textarea class="example-textarea">2500</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <button type="button" class="add-button" id="addTest">
+            ＋ テストケースを追加
+        </button>
+
+    </section>
+
+
+    <!-- 模範解答 -->
+    <section class="form-card answer-card">
+
+        <h2 class="section-title">
+            模範解答
+            <span class="required">必須</span>
+        </h2>
+
+        <div class="answer-toolbar">
+
+            <div class="language-group">
+                <label for="languageSelect">言語（試し実行）</label>
+
+                <select id="languageSelect">
+                    <option value="java">Java</option>
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="php">PHP</option>
+                    <option value="c">C</option>
+                    <option value="cpp">C++</option>
+                    <option value="csharp">C#</option>
+                </select>
+            </div>
+
+            <button type="button" class="run-button" id="runButton">
+                試し実行
+            </button>
+
+        </div>
+
+        <!-- コード入力欄 -->
+        <textarea class="code-editor" id="sampleCode" spellcheck="false">import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        int n = sc.nextInt();
+        int ans = 0;
+
+        for (int i = 1; i <= n; i++) {
+            if (i % 2 == 0) {
+                ans += i;
+            }
+        }
+        System.out.println(ans);
+    }
+}</textarea>
+
+        <!-- 実行結果 -->
+        <div class="execution-area">
+
+            <h3>
+                実行結果
+                <span class="execution-count">2 / 3 通過</span>
+            </h3>
+
+            <div class="execution-result success">
+                <span>テストケース1　正常</span>
+                <small>実行結果 0.02秒</small>
+            </div>
+
+            <div class="execution-result success">
+                <span>テストケース2　正常</span>
+                <small>実行結果 0.03秒</small>
+            </div>
+
+            <div class="execution-result error">
+                <span>テストケース3　不正解</span>
+                <small>実行結果 0.04秒</small>
+
+                <div class="error-output">
+                    <div>
+                        <label>期待出力</label>
+                        <input type="text" value="2550" readonly>
+                    </div>
+
+                    <div>
+                        <label>実際の出力</label>
+                        <input type="text" value="2500" readonly>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- 保存ボタン -->
+    <div class="bottom-area">
+        <p>保存せずに戻ると、変更内容は破棄されます。</p>
+
+        <button type="button" class="save-button" id="saveButton">
+            保存
+        </button>
+    </div>
+
+</div>
+
+<script th:src="/src/main/resources/static/js/admin/question-form.js"></script>
 
 </body>
 </html>
