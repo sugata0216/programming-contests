@@ -83,4 +83,15 @@ class PasswordResetMailSenderTest {
         assertDoesNotThrow(() -> registered().afterCommit());
         verify(mailSender).send(any(SimpleMailMessage.class));
     }
+
+    @Test
+    void 送信用のスレッドが受け付けなくても例外を外へ伝えない() {
+        PasswordResetMailSender rejecting = new PasswordResetMailSender(mailSender, task -> {
+            throw new java.util.concurrent.RejectedExecutionException("満杯");
+        }, "from@example.com");
+        rejecting.sendAfterCommit("taro@morijyobi.ac.jp", "http://localhost:8080/password/reset/new?token=abc");
+
+        assertDoesNotThrow(() -> registered().afterCommit());
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    }
 }

@@ -35,7 +35,12 @@ public class PasswordResetMailSender {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                taskExecutor.execute(() -> send(to, resetUrl));
+                try {
+                    taskExecutor.execute(() -> send(to, resetUrl));
+                } catch (RuntimeException e) {
+                    // 送信用のスレッドが受け付けなくても、登録済みのアドレスのときだけ応答が変わらないようにする
+                    log.warn("パスワード再設定のメールを送れませんでした: {}", e.getClass().getName());
+                }
             }
         });
     }
