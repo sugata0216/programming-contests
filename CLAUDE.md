@@ -29,7 +29,8 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 
 ### controller
 
-- ページは `@Controller` と Thymeleaf で描く MPA です。`@RestController` は使いません。画像の配信だけは、`@Controller` のメソッドが `ResponseEntity` で画像を返します。
+- ページは `@Controller` と Thymeleaf で描く MPA です。画像の配信だけは、`@Controller` のメソッドが `ResponseEntity` で画像を返します。
+- 画面を移らずに結果を返す操作（問題の試し実行など）だけは、JSON を返す API にします。API は `controller/api` に `@RestController` で置き、URL は運営側を `/api/admin/**`、利用者側を `/api/**` にします（`SecurityConfig` がロールで絞ります）。CSRF は有効のままで、画面の JS は `_csrf` の meta タグのトークンをヘッダーで送ります。
 - ヘッダーのある画面を返すメソッドは、`@AuthenticationPrincipal LoginUserDetails` を受け取り、`UserService#toViewModel` の結果を `loginUser` という名前で `Model` に入れます。
 
 ### form・dto
@@ -48,6 +49,7 @@ Spring Boot 4.1.2、Java 17、Maven のプロジェクトです。まだクラ�
 - service は、入力エラー、見つからない、権限がない、を独自の例外（`exception` パッケージ）で投げます。
 - ハンドラは `exception/handler` に置き、例外ごとに1つのクラスにします。名前は例外名 + `Handler` です（例: `UserNotFoundExceptionHandler`）。
 - ハンドラは `@ControllerAdvice` で「見つからない」「権限がない」「入力エラー」「大会の URL の重複」を受け、一覧ページやフォームの画面などへリダイレクトし、フラッシュ属性でエラーの文言を表示させます（フォームの画面へ戻す入力エラーと大会の URL の重複では、入力値も渡します）。
+- API の例外は、`@RestControllerAdvice(assignableTypes = …)` のハンドラで受け、HTTP のステータス（入力エラーは 400 など）と `{"message": 文言}` の JSON を返します（例: `InvalidTrialRunInputExceptionHandler`）。
 - フラッシュ属性の名前は、成功の文言は `successMessage`、エラーの文言は `errorMessage` にします。
 - 決まった画面へリダイレクトするハンドラで、例外がほかの画面からも投げられうるもの（`QuestionNotFoundException` など、名前が一般的なもの）は、`@ControllerAdvice(assignableTypes = …)` で効く controller を絞ります（例: 問題の削除の4つのハンドラは `AdminQuestionController` だけ）。
 - 例外として、画像の配信で画像が見つからない場合は、`QuestionImageNotFoundExceptionHandler` がリダイレクトせずに 404 を返します。
