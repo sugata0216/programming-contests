@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,6 +10,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +27,8 @@ class RequestMapperTest {
     private JdbcTemplate jdbcTemplate;
 
     private int questionId;
+    private int difficultyId;
+    private int userId;
 
     @BeforeEach
     void setUp() {
@@ -34,9 +38,9 @@ class RequestMapperTest {
         jdbcTemplate.update("DELETE FROM questions");
         jdbcTemplate.update("DELETE FROM users");
         jdbcTemplate.update("DELETE FROM difficulty");
-        int difficultyId = jdbcTemplate.queryForObject(
+        difficultyId = jdbcTemplate.queryForObject(
                 "INSERT INTO difficulty (name, estimated_duration) VALUES ('easy', 10) RETURNING id", Integer.class);
-        int userId = jdbcTemplate.queryForObject(
+        userId = jdbcTemplate.queryForObject(
                 "INSERT INTO users (mail, name, password, is_organizer) VALUES ('owner@example.com', 'owner', 'x', true) RETURNING id",
                 Integer.class);
         questionId = jdbcTemplate.queryForObject(
@@ -146,5 +150,81 @@ class RequestMapperTest {
         Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM request_questions");
         assertEquals("not_reviewed", row.get("question_status"));
         assertNull(row.get("review_reason"));
+    }
+
+    private int insertQuestion(String name) {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO questions (name, difficulty, statement, explanation_input, explanation_output, created_user_id)"
+                        + " VALUES (?, ?, 's', 'i', 'o', ?) RETURNING id",
+                Integer.class, name, difficultyId, userId);
+    }
+
+    private void setStatus(int requestId, int questionId, String status, String reason) {
+        jdbcTemplate.update("UPDATE request_questions SET question_status = ?, review_reason = ? WHERE request_id = ? AND question_id = ?",
+                status, reason, requestId, questionId);
+    }
+
+    @Test
+    void 未判断の問題を数える() {
+        Request request = insertRequest();
+        int q2 = insertQuestion("q2");
+        int q3 = insertQuestion("q3");
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+        requestMapper.insertRequestQuestion(request.getId(), q2);
+        requestMapper.insertRequestQuestion(request.getId(), q3);
+        setStatus(request.getId(), q2, "pending", null);
+        setStatus(request.getId(), q3, "approved", null);
+
+        // 判断し終えたリクエスト（MyBatis は同じ SELECT の結果をキャッシュするので、更新して数え直さず別のリクエストで確かめる）
+        Request reviewed = insertRequest();
+        requestMapper.insertRequestQuestion(reviewed.getId(), questionId);
+        requestMapper.insertRequestQuestion(reviewed.getId(), q2);
+        setStatus(reviewed.getId(), questionId, "not_approved", "直してください");
+        setStatus(reviewed.getId(), q2, "approved", null);
+
+        assertEquals(2, requestMapper.countUnreviewedRequestQuestions(request.getId()));
+        assertEquals(0, requestMapper.countUnreviewedRequestQuestions(reviewed.getId()));
+    }
+
+    @Test
+    void 送信済みにすると日時と送信者が入る() {
+        Request request = insertRequest();
+
+        int updated = requestMapper.updateRequestReviewed(request.getId(), userId);
+
+        assertEquals(1, updated);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM requests WHERE id = ?", request.getId());
+        assertNotNull(row.get("reviewed_at"));
+        assertEquals(userId, row.get("reviewed_user_id"));
+    }
+
+    @Test
+    void 送信済みのリクエストは送信済みに更新されない() {
+        Request request = insertRequest();
+        requestMapper.updateRequestReviewed(request.getId(), userId);
+
+        assertEquals(0, requestMapper.updateRequestReviewed(request.getId(), userId));
+    }
+
+    @Test
+    void 判断の結果を問題の順に取得する() {
+        Request request = insertRequest();
+        int q2 = insertQuestion("q2");
+        requestMapper.insertRequestQuestion(request.getId(), q2);
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+        setStatus(request.getId(), q2, "approved", null);
+        setStatus(request.getId(), questionId, "not_approved", "直してください");
+
+        List<ReviewResultDto> results = requestMapper.getReviewResults(request.getId());
+
+        assertEquals(2, results.size());
+        assertEquals("q2", results.get(0).getQuestionName());
+        assertEquals("approved", results.get(0).getQuestionStatus());
+        assertNull(results.get(0).getReviewReason());
+        assertEquals("owner@example.com", results.get(0).getCreatorMail());
+        assertEquals("q", results.get(1).getQuestionName());
+        assertEquals("not_approved", results.get(1).getQuestionStatus());
+        assertEquals("直してください", results.get(1).getReviewReason());
+        assertEquals("owner@example.com", results.get(1).getCreatorMail());
     }
 }

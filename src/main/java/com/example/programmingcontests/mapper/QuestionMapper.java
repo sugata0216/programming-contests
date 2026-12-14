@@ -84,4 +84,10 @@ public interface QuestionMapper {
             + " WHERE rq.question_id = #{id}"
             + " AND (r.reviewed_at IS NULL OR rq.question_status IN ('not_reviewed', 'pending')))")
     int markQuestionAsRequested(@Param("id") int id, @Param("userId") int userId);
+
+    // リクエストで許可された問題を承認済みにする。承認は内容の編集ではないので、updated_at などは変えない
+    @Update("UPDATE questions SET is_approved = true"
+            + " WHERE id IN (SELECT question_id FROM request_questions"
+            + " WHERE request_id = #{requestId} AND question_status = 'approved')")
+    int approveRequestedQuestions(int requestId);
 }

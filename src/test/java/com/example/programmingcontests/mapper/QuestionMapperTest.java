@@ -436,4 +436,23 @@ class QuestionMapperTest {
         assertEquals(0, questionMapper.markQuestionAsRequested(idOf("draft-owner"), ownerId));
         assertTrue(isDraft("draft-owner"));
     }
+
+    @Test
+    void 許可した問題だけを承認済みにする() {
+        int requestId = jdbcTemplate.queryForObject("INSERT INTO requests (description) VALUES ('r') RETURNING id", Integer.class);
+        int otherRequestId = jdbcTemplate.queryForObject("INSERT INTO requests (description) VALUES ('r2') RETURNING id", Integer.class);
+        String sql = "INSERT INTO request_questions (request_id, question_id, question_status) VALUES (?, ?, ?)";
+        jdbcTemplate.update(sql, requestId, idOf("requested-owner"), "approved");
+        jdbcTemplate.update(sql, requestId, idOf("requested-other"), "not_approved");
+        jdbcTemplate.update(sql, otherRequestId, idOf("draft-owner"), "approved");
+
+        int updated = questionMapper.approveRequestedQuestions(requestId);
+
+        assertEquals(1, updated);
+        Map<String, Object> approved = jdbcTemplate.queryForMap("SELECT * FROM questions WHERE name = 'requested-owner'");
+        assertEquals(true, approved.get("is_approved"));
+        assertNull(approved.get("updated_at"));
+        assertEquals(false, jdbcTemplate.queryForObject("SELECT is_approved FROM questions WHERE name = 'requested-other'", Boolean.class));
+        assertEquals(false, jdbcTemplate.queryForObject("SELECT is_approved FROM questions WHERE name = 'draft-owner'", Boolean.class));
+    }
 }

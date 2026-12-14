@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -7,6 +8,8 @@ import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 @Mapper
 public interface RequestMapper {
@@ -29,4 +32,23 @@ public interface RequestMapper {
             + " AND EXISTS (SELECT 1 FROM requests WHERE id = #{requestId} AND reviewed_at IS NULL)")
     int updateRequestQuestionReview(@Param("requestId") int requestId, @Param("questionId") int questionId,
                                     @Param("status") String status, @Param("reason") String reason);
+
+    // まだ判断していない（許可でも拒否でもない）問題の数
+    @Select("SELECT count(*) FROM request_questions"
+            + " WHERE request_id = #{requestId} AND question_status NOT IN ('approved', 'not_approved')")
+    int countUnreviewedRequestQuestions(int requestId);
+
+    // 結果を送信済みにする。送信済みのリクエストは更新しない。戻り値は更新件数
+    @Update("UPDATE requests SET reviewed_at = current_timestamp, reviewed_user_id = #{reviewedUserId}"
+            + " WHERE id = #{requestId} AND reviewed_at IS NULL")
+    int updateRequestReviewed(@Param("requestId") int requestId, @Param("reviewedUserId") int reviewedUserId);
+
+    // 結果のメールに書く、問題ごとの判断と作成者のメールアドレス。リクエストに追加した順
+    @Select("SELECT q.name AS question_name, rq.question_status, rq.review_reason, u.mail AS creator_mail"
+            + " FROM request_questions rq"
+            + " JOIN questions q ON q.id = rq.question_id"
+            + " JOIN users u ON u.id = q.created_user_id"
+            + " WHERE rq.request_id = #{requestId}"
+            + " ORDER BY rq.id")
+    List<ReviewResultDto> getReviewResults(int requestId);
 }

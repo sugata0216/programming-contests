@@ -65,4 +65,8 @@ public class QuestionRepository {
     public int markQuestionAsRequested(int id, int userId) {
         return questionMapper.markQuestionAsRequested(id, userId);
     }
+
+    public int approveRequestedQuestions(int requestId) {
+        return questionMapper.approveRequestedQuestions(requestId);
+    }
 }
