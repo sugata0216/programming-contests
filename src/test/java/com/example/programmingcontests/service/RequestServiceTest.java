@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.entity.User;
@@ -10,15 +11,18 @@ import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
+import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.util.RequestMailSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.mail.MailSendException;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -33,13 +37,15 @@ import static org.mockito.Mockito.*;
 class RequestServiceTest {
     private RequestRepository requestRepository;
     private QuestionRepository questionRepository;
+    private RequestMailSender requestMailSender;
     private RequestService requestService;
 
     @BeforeEach
     void setUp() {
         requestRepository = mock(RequestRepository.class);
         questionRepository = mock(QuestionRepository.class);
-        requestService = new RequestService(requestRepository, questionRepository);
+        requestMailSender = mock(RequestMailSender.class);
+        requestService = new RequestService(requestRepository, questionRepository, requestMailSender);
         doAnswer(invocation -> {
             invocation.getArgument(0, Request.class).setId(10);
             return null;
@@ -345,5 +351,116 @@ class RequestServiceTest {
 
         assertReviewRejected(RequestQuestionNotFoundException.class, "この問題はリクエストに含まれていません",
                 reviewForm("approved", null), admin());
+    }
+
+    // 結果を送信できる状態のリクエスト（説明「確認お願いします」、未判断0件、送信済みへの更新は1件）
+    private Request sendableRequest(List<ReviewResultDto> results) {
+        Request request = new Request();
+        request.setId(1);
+        request.setDescription("確認お願いします");
+        when(requestRepository.getRequestByIdForUpdate(1)).thenReturn(request);
+        when(requestRepository.countUnreviewedRequestQuestions(1)).thenReturn(0);
+        when(requestRepository.updateRequestReviewed(1, 2)).thenReturn(1);
+        when(requestRepository.getReviewResults(1)).thenReturn(results);
+        return request;
+    }
+
+    private ReviewResultDto result(String name, String status, String mail) {
+        ReviewResultDto dto = new ReviewResultDto();
+        dto.setQuestionName(name);
+        dto.setQuestionStatus(status);
+        dto.setReviewReason(status.equals("not_approved") ? "直してください" : null);
+        dto.setCreatorMail(mail);
+        return dto;
+    }
+
+    private <T extends Exception> void assertSendRejected(Class<T> type, String message, LoginUserDetails loginUser) {
+        T e = assertThrows(type, () -> requestService.sendReviewResult(1, loginUser));
+        assertEquals(message, e.getMessage());
+        verify(requestRepository, never()).updateRequestReviewed(anyInt(), anyInt());
+        verify(questionRepository, never()).approveRequestedQuestions(anyInt());
+        verify(requestMailSender, never()).sendReviewResult(any(), any(), any());
+    }
+
+    @Test
+    void 結果を送信する() {
+        List<ReviewResultDto> results = List.of(
+                result("問題A", "approved", "owner@example.com"),
+                result("問題B", "not_approved", "owner@example.com"));
+        sendableRequest(results);
+
+        requestService.sendReviewResult(1, admin());
+
+        InOrder inOrder = inOrder(requestRepository, questionRepository, requestMailSender);
+        inOrder.verify(requestRepository).updateRequestReviewed(1, 2);
+        inOrder.verify(questionRepository).approveRequestedQuestions(1);
+        inOrder.verify(requestMailSender).sendReviewResult("owner@example.com", "確認お願いします", results);
+    }
+
+    @Test
+    void 作成者ごとにメールを分ける() {
+        ReviewResultDto a1 = result("問題A1", "approved", "a@example.com");
+        ReviewResultDto b1 = result("問題B1", "not_approved", "b@example.com");
+        ReviewResultDto a2 = result("問題A2", "not_approved", "a@example.com");
+        sendableRequest(List.of(a1, b1, a2));
+
+        requestService.sendReviewResult(1, admin());
+
+        verify(requestMailSender).sendReviewResult("a@example.com", "確認お願いします", List.of(a1, a2));
+        verify(requestMailSender).sendReviewResult("b@example.com", "確認お願いします", List.of(b1));
+        verify(requestMailSender, times(2)).sendReviewResult(any(), any(), any());
+    }
+
+    @Test
+    void 管理者でなければ送信できない() {
+        assertSendRejected(QuestionReviewNotAllowedException.class, "結果の送信は管理者だけが行えます", organizer());
+
+        verify(requestRepository, never()).getRequestByIdForUpdate(anyInt());
+    }
+
+    @Test
+    void リクエストがなければ送信できない() {
+        when(requestRepository.getRequestByIdForUpdate(1)).thenReturn(null);
+
+        assertSendRejected(RequestQuestionNotFoundException.class, "リクエストが見つかりません", admin());
+    }
+
+    @Test
+    void 送信済みなら送信できない() {
+        sendableRequest(List.of()).setReviewedAt(OffsetDateTime.now());
+
+        assertSendRejected(QuestionReviewNotAllowedException.class, "結果を送信済みです", admin());
+    }
+
+    @Test
+    void 未判断の問題があれば送信できない() {
+        sendableRequest(List.of());
+        when(requestRepository.countUnreviewedRequestQuestions(1)).thenReturn(1);
+
+        assertSendRejected(UnreviewedQuestionRemainingException.class, "まだ判断していない問題があります", admin());
+    }
+
+    @Test
+    void 送信済みへの更新が0件ならエラー() {
+        sendableRequest(List.of());
+        when(requestRepository.updateRequestReviewed(1, 2)).thenReturn(0);
+
+        QuestionReviewNotAllowedException e = assertThrows(QuestionReviewNotAllowedException.class,
+                () -> requestService.sendReviewResult(1, admin()));
+
+        assertEquals("結果を送信済みです", e.getMessage());
+        verify(questionRepository, never()).approveRequestedQuestions(anyInt());
+        verify(requestMailSender, never()).sendReviewResult(any(), any(), any());
+    }
+
+    @Test
+    void メールの送信に失敗したら例外を伝える() {
+        sendableRequest(List.of(result("問題A", "approved", "owner@example.com")));
+        MailSendException failure = new MailSendException("送信できません");
+        doThrow(failure).when(requestMailSender).sendReviewResult(any(), any(), any());
+
+        MailSendException e = assertThrows(MailSendException.class, () -> requestService.sendReviewResult(1, admin()));
+
+        assertSame(failure, e);
     }
 }
