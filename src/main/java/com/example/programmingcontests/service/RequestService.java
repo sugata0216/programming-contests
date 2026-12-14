@@ -3,10 +3,14 @@ package com.example.programmingcontests.service;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
+import com.example.programmingcontests.exception.InvalidQuestionReviewInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
+import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.form.QuestionRequestForm;
+import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -56,6 +60,40 @@ public class RequestService {
         requestRepository.insertRequest(request);
         for (int questionId : questionIds) {
             requestRepository.insertRequestQuestion(request.getId(), questionId);
+        }
+    }
+
+    // リクエストに含まれる問題1問の判断（許可、または理由つきの拒否）を保存する。結果を送信するまでは上書きできる
+    @Transactional
+    public void reviewQuestion(int requestId, int questionId, QuestionReviewForm form, LoginUserDetails loginUser) {
+        if (!loginUser.getRole().equals("ADMIN")) {
+            throw new QuestionReviewNotAllowedException("問題の判断は管理者だけが行えます");
+        }
+        String decision = form.getDecision();
+        if (!"approved".equals(decision) && !"not_approved".equals(decision)) {
+            throw new InvalidQuestionReviewInputException("判断の値が正しくありません");
+        }
+        // 空白だけの理由は、入力なしとみなす
+        boolean hasReason = form.getReason() != null && !form.getReason().isBlank();
+        if (decision.equals("not_approved") && !hasReason) {
+            throw new InvalidQuestionReviewInputException("拒否の理由を入力してください");
+        }
+        if (decision.equals("approved") && hasReason) {
+            throw new InvalidQuestionReviewInputException("許可のときは理由を入力できません");
+        }
+
+        // 確認の後で結果が送信されないように、リクエストの行をロックしてから調べる
+        Request request = requestRepository.getRequestByIdForUpdate(requestId);
+        if (request == null) {
+            throw new RequestQuestionNotFoundException("リクエストが見つかりません");
+        }
+        if (request.getReviewedAt() != null) {
+            throw new QuestionReviewNotAllowedException("結果を送信済みのため、判断を変更できません");
+        }
+        String reason = hasReason ? form.getReason() : null;
+        if (requestRepository.updateRequestQuestionReview(requestId, questionId, decision, reason) == 0) {
+            // リクエストの行をロックしているので送信済みにはなっていない。問題がリクエストに含まれていない
+            throw new RequestQuestionNotFoundException("この問題はリクエストに含まれていません");
         }
     }
 

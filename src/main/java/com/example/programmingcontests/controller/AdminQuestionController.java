@@ -2,6 +2,7 @@ package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.QuestionRequestForm;
+import com.example.programmingcontests.form.QuestionReviewForm;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
@@ -85,6 +86,18 @@ public class AdminQuestionController {
                                 RedirectAttributes redirectAttributes) {
         requestService.createRequest(questionRequestForm, loginUser);
         redirectAttributes.addFlashAttribute("successMessage", "リクエストを送信しました");
+        return "redirect:/admin/questions";
+    }
+
+    // リクエストに含まれる問題1問の判断（許可、または理由つきの拒否）を保存する
+    @PostMapping("/requests/{requestId}/questions/{questionId}/review")
+    public String reviewQuestion(@AuthenticationPrincipal LoginUserDetails loginUser,
+                                 @PathVariable int requestId,
+                                 @PathVariable int questionId,
+                                 @ModelAttribute QuestionReviewForm questionReviewForm,
+                                 RedirectAttributes redirectAttributes) {
+        requestService.reviewQuestion(requestId, questionId, questionReviewForm, loginUser);
+        redirectAttributes.addFlashAttribute("successMessage", "判断を保存しました");
         return "redirect:/admin/questions";
     }
 

@@ -9,20 +9,26 @@ import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
+import com.example.programmingcontests.exception.InvalidQuestionReviewInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
+import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionRequestInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.InvalidQuestionReviewInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionAwaitingReviewExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionDeleteNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionInUpcomingTournamentExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionRequestNotAllowedExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionReviewNotAllowedExceptionHandler;
+import com.example.programmingcontests.exception.handler.RequestQuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.QuestionRequestForm;
 import com.example.programmingcontests.service.DifficultyService;
@@ -73,7 +79,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         InvalidQuestionInputExceptionHandler.class, QuestionNotFoundExceptionHandler.class,
         QuestionDeleteNotAllowedExceptionHandler.class, QuestionInUpcomingTournamentExceptionHandler.class,
         QuestionAwaitingReviewExceptionHandler.class, InvalidQuestionRequestInputExceptionHandler.class,
-        QuestionRequestNotAllowedExceptionHandler.class})
+        QuestionRequestNotAllowedExceptionHandler.class, QuestionReviewNotAllowedExceptionHandler.class,
+        InvalidQuestionReviewInputExceptionHandler.class, RequestQuestionNotFoundExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -465,5 +472,51 @@ class AdminQuestionControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(requestService, never()).createRequest(any(), any());
+    }
+
+    @Test
+    void 判断を保存すると一覧へ戻り成功の文言を出す() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests/1/questions/2/review")
+                        .param("decision", "not_approved").param("reason", "直してください")
+                        .with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "判断を保存しました"));
+
+        verify(requestService).reviewQuestion(eq(1), eq(2),
+                argThat(form -> "not_approved".equals(form.getDecision()) && "直してください".equals(form.getReason())),
+                argThat(u -> u != null && u.getId() == 1));
+    }
+
+    @Test
+    void 判断の権限がなければ一覧へ戻りエラーを出す() throws Exception {
+        assertReviewError(new QuestionReviewNotAllowedException("問題の判断は管理者だけが行えます"));
+    }
+
+    @Test
+    void 判断の入力エラーなら一覧へ戻りエラーを出す() throws Exception {
+        assertReviewError(new InvalidQuestionReviewInputException("拒否の理由を入力してください"));
+    }
+
+    @Test
+    void リクエストの問題が見つからなければ一覧へ戻りエラーを出す() throws Exception {
+        assertReviewError(new RequestQuestionNotFoundException("この問題はリクエストに含まれていません"));
+    }
+
+    private void assertReviewError(RuntimeException e) throws Exception {
+        doThrow(e).when(requestService).reviewQuestion(anyInt(), anyInt(), any(), any());
+
+        mockMvc.perform(post("/admin/questions/requests/1/questions/2/review").param("decision", "approved")
+                        .with(csrf()).with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", e.getMessage()));
+    }
+
+    @Test
+    void 利用者は判断を送れない() throws Exception {
+        mockMvc.perform(post("/admin/questions/requests/1/questions/2/review").param("decision", "approved")
+                        .with(csrf()).with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+
+        verify(requestService, never()).reviewQuestion(anyInt(), anyInt(), any(), any());
     }
 }

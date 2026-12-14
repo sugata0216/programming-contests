@@ -76,4 +76,75 @@ class RequestMapperTest {
         assertEquals("not_reviewed", row.get("question_status"));
         assertNull(row.get("review_reason"));
     }
+
+    @Test
+    void リクエストをロックして読むと全カラムが入る() {
+        Request inserted = insertRequest();
+
+        Request request = requestMapper.getRequestByIdForUpdate(inserted.getId());
+
+        assertEquals(inserted.getId(), request.getId());
+        assertEquals("確認お願いします", request.getDescription());
+        assertNotNull(request.getCreatedAt());
+        assertNull(request.getReviewedUserId());
+        assertNull(request.getReviewedAt());
+    }
+
+    @Test
+    void 存在しないリクエストを読むとnull() {
+        assertNull(requestMapper.getRequestByIdForUpdate(-1));
+    }
+
+    @Test
+    void 判断を保存すると状態と理由が入る() {
+        Request request = insertRequest();
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+
+        int updated = requestMapper.updateRequestQuestionReview(request.getId(), questionId, "not_approved", "直してください");
+
+        assertEquals(1, updated);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM request_questions");
+        assertEquals("not_approved", row.get("question_status"));
+        assertEquals("直してください", row.get("review_reason"));
+    }
+
+    @Test
+    void 理由をnullで保存すると理由が消える() {
+        Request request = insertRequest();
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+        requestMapper.updateRequestQuestionReview(request.getId(), questionId, "not_approved", "直してください");
+
+        int updated = requestMapper.updateRequestQuestionReview(request.getId(), questionId, "approved", null);
+
+        assertEquals(1, updated);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM request_questions");
+        assertEquals("approved", row.get("question_status"));
+        assertNull(row.get("review_reason"));
+    }
+
+    @Test
+    void リクエストに含まれない問題は更新されない() {
+        Request request = insertRequest();
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+
+        int updated = requestMapper.updateRequestQuestionReview(request.getId(), questionId + 1, "approved", null);
+
+        assertEquals(0, updated);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM request_questions");
+        assertEquals("not_reviewed", row.get("question_status"));
+    }
+
+    @Test
+    void 送信済みのリクエストは更新されない() {
+        Request request = insertRequest();
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+        jdbcTemplate.update("UPDATE requests SET reviewed_at = current_timestamp WHERE id = ?", request.getId());
+
+        int updated = requestMapper.updateRequestQuestionReview(request.getId(), questionId, "approved", null);
+
+        assertEquals(0, updated);
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM request_questions");
+        assertEquals("not_reviewed", row.get("question_status"));
+        assertNull(row.get("review_reason"));
+    }
 }
