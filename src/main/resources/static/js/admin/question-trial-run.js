@@ -34,6 +34,7 @@ document.addEventListener("DOMContentLoaded", function () {
         try {
             const response = await fetch(API_URL, {
                 method: "POST",
+                signal: remainingSignal(startedAt),
                 headers: Object.assign({"Content-Type": "application/json"}, csrfHeader()),
                 body: JSON.stringify({
                     languageId: Number(document.getElementById("languageSelect").value),
@@ -48,7 +49,8 @@ document.addEventListener("DOMContentLoaded", function () {
             }
             tokens = body.tokens;
         } catch (e) {
-            finish("試し実行を送れませんでした。しばらくしてからもう一度試してください");
+            finish(e.name === "TimeoutError" ? TIMEOUT_MESSAGE
+                : "試し実行を送れませんでした。しばらくしてからもう一度試してください");
             return;
         }
 
@@ -61,7 +63,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         try {
-            const response = await fetch(API_URL + "?tokens=" + tokens.join(","));
+            const response = await fetch(API_URL + "?tokens=" + tokens.join(","), {signal: remainingSignal(startedAt)});
             const body = await response.json();
             if (!response.ok) {
                 finish(body.message);
@@ -80,12 +82,18 @@ document.addEventListener("DOMContentLoaded", function () {
                 return;
             }
         } catch (e) {
-            finish("結果を取得できませんでした。しばらくしてからもう一度試してください");
+            finish(e.name === "TimeoutError" ? TIMEOUT_MESSAGE
+                : "結果を取得できませんでした。しばらくしてからもう一度試してください");
             return;
         }
         setTimeout(function () {
             poll(tokens, rows, startedAt);
         }, POLL_INTERVAL_MS);
+    }
+
+    // 応答が返らないまま止まっても30秒で打ち切れるよう、残り時間で fetch を打ち切る
+    function remainingSignal(startedAt) {
+        return AbortSignal.timeout(Math.max(1, TIMEOUT_MS - (Date.now() - startedAt)));
     }
 
     // 入力例・出力例とテストケースを、画面の順に読む（入力例・出力例も採点に使うテストケース）

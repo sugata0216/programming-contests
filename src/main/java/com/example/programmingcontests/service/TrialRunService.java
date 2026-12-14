@@ -101,7 +101,7 @@ public class TrialRunService {
     }
 
     // Judge0 の status.id: 1 順番待ち、2 実行中、3 正解、4 不正解、5 時間切れ、6 コンパイルエラー、
-    // 7〜12 実行時エラー、13・14 Judge0 の内部のエラー
+    // 7〜12 実行時エラー、13・14 Judge0 の内部のエラー。0（Judge0 に結果がない）も実行できなかったものとして扱う
     private TrialRunResultViewModel toViewModel(Judge0Result result) {
         TrialRunResultViewModel viewModel = new TrialRunResultViewModel();
         int id = result.statusId();

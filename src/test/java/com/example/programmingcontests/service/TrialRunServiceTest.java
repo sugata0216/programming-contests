@@ -165,6 +165,8 @@ class TrialRunServiceTest {
         }
         assertStatus(13, "INTERNAL_ERROR", "実行できませんでした", true);
         assertStatus(14, "INTERNAL_ERROR", "実行できませんでした", true);
+        // Judge0 に結果がなかったとき（Judge0Client が 0 にする）
+        assertStatus(0, "INTERNAL_ERROR", "実行できませんでした", true);
     }
 
     @Test

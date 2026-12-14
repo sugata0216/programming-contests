@@ -140,6 +140,19 @@ class Judge0ClientTest {
     }
 
     @Test
+    void 見つからないトークンは状態0で返す() {
+        server.expect(requestTo(BASE_URL
+                        + "/submissions/batch?tokens=t1,t2&base64_encoded=true&fields=token,status,time,stdout,compile_output,stderr"))
+                .andRespond(withSuccess("{\"submissions\":[null,{\"token\":\"t2\",\"status\":{\"id\":1},\"time\":null,"
+                        + "\"stdout\":null,\"compile_output\":null,\"stderr\":null}]}", MediaType.APPLICATION_JSON));
+
+        List<Judge0Result> results = client.getBatch(List.of("t1", "t2"));
+
+        assertEquals(new Judge0Result("t1", 0, null, null, null, null), results.get(0));
+        assertEquals(1, results.get(1).statusId());
+    }
+
+    @Test
     void Judge0がエラーを返したらJudge0UnavailableException() {
         server.expect(requestTo(BASE_URL + "/submissions/batch?base64_encoded=true"))
                 .andRespond(withServerError());

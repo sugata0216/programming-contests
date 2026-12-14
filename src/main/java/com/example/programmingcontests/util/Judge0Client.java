@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -23,6 +25,8 @@ import java.util.Map;
 @Component
 public class Judge0Client {
     private static final int BATCH_SIZE = 20;
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
     private static final String RESULT_FIELDS = "token,status,time,stdout,compile_output,stderr";
 
     private final RestClient restClient;
@@ -30,8 +34,15 @@ public class Judge0Client {
     @Autowired
     public Judge0Client(@Value("${judge0.base-url}") String baseUrl) {
         // Judge0 1.13.1 は chunked 転送の本文を読めない（提出が0件に見える）ので、本文を溜めて Content-Length を付けて送る
-        this(RestClient.builder().requestFactory(new BufferingClientHttpRequestFactory(new JdkClientHttpRequestFactory())),
-                baseUrl);
+        this(RestClient.builder().requestFactory(new BufferingClientHttpRequestFactory(requestFactory())), baseUrl);
+    }
+
+    // Judge0 が応答しないまま止まっても、アプリの処理がふさがり続けないように時間を切る
+    private static JdkClientHttpRequestFactory requestFactory() {
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
+        factory.setReadTimeout(READ_TIMEOUT);
+        return factory;
     }
 
     // テストでは、MockRestServiceServer をつないだ builder を渡す
@@ -65,7 +76,7 @@ public class Judge0Client {
         return tokens;
     }
 
-    /** トークンの結果を、トークンの順に返す */
+    /** トークンの結果を、トークンの順に返す。Judge0 にないトークンは statusId 0 で返す */
     public List<Judge0Result> getBatch(List<String> tokens) {
         List<Judge0Result> results = new ArrayList<>();
         for (List<String> chunk : chunks(tokens)) {
@@ -75,7 +86,13 @@ public class Judge0Client {
                             + "&base64_encoded=true&fields=" + RESULT_FIELDS)
                     .retrieve()
                     .body(SubmissionsResponse.class));
-            for (Submission submission : response.submissions()) {
+            for (int i = 0; i < chunk.size(); i++) {
+                Submission submission = response.submissions().get(i);
+                if (submission == null) {
+                    // Judge0 にないトークンは null で返る。状態 0（どの状態でもない）として返す
+                    results.add(new Judge0Result(chunk.get(i), 0, null, null, null, null));
+                    continue;
+                }
                 results.add(new Judge0Result(submission.token(), submission.status().id(), submission.time(),
                         decode(submission.stdout()), decode(submission.compileOutput()), decode(submission.stderr())));
             }
