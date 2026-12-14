@@ -156,6 +156,20 @@ public interface TournamentMapper {
             + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
     int updateDraftTournament(Tournament tournament);
 
+    // 公開の確認から更新までのあいだ、大会の行をロックする。削除済みなら null
+    @Select("SELECT * FROM tournaments WHERE id = #{id} AND is_deleted = false FOR UPDATE")
+    Tournament selectTournamentByIdForUpdate(int id);
+
+    // 出題する問題に、承認されていないか削除された問題があるか
+    @Select("SELECT EXISTS (SELECT 1 FROM question_list ql JOIN questions q ON q.id = ql.question_id"
+            + " WHERE ql.tournament_id = #{tournamentId} AND (q.is_approved = false OR q.is_deleted = true))")
+    boolean existsUnusableQuestion(int tournamentId);
+
+    // 下書き(未公開かつ開催前で、削除されていない)のときだけ公開する。更新した件数を返す
+    @Update("UPDATE tournaments SET is_published = true, updated_at = current_timestamp"
+            + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
+    int publishDraftTournament(int id);
+
     @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
     void deleteQuestionList(int tournamentId);
 

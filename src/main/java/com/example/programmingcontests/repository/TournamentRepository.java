@@ -74,6 +74,20 @@ public class TournamentRepository {
         return tournamentMapper.updateDraftTournament(tournament);
     }
 
+    /** 大会の行をロックして読む。削除済みなら null */
+    public Tournament selectTournamentByIdForUpdate(int id) {
+        return tournamentMapper.selectTournamentByIdForUpdate(id);
+    }
+
+    public boolean existsUnusableQuestion(int tournamentId) {
+        return tournamentMapper.existsUnusableQuestion(tournamentId);
+    }
+
+    /** 下書きのときだけ公開し、更新した件数を返す */
+    public int publishDraftTournament(int id) {
+        return tournamentMapper.publishDraftTournament(id);
+    }
+
     public void deleteQuestionList(int tournamentId) {
         tournamentMapper.deleteQuestionList(tournamentId);
     }

@@ -324,4 +324,80 @@ class TournamentMapperTest {
         assertEquals(List.of(1, 2), questions.stream().map(TournamentQuestionDto::getQuestionOrder).toList());
         assertEquals(difficulty, questions.get(0).getDifficultyName());
     }
+
+    @Test
+    void FOR_UPDATEで読むと大会を返し削除済みならnull() {
+        Tournament tournament = newTournament("for-update-2099", null);
+        tournamentMapper.insertTournament(tournament);
+        Tournament deleted = newTournament("for-update-deleted-2099", null);
+        tournamentMapper.insertTournament(deleted);
+        jdbcTemplate.update("UPDATE tournaments SET is_deleted = true WHERE id = ?", deleted.getId());
+
+        assertEquals("for-update-2099", tournamentMapper.selectTournamentByIdForUpdate(tournament.getId()).getUrl());
+        assertNull(tournamentMapper.selectTournamentByIdForUpdate(deleted.getId()));
+    }
+
+    // 問題を1問出題する大会を作り、大会の id を返す
+    private int tournamentWithQuestion(String url, int questionId) {
+        Tournament tournament = newTournament(url, null);
+        tournamentMapper.insertTournament(tournament);
+        tournamentMapper.insertQuestionList(tournament.getId(), questionId, 1);
+        return tournament.getId();
+    }
+
+    @Test
+    void 出題する問題がどれも承認済みで削除されていなければfalse() {
+        int id = tournamentWithQuestion("usable-question-2099", insertQuestion("公開確認の問題OK"));
+
+        assertFalse(tournamentMapper.existsUnusableQuestion(id));
+    }
+
+    @Test
+    void 出題する問題に未承認の問題があればtrue() {
+        int questionId = insertQuestion("公開確認の問題未承認");
+        int id = tournamentWithQuestion("unapproved-question-2099", questionId);
+        jdbcTemplate.update("UPDATE questions SET is_approved = false WHERE id = ?", questionId);
+
+        assertTrue(tournamentMapper.existsUnusableQuestion(id));
+    }
+
+    @Test
+    void 出題する問題に削除済みの問題があればtrue() {
+        int questionId = insertQuestion("公開確認の問題削除済み");
+        int id = tournamentWithQuestion("deleted-question-2099", questionId);
+        jdbcTemplate.update("UPDATE questions SET is_deleted = true WHERE id = ?", questionId);
+
+        assertTrue(tournamentMapper.existsUnusableQuestion(id));
+    }
+
+    @Test
+    void 下書きなら公開して1を返しupdated_atが入る() {
+        Tournament tournament = newTournament("publish-draft-2099", null);
+        tournamentMapper.insertTournament(tournament);
+
+        assertEquals(1, tournamentMapper.publishDraftTournament(tournament.getId()));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM tournaments WHERE id = ?", tournament.getId());
+        assertEquals(true, row.get("is_published"));
+        assertNotNull(row.get("updated_at"));
+    }
+
+    @Test
+    void 公開済みや開催中や削除済みなら公開せず0を返す() {
+        Tournament published = newTournament("publish-published-2099", null);
+        tournamentMapper.insertTournament(published);
+        jdbcTemplate.update("UPDATE tournaments SET is_published = true WHERE id = ?", published.getId());
+        Tournament ongoing = newTournament("publish-ongoing-2099", null);
+        tournamentMapper.insertTournament(ongoing);
+        jdbcTemplate.update("UPDATE tournaments SET status = 'ongoing' WHERE id = ?", ongoing.getId());
+        Tournament deleted = newTournament("publish-deleted-2099", null);
+        tournamentMapper.insertTournament(deleted);
+        jdbcTemplate.update("UPDATE tournaments SET is_deleted = true WHERE id = ?", deleted.getId());
+
+        assertEquals(0, tournamentMapper.publishDraftTournament(published.getId()));
+        assertEquals(0, tournamentMapper.publishDraftTournament(ongoing.getId()));
+        assertEquals(0, tournamentMapper.publishDraftTournament(deleted.getId()));
+        assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tournaments WHERE id = ? AND is_published = true",
+                Integer.class, ongoing.getId()));
+    }
 }
