@@ -7,6 +7,7 @@ import com.example.programmingcontests.exception.DuplicateTournamentUrlException
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
+import com.example.programmingcontests.exception.TournamentNotPublishableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
@@ -634,5 +635,85 @@ class TournamentServiceTest {
                 () -> tournamentService.updateTournament(10, formWithQuestions("99")));
         assertEquals(CANNOT_USE_MESSAGE, e.getMessage());
         assertNothingUpdated();
+    }
+
+    private static final String NOT_PUBLISHABLE_MESSAGE = "公開できるのは下書きの大会だけです";
+
+    // 公開できる下書きの大会 10（2099 年開始、問題 3 を出題）を用意する
+    private void givenPublishableDraft10() {
+        when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(stored(10, false, "before"));
+        when(tournamentRepository.selectQuestionIdsByTournamentId(10)).thenReturn(List.of(3));
+        when(tournamentRepository.publishDraftTournament(10)).thenReturn(1);
+    }
+
+    private void assertNotPublishable(String message) {
+        TournamentNotPublishableException e = assertThrows(TournamentNotPublishableException.class,
+                () -> tournamentService.publishTournament(10));
+        assertEquals(message, e.getMessage());
+    }
+
+    @Test
+    void 公開すると下書きを公開する() {
+        givenPublishableDraft10();
+
+        tournamentService.publishTournament(10);
+
+        verify(tournamentRepository).publishDraftTournament(10);
+    }
+
+    @Test
+    void 公開で大会がなければNotFound() {
+        TournamentNotFoundException e = assertThrows(TournamentNotFoundException.class,
+                () -> tournamentService.publishTournament(10));
+        assertEquals(NOT_FOUND_MESSAGE, e.getMessage());
+        verify(tournamentRepository, never()).publishDraftTournament(anyInt());
+    }
+
+    @Test
+    void 公開済みや開催中なら公開できない() {
+        givenPublishableDraft10();
+        when(tournamentRepository.selectTournamentByIdForUpdate(10))
+                .thenReturn(stored(10, true, "before"), stored(10, false, "ongoing"));
+
+        assertNotPublishable(NOT_PUBLISHABLE_MESSAGE);
+        assertNotPublishable(NOT_PUBLISHABLE_MESSAGE);
+        verify(tournamentRepository, never()).publishDraftTournament(anyInt());
+    }
+
+    @Test
+    void 開始日時を過ぎた大会は公開できない() {
+        givenPublishableDraft10();
+        Tournament started = stored(10, false, "before");
+        started.setDate(OffsetDateTime.now().minusMinutes(1));
+        when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(started);
+
+        assertNotPublishable("開始日時を過ぎた大会は公開できません。開始日時を変えてから公開してください");
+        verify(tournamentRepository, never()).publishDraftTournament(anyInt());
+    }
+
+    @Test
+    void 出題する問題がなければ公開できない() {
+        givenPublishableDraft10();
+        when(tournamentRepository.selectQuestionIdsByTournamentId(10)).thenReturn(List.of());
+
+        assertNotPublishable("出題する問題がない大会は公開できません");
+        verify(tournamentRepository, never()).publishDraftTournament(anyInt());
+    }
+
+    @Test
+    void 出題できない問題があれば公開できない() {
+        givenPublishableDraft10();
+        when(tournamentRepository.existsUnusableQuestion(10)).thenReturn(true);
+
+        assertNotPublishable("出題する問題に、承認されていないか削除された問題があります");
+        verify(tournamentRepository, never()).publishDraftTournament(anyInt());
+    }
+
+    @Test
+    void 公開が0件なら公開できない() {
+        givenPublishableDraft10();
+        when(tournamentRepository.publishDraftTournament(10)).thenReturn(0);
+
+        assertNotPublishable(NOT_PUBLISHABLE_MESSAGE);
     }
 }
