@@ -455,4 +455,87 @@ class QuestionMapperTest {
         assertEquals(false, jdbcTemplate.queryForObject("SELECT is_approved FROM questions WHERE name = 'requested-other'", Boolean.class));
         assertEquals(false, jdbcTemplate.queryForObject("SELECT is_approved FROM questions WHERE name = 'draft-owner'", Boolean.class));
     }
+
+    @Test
+    void 削除済みの問題もidで取れる() {
+        assertEquals("approved-deleted", questionMapper.getQuestionById(idOf("approved-deleted")).getName());
+        assertNull(questionMapper.getQuestionById(-1));
+    }
+
+    @Test
+    void 自分以外に同じ名前の問題があるか調べる() {
+        assertFalse(questionMapper.existsOtherQuestionByName("draft-owner", idOf("draft-owner")));
+        assertTrue(questionMapper.existsOtherQuestionByName("draft-other", idOf("draft-owner")));
+        // 論理削除済みも数える
+        assertTrue(questionMapper.existsOtherQuestionByName("draft-deleted", idOf("draft-owner")));
+        assertFalse(questionMapper.existsOtherQuestionByName("new-name", idOf("draft-owner")));
+    }
+
+    @Test
+    void 開催中か終了した大会の出題に入っているか調べる() {
+        addToTournament("approved", "before", false);
+        addToTournament("approved-other", "ongoing", false);
+        addToTournament("approved-draft", "after", true);
+
+        assertFalse(questionMapper.isQuestionInStartedTournament(idOf("approved")));
+        assertTrue(questionMapper.isQuestionInStartedTournament(idOf("approved-other")));
+        // 削除済みの大会でも、採点結果が残るので含める
+        assertTrue(questionMapper.isQuestionInStartedTournament(idOf("approved-draft")));
+        assertFalse(questionMapper.isQuestionInStartedTournament(idOf("draft-owner")));
+    }
+
+    private Question edited(String name, int updatedUserId) {
+        Question q = new Question();
+        q.setId(idOf(name));
+        q.setName(name + "-edited");
+        q.setDifficulty(difficultyId);
+        q.setNotes("new memo");
+        q.setStatement("new s");
+        q.setExplanationInput("new i");
+        q.setExplanationOutput("new o");
+        q.setUpdatedUserId(updatedUserId);
+        return q;
+    }
+
+    @Test
+    void 管理者は承認済みの問題を更新できる() {
+        assertEquals(1, questionMapper.updateQuestion(edited("approved-other", ownerId), true));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM questions WHERE id = ?", idOf("approved-other-edited"));
+        assertEquals("new memo", row.get("notes"));
+        assertEquals("new s", row.get("statement"));
+        assertEquals("new i", row.get("explanation_input"));
+        assertEquals("new o", row.get("explanation_output"));
+        assertEquals(ownerId, row.get("updated_user_id"));
+        assertNotNull(row.get("updated_at"));
+        assertEquals(true, row.get("is_approved"));
+        assertEquals(otherId, row.get("created_user_id"));
+    }
+
+    @Test
+    void 作成者は未承認の問題を更新でき状態は変わらない() {
+        assertEquals(1, questionMapper.updateQuestion(edited("draft-owner", ownerId), false));
+        assertEquals(1, questionMapper.updateQuestion(edited("requested-owner", ownerId), false));
+
+        assertTrue(isDraft("draft-owner-edited"));
+        assertFalse(isDraft("requested-owner-edited"));
+    }
+
+    @Test
+    void 権限のない更新は0件になる() {
+        // 管理者でない人の承認済み、作成者でない人の未承認、管理者でも他人の未承認、削除済み
+        assertEquals(0, questionMapper.updateQuestion(edited("approved", ownerId), false));
+        assertEquals(0, questionMapper.updateQuestion(edited("draft-other", ownerId), false));
+        assertEquals(0, questionMapper.updateQuestion(edited("draft-other", ownerId), true));
+        assertEquals(0, questionMapper.updateQuestion(edited("approved-deleted", ownerId), true));
+    }
+
+    @Test
+    void 開催中か終了した大会の問題は更新しない() {
+        addToTournament("approved", "ongoing", false);
+        addToTournament("approved-other", "before", false);
+
+        assertEquals(0, questionMapper.updateQuestion(edited("approved", ownerId), true));
+        assertEquals(1, questionMapper.updateQuestion(edited("approved-other", ownerId), true));
+    }
 }

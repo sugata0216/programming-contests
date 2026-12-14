@@ -80,4 +80,13 @@ class QuestionImageMapperTest {
     void getQuestionImageByName_unknown_returnsNull() {
         assertNull(questionImageMapper.getQuestionImageByName(UUID.randomUUID().toString()));
     }
+
+    @Test
+    void 問題ごとの画像の枚数を数える() {
+        assertEquals(0, questionImageMapper.countQuestionImagesByQuestionId(questionId));
+        questionImageMapper.insertQuestionImage(newImage(UUID.randomUUID().toString()));
+        questionImageMapper.insertQuestionImage(newImage(UUID.randomUUID().toString()));
+
+        assertEquals(2, questionImageMapper.countQuestionImagesByQuestionId(questionId));
+    }
 }

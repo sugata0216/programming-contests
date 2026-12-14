@@ -18,4 +18,7 @@ public interface QuestionImageMapper {
     @Select("SELECT id, question_id, CAST(name AS varchar) AS name, title, mimetype, created_at, created_user_id"
             + " FROM question_images WHERE name = CAST(#{name} AS uuid)")
     QuestionImage getQuestionImageByName(String name);
+
+    @Select("SELECT count(*) FROM question_images WHERE question_id = #{questionId}")
+    int countQuestionImagesByQuestionId(int questionId);
 }
