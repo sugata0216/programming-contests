@@ -70,6 +70,31 @@ public class AdminQuestionController {
         return "redirect:/admin/questions";
     }
 
+    // 登録と同じ画面を、今の値を入れて返す
+    @GetMapping("/{id}/edit")
+    public String editForm(@AuthenticationPrincipal LoginUserDetails loginUser,
+                           @PathVariable int id,
+                           Model model) {
+        // 権限は、入力エラーのあと（フラッシュ属性の form がすでに model に入っているとき）も確かめる
+        QuestionForm questionForm = questionService.getQuestionForm(id, loginUser);
+        if (!model.containsAttribute("questionForm")) {
+            model.addAttribute("questionForm", questionForm);
+        }
+        model.addAttribute("questionId", id);
+        addFormAttributes(loginUser, model);
+        return "admin/question-form";
+    }
+
+    @PostMapping("/{id}/edit")
+    public String update(@AuthenticationPrincipal LoginUserDetails loginUser,
+                         @PathVariable int id,
+                         @ModelAttribute QuestionForm questionForm,
+                         RedirectAttributes redirectAttributes) {
+        questionService.updateQuestion(id, questionForm, loginUser);
+        redirectAttributes.addFlashAttribute("successMessage", "問題を更新しました");
+        return "redirect:/admin/questions";
+    }
+
     @PostMapping("/{id}/delete")
     public String delete(@AuthenticationPrincipal LoginUserDetails loginUser,
                          @PathVariable int id,

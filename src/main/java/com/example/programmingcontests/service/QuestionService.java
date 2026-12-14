@@ -162,13 +162,14 @@ public class QuestionService {
         List<SectionForm> sections = nonEmptySections(form.getSections());
         List<TestcaseForm> testcases = nonEmptyTestcases(form.getTestcases());
         List<ModelAnswerForm> modelAnswers = nonEmptyModelAnswers(form.getModelAnswers());
+        int existingImageCount = questionImageRepository.countQuestionImagesByQuestionId(id);
         List<ImageData> images;
         try {
             validateQuestion(form, id);
             validateSections(sections);
             validateTestcases(testcases);
             validateModelAnswers(modelAnswers);
-            images = validateImages(form.getImages(), questionImageRepository.countQuestionImagesByQuestionId(id));
+            images = validateImages(form.getImages(), existingImageCount);
         } catch (InvalidQuestionInputException e) {
             // 登録の画面ではなく編集の画面へ戻すため、問題の id を持つ例外にする
             throw new InvalidQuestionEditInputException(id, e.getMessage());

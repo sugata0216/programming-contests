@@ -7,11 +7,13 @@ import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
+import com.example.programmingcontests.exception.InvalidQuestionEditInputException;
 import com.example.programmingcontests.exception.InvalidQuestionInputException;
 import com.example.programmingcontests.exception.InvalidQuestionRequestInputException;
 import com.example.programmingcontests.exception.InvalidQuestionReviewInputException;
 import com.example.programmingcontests.exception.QuestionAwaitingReviewException;
 import com.example.programmingcontests.exception.QuestionDeleteNotAllowedException;
+import com.example.programmingcontests.exception.QuestionEditNotAllowedException;
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
@@ -19,11 +21,13 @@ import com.example.programmingcontests.exception.QuestionRequestNotAllowedExcept
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
+import com.example.programmingcontests.exception.handler.InvalidQuestionEditInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionRequestInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidQuestionReviewInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionAwaitingReviewExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionDeleteNotAllowedExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionEditNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionImageNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionInUpcomingTournamentExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionNotFoundExceptionHandler;
@@ -83,7 +87,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         QuestionAwaitingReviewExceptionHandler.class, InvalidQuestionRequestInputExceptionHandler.class,
         QuestionRequestNotAllowedExceptionHandler.class, QuestionReviewNotAllowedExceptionHandler.class,
         InvalidQuestionReviewInputExceptionHandler.class, RequestQuestionNotFoundExceptionHandler.class,
-        UnreviewedQuestionRemainingExceptionHandler.class})
+        UnreviewedQuestionRemainingExceptionHandler.class, QuestionEditNotAllowedExceptionHandler.class,
+        InvalidQuestionEditInputExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -564,5 +569,129 @@ class AdminQuestionControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(requestService, never()).sendReviewResult(anyInt(), any());
+    }
+
+    // ---- 編集 ----
+
+    @Test
+    void 編集の画面には今の値のフォームと選択肢と問題のidが入る() throws Exception {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setName("太郎");
+        when(userService.toViewModel(any())).thenReturn(viewModel);
+        List<Difficulty> difficulties = List.of(new Difficulty());
+        List<Language> languages = List.of(new Language());
+        when(difficultyService.getAllDifficulties()).thenReturn(difficulties);
+        when(languageService.getAllLanguages()).thenReturn(languages);
+        QuestionForm form = new QuestionForm();
+        when(questionService.getQuestionForm(eq(5), argThat(u -> u != null && u.getId() == 2))).thenReturn(form);
+
+        mockMvc.perform(get("/admin/questions/5/edit").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/question-form"))
+                .andExpect(model().attribute("questionForm", org.hamcrest.Matchers.sameInstance(form)))
+                .andExpect(model().attribute("questionId", 5))
+                .andExpect(model().attribute("difficulties", difficulties))
+                .andExpect(model().attribute("languages", languages))
+                .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    @Test
+    void 入力エラーのあとの編集の画面は入力値を残し権限も確かめる() throws Exception {
+        QuestionForm flashed = new QuestionForm();
+        flashed.setStatement("入力した問題文");
+        when(questionService.getQuestionForm(eq(5), any())).thenReturn(new QuestionForm());
+
+        mockMvc.perform(get("/admin/questions/5/edit")
+                        .flashAttr("questionForm", flashed)
+                        .flashAttr("errorMessage", "x")
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("questionForm", org.hamcrest.Matchers.sameInstance(flashed)))
+                .andExpect(model().attribute("errorMessage", "x"));
+        verify(questionService).getQuestionForm(eq(5), any());
+    }
+
+    @Test
+    void 編集の権限がなければ一覧へ戻す() throws Exception {
+        when(questionService.getQuestionForm(eq(5), any()))
+                .thenThrow(new QuestionEditNotAllowedException("この問題を編集する権限がありません"));
+
+        mockMvc.perform(get("/admin/questions/5/edit").with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "この問題を編集する権限がありません"));
+    }
+
+    @Test
+    void 編集する問題がなければ一覧へ戻す() throws Exception {
+        when(questionService.getQuestionForm(eq(5), any())).thenThrow(new QuestionNotFoundException("問題が見つかりません"));
+
+        mockMvc.perform(get("/admin/questions/5/edit").with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "問題が見つかりません"));
+    }
+
+    @Test
+    void 利用者は編集の画面を開けない() throws Exception {
+        mockMvc.perform(get("/admin/questions/5/edit").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 更新すると一覧へ戻り文言を出す() throws Exception {
+        mockMvc.perform(multipart("/admin/questions/5/edit")
+                        .file(new MockMultipartFile("images", "a.png", "image/png", new byte[]{1, 2, 3}))
+                        .param("name", "問題A")
+                        .param("testcases[0].expectedOutput", "6")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("successMessage", "問題を更新しました"));
+
+        ArgumentCaptor<QuestionForm> captor = ArgumentCaptor.forClass(QuestionForm.class);
+        verify(questionService).updateQuestion(eq(5), captor.capture(), argThat(u -> u != null && u.getId() == 2));
+        assertEquals("問題A", captor.getValue().getName());
+        assertEquals("6", captor.getValue().getTestcases().get(0).getExpectedOutput());
+        assertEquals("a.png", captor.getValue().getImages().get(0).getOriginalFilename());
+    }
+
+    @Test
+    void 更新の入力エラーは編集の画面へ戻し入力値を渡す() throws Exception {
+        doThrow(new InvalidQuestionEditInputException(5, "問題名を入力してください"))
+                .when(questionService).updateQuestion(eq(5), any(), any());
+
+        mockMvc.perform(multipart("/admin/questions/5/edit")
+                        .file(new MockMultipartFile("images", "a.png", "image/png", new byte[]{1, 2, 3}))
+                        .param("statement", "入力した問題文")
+                        .with(csrf())
+                        .with(user(loginUser(2, false, true))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions/5/edit"))
+                .andExpect(flash().attribute("errorMessage", "問題名を入力してください"))
+                .andExpect(flash().attribute("questionForm", org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.hasProperty("statement", org.hamcrest.Matchers.is("入力した問題文")),
+                        org.hamcrest.Matchers.hasProperty("images", org.hamcrest.Matchers.empty()))));
+    }
+
+    @Test
+    void 更新の権限がなければ一覧へ戻す() throws Exception {
+        doThrow(new QuestionEditNotAllowedException("開催中または終了した大会で出題した問題は編集できません"))
+                .when(questionService).updateQuestion(eq(5), any(), any());
+
+        mockMvc.perform(multipart("/admin/questions/5/edit")
+                        .with(csrf())
+                        .with(user(loginUser(1, true, false))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "開催中または終了した大会で出題した問題は編集できません"));
+    }
+
+    @Test
+    void CSRFトークンがなければ更新できない() throws Exception {
+        mockMvc.perform(multipart("/admin/questions/5/edit").with(user(loginUser(2, false, true))))
+                .andExpect(status().isForbidden());
+        verify(questionService, never()).updateQuestion(anyInt(), any(), any());
     }
 }
