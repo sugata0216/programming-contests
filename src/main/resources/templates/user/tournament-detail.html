@@ -65,6 +65,10 @@
                     </form>
                     <p th:if="${!tournament.entered and !tournament.entryOpen}">エントリー受付は終了しました。</p>
                     <p th:if="${tournament.entered and tournament.confirmed}">開始30分前を過ぎたため、辞退できません。</p>
+                    <a th:if="${tournament.ongoing and tournament.entered}"
+                       th:href="@{/programmingContests/{url}/problems(url=${tournament.url})}">
+                        問題を見る
+                    </a>
                 </div>
             </div>
         </div>

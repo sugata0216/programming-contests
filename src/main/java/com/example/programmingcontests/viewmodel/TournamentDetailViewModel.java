@@ -17,4 +17,5 @@ public class TournamentDetailViewModel {
     private boolean confirmed;
     private boolean entryOpen;
     private boolean withdrawalOpen;
+    private boolean ongoing;
 }

@@ -59,7 +59,7 @@ public class TournamentEntryService {
         viewModel.setWithdrawalOpen(entered
                 && "before".equals(tournament.getStatus())
                 && now.isBefore(confirmationTime));
-
+        viewModel.setOngoing("ongoing".equals(tournament.getStatus()));
         return viewModel;
     }
 
