@@ -16,6 +16,7 @@ import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -205,6 +206,12 @@ public class TournamentService {
             // ロックしているので通常は起きないが、確認のあとに開始・削除された場合
             throw new TournamentNotStartableException("開始できるのは公開済みで開催前の大会だけです");
         }
+    }
+
+    // 制限時間を過ぎた開催中の大会を終了にする。画面からは呼ばず、決まった間隔で自動で実行する
+    @Scheduled(cron = "${tournament.finish-cron}")
+    public void finishExpiredTournaments() {
+        tournamentRepository.finishExpiredTournaments();
     }
 
     // 大会がなければ TournamentNotFoundException、下書きでなければ TournamentNotEditableException

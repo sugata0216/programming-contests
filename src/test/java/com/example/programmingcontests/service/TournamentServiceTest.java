@@ -718,6 +718,13 @@ class TournamentServiceTest {
         assertNotPublishable(NOT_PUBLISHABLE_MESSAGE);
     }
 
+    @Test
+    void 制限時間を過ぎた大会を終了にする() {
+        tournamentService.finishExpiredTournaments();
+
+        verify(tournamentRepository).finishExpiredTournaments();
+    }
+
     private static final String NOT_STARTABLE_MESSAGE = "開始できるのは公開済みで開催前の大会だけです";
 
     // 開始できる大会 10（公開済みで開催前、開始日時を1分過ぎた）を用意する

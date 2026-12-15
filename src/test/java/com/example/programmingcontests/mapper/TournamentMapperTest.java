@@ -252,6 +252,46 @@ class TournamentMapperTest {
                 Integer.class, draft.getId(), deleted.getId()));
     }
 
+    // 制限時間 120 分の大会を、今から minutesAgo 分前に始まったことにして作り、id を返す
+    private int insertStartedTournament(String url, String status, int minutesAgo) {
+        Tournament tournament = newTournament(url, null);
+        tournamentMapper.insertTournament(tournament);
+        jdbcTemplate.update("UPDATE tournaments SET is_published = true, status = ?,"
+                + " date = current_timestamp - make_interval(mins => ?) WHERE id = ?", status, minutesAgo, tournament.getId());
+        return tournament.getId();
+    }
+
+    private String statusOf(int id) {
+        return jdbcTemplate.queryForObject("SELECT status FROM tournaments WHERE id = ?", String.class, id);
+    }
+
+    @Test
+    void 制限時間を過ぎた開催中の大会は終了になる() {
+        int expired = insertStartedTournament("finish-expired-2099", "ongoing", 121);
+        // 同じトランザクションの中では current_timestamp が変わらないので、ちょうど制限時間になる
+        int justExpired = insertStartedTournament("finish-just-2099", "ongoing", 120);
+
+        tournamentMapper.finishExpiredTournaments();
+
+        assertEquals("after", statusOf(expired));
+        assertEquals("after", statusOf(justExpired));
+        assertNotNull(jdbcTemplate.queryForMap("SELECT updated_at FROM tournaments WHERE id = ?", expired).get("updated_at"));
+    }
+
+    @Test
+    void 制限時間内や開催前や削除済みの大会は終了にしない() {
+        int running = insertStartedTournament("finish-running-2099", "ongoing", 119);
+        int before = insertStartedTournament("finish-before-2099", "before", 121);
+        int deleted = insertStartedTournament("finish-deleted-2099", "ongoing", 121);
+        jdbcTemplate.update("UPDATE tournaments SET is_deleted = true WHERE id = ?", deleted);
+
+        tournamentMapper.finishExpiredTournaments();
+
+        assertEquals("ongoing", statusOf(running));
+        assertEquals("before", statusOf(before));
+        assertEquals("ongoing", statusOf(deleted));
+    }
+
     @Test
     void 出題問題をまとめて消せる() {
         int a = insertQuestion("削除テストA");
