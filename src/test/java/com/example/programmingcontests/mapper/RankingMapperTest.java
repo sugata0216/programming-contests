@@ -12,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // PG* の環境変数で指定した PostgreSQL に対して実行する。各テストはロールバックされる。
@@ -183,6 +184,33 @@ class RankingMapperTest {
         insertGradedAnswer(tournamentId, bobId, firstQuestionId, 70, 0, 3, 3);
         assertEquals(0, rankingMapper.updateRankings());
         assertEquals(List.of("alice:90:1", "bob:0:0"), rankings(tournamentId));
+    }
+
+    @Test
+    void 公開するとその大会の全行だけを公開済みにする() {
+        int otherTournamentId = insertTournament("ranking-other-2099");
+        rankingMapper.updateRankings();
+        assertFalse(rankingMapper.existsPublishedRanking(tournamentId));
+
+        assertEquals(2, rankingMapper.publishRankings(tournamentId));
+
+        assertTrue(rankingMapper.existsPublishedRanking(tournamentId));
+        assertFalse(rankingMapper.existsPublishedRanking(otherTournamentId));
+        assertEquals(0, rankingMapper.publishRankings(tournamentId));
+    }
+
+    @Test
+    void 得点がない提出済みの解答だけを採点中とみなす() {
+        int otherTournamentId = insertTournament("ranking-other-2099");
+        insertGradedAnswer(tournamentId, aliceId, firstQuestionId, 0, 20, 4, 4);
+        // 開いただけの問題は数えない
+        jdbcTemplate.update("INSERT INTO users_questions (user_id, question_id, tournament_id) VALUES (?, ?, ?)",
+                bobId, firstQuestionId, tournamentId);
+        insertGradedAnswer(otherTournamentId, aliceId, firstQuestionId, 0, 20, 3);
+        jdbcTemplate.update("UPDATE users_questions SET score = NULL WHERE tournament_id = ?", otherTournamentId);
+
+        assertFalse(rankingMapper.existsUnscoredAnswer(tournamentId));
+        assertTrue(rankingMapper.existsUnscoredAnswer(otherTournamentId));
     }
 
     @Test
