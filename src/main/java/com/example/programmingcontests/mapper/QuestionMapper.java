@@ -41,15 +41,19 @@ public interface QuestionMapper {
             + " ORDER BY q.id")
     List<QuestionListItemDto> getDraftListItems(@Param("createdUserId") Integer createdUserId);
 
-    // 問題一覧の「リクエスト済み」。最新のリクエスト（履歴と同じ並び）の判断も取る。createdUserId が null なら全員分
-    @Select("SELECT q.id, q.name, d.name AS difficulty_name, latest.question_status, latest.review_reason, latest.reviewed_at"
+    // 問題一覧の「リクエスト済み」。最新のリクエスト（履歴と同じ並び）とその判断も取る。createdUserId が null なら全員分。
+    // 並びは、結果が未送信のリクエスト（古い順）、送信済み、リクエストの記録なしの順
+    @Select("SELECT q.id, q.name, d.name AS difficulty_name, latest.question_status, latest.review_reason, latest.reviewed_at,"
+            + " latest.request_id, latest.created_at AS requested_at, latest.description AS request_description"
             + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
-            + " LEFT JOIN LATERAL (SELECT rq.question_status, rq.review_reason, r.reviewed_at"
+            + " LEFT JOIN LATERAL (SELECT rq.question_status, rq.review_reason, r.reviewed_at, r.id AS request_id, r.created_at, r.description"
             + " FROM request_questions rq JOIN requests r ON r.id = rq.request_id"
             + " WHERE rq.question_id = q.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) latest ON true"
             + " WHERE q.is_draft = false AND q.is_approved = false AND q.is_deleted = false"
             + " AND (CAST(#{createdUserId} AS integer) IS NULL OR q.created_user_id = CAST(#{createdUserId} AS integer))"
-            + " ORDER BY q.id")
+            + " ORDER BY CASE WHEN latest.request_id IS NULL THEN 2 WHEN latest.reviewed_at IS NULL THEN 0 ELSE 1 END,"
+            + " CASE WHEN latest.reviewed_at IS NULL THEN latest.created_at END,"
+            + " CASE WHEN latest.reviewed_at IS NULL THEN latest.request_id END, q.id")
     List<QuestionListItemDto> getRequestedListItems(@Param("createdUserId") Integer createdUserId);
 
     // 採番された id は question.id に入る

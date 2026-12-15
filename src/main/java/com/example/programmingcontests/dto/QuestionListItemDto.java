@@ -21,4 +21,10 @@ public class QuestionListItemDto {
     private String reviewReason;
     /** 最新のリクエストの結果の送信日時(未送信なら null)。未承認のタブだけ */
     private OffsetDateTime reviewedAt;
+    /** 最新のリクエストの id(リクエストの記録がなければ null)。未承認のタブだけ */
+    private Integer requestId;
+    /** 最新のリクエストを送った日時。未承認のタブだけ */
+    private OffsetDateTime requestedAt;
+    /** 最新のリクエストの説明。未承認のタブだけ */
+    private String requestDescription;
 }

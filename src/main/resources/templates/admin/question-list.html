@@ -31,7 +31,7 @@
         </button>
         <button type="button" class="status-tab" role="tab" aria-selected="false" data-tab="PENDING">
             <span>未承認</span>
-            <span class="tab-count" th:text="${#lists.size(requestedQuestions)}">3</span>
+            <span class="tab-count" th:text="${#lists.isEmpty(requestedGroups) ? 0 : #aggregates.sum(requestedGroups.![questions.size()])}">3</span>
         </button>
     </div>
 
@@ -146,8 +146,23 @@
                     <th scope="col">拒否理由・修正依頼</th>
                 </tr>
                 </thead>
-                <tbody>
-                <tr th:each="item : ${requestedQuestions}">
+                <tbody th:each="group : ${requestedGroups}">
+                <tr>
+                    <th scope="rowgroup" th:colspan="${group.sendRequestId == null ? 2 : 1}">
+                        <span th:text="${group.title}">2026/12/10(木) 09:00 のリクエスト（2問）</span>
+                        <div th:if="${group.description}" th:text="${group.description}">2学期の大会用です</div>
+                    </th>
+                    <th th:if="${group.sendRequestId != null}">
+                        <form class="send-result-form" method="post" th:if="${group.remainingCount == 0}"
+                              th:action="@{/admin/questions/requests/{id}/send(id=${group.sendRequestId})}"
+                              th:data-count="${#lists.size(group.questions)}">
+                            <button type="submit" class="submit-judge-button">結果を送信</button>
+                        </form>
+                        <span th:if="${group.remainingCount > 0}"
+                              th:text="|残り${group.remainingCount}問を判定すると送信できます|">残り1問を判定すると送信できます</span>
+                    </th>
+                </tr>
+                <tr th:each="item : ${group.questions}">
                     <td class="question-name-cell">
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
@@ -166,7 +181,9 @@
                     </td>
                     <td class="question-reason-cell" th:text="${item.reviewReason}">テストケース2の期待出力が誤っています。</td>
                 </tr>
-                <tr th:if="${#lists.isEmpty(requestedQuestions)}">
+                </tbody>
+                <tbody th:if="${#lists.isEmpty(requestedGroups)}">
+                <tr>
                     <td colspan="2">問題がありません</td>
                 </tr>
                 </tbody>
@@ -174,7 +191,7 @@
         </div>
 
         <p class="question-note">
-            チェックリクエストを送った問題のうち、承認されていないものの一覧です。管理者は、問題名を押して開いた問題詳細画面で判定します。
+            チェックリクエストを送った問題のうち、承認されていないものの一覧です。結果を送信していないものは、リクエストごとに分けて表示します。管理者は、問題名を押して開いた問題詳細画面で判定し、リクエストごとに結果を送信します。
         </p>
     </section>
 </main>

@@ -51,7 +51,7 @@ public class AdminQuestionController {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         model.addAttribute("approvedQuestions", questionService.getApprovedQuestions(keyword, difficulty));
         model.addAttribute("draftQuestions", questionService.getDraftQuestions(loginUser));
-        model.addAttribute("requestedQuestions", questionService.getRequestedQuestions(loginUser));
+        model.addAttribute("requestedGroups", questionService.getRequestedQuestionGroups(loginUser));
         model.addAttribute("difficulties", difficultyService.getAllDifficulties());
         model.addAttribute("keyword", keyword);
         model.addAttribute("difficulty", difficulty);

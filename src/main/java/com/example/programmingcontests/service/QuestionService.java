@@ -37,6 +37,7 @@ import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
+import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.SectionViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import org.springframework.stereotype.Service;
@@ -50,11 +51,13 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class QuestionService {
@@ -111,18 +114,64 @@ public class QuestionService {
     }
 
     // リクエスト済みの問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる。
-    // 送信前の判断と理由は、問題詳細と同じく管理者以外には渡さない
-    public List<QuestionListItemViewModel> getRequestedQuestions(LoginUserDetails loginUser) {
+    // 結果が未送信のものはリクエストごとに、送信済みのものと、リクエストの記録がないものは、それぞれ1つにまとめる
+    public List<RequestedQuestionGroupViewModel> getRequestedQuestionGroups(LoginUserDetails loginUser) {
         boolean admin = isAdmin(loginUser);
-        return questionRepository.getRequestedListItems(admin ? null : loginUser.getId()).stream()
-                .map(item -> {
-                    boolean reviewVisible = admin || item.getReviewedAt() != null;
-                    QuestionListItemViewModel viewModel = toListItemViewModel(item);
-                    viewModel.setStatusLabel(reviewVisible ? requestedStatusLabel(item.getQuestionStatus()) : "判定待ち");
-                    viewModel.setReviewReason(reviewVisible ? item.getReviewReason() : null);
-                    return viewModel;
-                })
-                .toList();
+        List<QuestionListItemDto> unsent = new ArrayList<>();
+        List<QuestionListItemDto> sent = new ArrayList<>();
+        List<QuestionListItemDto> unrecorded = new ArrayList<>();
+        for (QuestionListItemDto item : questionRepository.getRequestedListItems(admin ? null : loginUser.getId())) {
+            if (item.getRequestId() == null) {
+                unrecorded.add(item);
+            } else if (item.getReviewedAt() == null) {
+                unsent.add(item);
+            } else {
+                sent.add(item);
+            }
+        }
+
+        List<RequestedQuestionGroupViewModel> groups = new ArrayList<>();
+        unsent.stream()
+                .collect(Collectors.groupingBy(QuestionListItemDto::getRequestId, LinkedHashMap::new, Collectors.toList()))
+                .values().forEach(items -> groups.add(toUnsentGroup(items, admin)));
+        if (!sent.isEmpty()) {
+            groups.add(toGroup("結果を送信済みの問題", sent, admin));
+        }
+        if (!unrecorded.isEmpty()) {
+            groups.add(toGroup("リクエストの記録がない問題", unrecorded, admin));
+        }
+        return groups;
+    }
+
+    // 結果が未送信のリクエスト1件分。送信できるのは管理者だけなので、送信に使う値は管理者にだけ渡す
+    private RequestedQuestionGroupViewModel toUnsentGroup(List<QuestionListItemDto> items, boolean admin) {
+        QuestionListItemDto first = items.get(0);
+        RequestedQuestionGroupViewModel group = toGroup(
+                formatDateTime(first.getRequestedAt()) + " のリクエスト（" + items.size() + "問）", items, admin);
+        group.setDescription(first.getRequestDescription());
+        if (admin) {
+            group.setSendRequestId(first.getRequestId());
+            // 送信のときの確認（RequestService#sendReviewResult）と同じく、許可と拒否以外は未判断とみなす
+            group.setRemainingCount((int) items.stream()
+                    .filter(item -> decisionLabel(item.getQuestionStatus()) == null).count());
+        }
+        return group;
+    }
+
+    private RequestedQuestionGroupViewModel toGroup(String title, List<QuestionListItemDto> items, boolean admin) {
+        RequestedQuestionGroupViewModel group = new RequestedQuestionGroupViewModel();
+        group.setTitle(title);
+        group.setQuestions(items.stream().map(item -> toRequestedItemViewModel(item, admin)).toList());
+        return group;
+    }
+
+    // 送信前の判断と理由は、問題詳細と同じく管理者以外には渡さない
+    private QuestionListItemViewModel toRequestedItemViewModel(QuestionListItemDto item, boolean admin) {
+        boolean reviewVisible = admin || item.getReviewedAt() != null;
+        QuestionListItemViewModel viewModel = toListItemViewModel(item);
+        viewModel.setStatusLabel(reviewVisible ? requestedStatusLabel(item.getQuestionStatus()) : "判定待ち");
+        viewModel.setReviewReason(reviewVisible ? item.getReviewReason() : null);
+        return viewModel;
     }
 
     // questionStatus は、リクエストに入ったことがなければ null

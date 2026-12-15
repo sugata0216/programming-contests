@@ -48,6 +48,7 @@ import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
+import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.mockito.ArgumentCaptor;
@@ -136,6 +137,37 @@ class AdminQuestionControllerTest {
         return question;
     }
 
+    private RequestedQuestionGroupViewModel group(Integer sendRequestId, int remainingCount,
+                                                  QuestionListItemViewModel... questions) {
+        RequestedQuestionGroupViewModel group = new RequestedQuestionGroupViewModel();
+        group.setTitle("区切り");
+        group.setDescription("<b>説明</b>");
+        group.setSendRequestId(sendRequestId);
+        group.setRemainingCount(remainingCount);
+        group.setQuestions(List.of(questions));
+        return group;
+    }
+
+    @Test
+    void 全部を判断したリクエストにだけ送信ボタンを出す() throws Exception {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of(
+                group(20, 0, question("a"), question("b")), group(10, 1, question("c")), group(null, 0, question("d"))));
+
+        String html = mockMvc.perform(get("/admin/questions").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertEquals(2, html.split("結果を送信</button>", -1).length);
+        assertTrue(html.contains("action=\"/admin/questions/requests/20/send\""));
+        assertTrue(html.contains("data-count=\"2\""));
+        assertTrue(html.contains("name=\"_csrf\""));
+        assertFalse(html.contains("/admin/questions/requests/10/send"));
+        assertEquals(2, html.split("残り1問を判定すると送信できます", -1).length);
+        assertTrue(html.contains("&lt;b&gt;説明&lt;/b&gt;"));
+        assertTrue(html.contains("<span class=\"tab-count\">4</span>"));
+    }
+
     @Test
     void 大会運営で開くと3つの一覧とloginUserが入る() throws Exception {
         UserViewModel viewModel = new UserViewModel();
@@ -146,10 +178,10 @@ class AdminQuestionControllerTest {
 
         List<QuestionListItemViewModel> approved = List.of(question("approved"));
         List<QuestionListItemViewModel> drafts = List.of(question("draft"));
-        List<QuestionListItemViewModel> requested = List.of(question("requested"));
+        List<RequestedQuestionGroupViewModel> requested = List.of(group(null, 0, question("requested")));
         when(questionService.getApprovedQuestions(any(), any())).thenReturn(approved);
         when(questionService.getDraftQuestions(any())).thenReturn(drafts);
-        when(questionService.getRequestedQuestions(any())).thenReturn(requested);
+        when(questionService.getRequestedQuestionGroups(any())).thenReturn(requested);
 
         mockMvc.perform(get("/admin/questions").with(user(loginUser(2, false, true))))
                 .andExpect(status().isOk())
@@ -157,25 +189,25 @@ class AdminQuestionControllerTest {
                 .andExpect(model().attribute("loginUser", viewModel))
                 .andExpect(model().attribute("approvedQuestions", approved))
                 .andExpect(model().attribute("draftQuestions", drafts))
-                .andExpect(model().attribute("requestedQuestions", requested));
+                .andExpect(model().attribute("requestedGroups", requested));
 
         verify(userService).toViewModel(argThat(u -> u != null && u.getId() == 2));
         verify(questionService).getDraftQuestions(argThat(u -> u != null && u.getId() == 2));
-        verify(questionService).getRequestedQuestions(argThat(u -> u != null && u.getId() == 2));
+        verify(questionService).getRequestedQuestionGroups(argThat(u -> u != null && u.getId() == 2));
     }
 
     @Test
     void 管理者で開くと管理者のログイン情報がserviceに渡る() throws Exception {
         when(questionService.getApprovedQuestions(any(), any())).thenReturn(List.of());
         when(questionService.getDraftQuestions(any())).thenReturn(List.of());
-        when(questionService.getRequestedQuestions(any())).thenReturn(List.of());
+        when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of());
 
         mockMvc.perform(get("/admin/questions").with(user(loginUser(1, true, false))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/question-list"));
 
         verify(questionService).getDraftQuestions(argThat(u -> u != null && u.getId() == 1 && u.getRole().equals("ADMIN")));
-        verify(questionService).getRequestedQuestions(argThat(u -> u != null && u.getId() == 1 && u.getRole().equals("ADMIN")));
+        verify(questionService).getRequestedQuestionGroups(argThat(u -> u != null && u.getId() == 1 && u.getRole().equals("ADMIN")));
     }
 
     @Test
@@ -187,7 +219,7 @@ class AdminQuestionControllerTest {
         requested.setStatusLabel("拒否");
         requested.setReviewReason("直してください");
         when(questionService.getApprovedQuestions("問題", 2)).thenReturn(List.of(approved));
-        when(questionService.getRequestedQuestions(any())).thenReturn(List.of(requested));
+        when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of(group(null, 0, requested)));
         Difficulty difficulty = new Difficulty();
         difficulty.setId(2);
         difficulty.setName("中級");
