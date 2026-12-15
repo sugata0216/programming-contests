@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +11,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -223,5 +225,73 @@ class RequestMapperTest {
         assertEquals("not_approved", results.get(1).getQuestionStatus());
         assertEquals("直してください", results.get(1).getReviewReason());
         assertEquals("owner@example.com", results.get(1).getCreatorMail());
+    }
+
+    private int insertRequestAt(String description, String createdAt) {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO requests (description, created_at) VALUES (?, ?::timestamptz) RETURNING id",
+                Integer.class, description, createdAt);
+    }
+
+    @Test
+    void 問題の履歴を新しいリクエストから順に取得する() {
+        // 登録した順（id の順）と日時の順を変えて、日時で並ぶことを確かめる。日時が同じなら id の大きい順
+        int newest = insertRequestAt("3回目", "2026-12-03 10:00:00+09");
+        int oldest = insertRequestAt("1回目", "2026-12-01 10:00:00+09");
+        int sameTime = insertRequestAt("3回目と同時", "2026-12-03 10:00:00+09");
+        for (int requestId : List.of(newest, oldest, sameTime)) {
+            requestMapper.insertRequestQuestion(requestId, questionId);
+        }
+
+        List<QuestionRequestHistoryDto> history = requestMapper.getRequestHistory(questionId);
+
+        assertEquals(List.of("3回目と同時", "3回目", "1回目"),
+                history.stream().map(QuestionRequestHistoryDto::getDescription).toList());
+    }
+
+    @Test
+    void 送信済みの履歴には判断と送信した管理者が入る() {
+        int requestId = insertRequestAt("確認お願いします", "2026-12-01 10:00:00+09");
+        requestMapper.insertRequestQuestion(requestId, questionId);
+        setStatus(requestId, questionId, "not_approved", "直してください");
+        requestMapper.updateRequestReviewed(requestId, userId);
+
+        List<QuestionRequestHistoryDto> history = requestMapper.getRequestHistory(questionId);
+
+        assertEquals(1, history.size());
+        assertEquals(OffsetDateTime.parse("2026-12-01T10:00:00+09:00").toInstant(),
+                history.get(0).getRequestedAt().toInstant());
+        assertEquals("not_approved", history.get(0).getQuestionStatus());
+        assertEquals("直してください", history.get(0).getReviewReason());
+        assertEquals("owner", history.get(0).getReviewerName());
+        assertNotNull(history.get(0).getReviewedAt());
+    }
+
+    @Test
+    void 未送信の履歴は送信した管理者と送信日時がnull() {
+        requestMapper.insertRequestQuestion(insertRequest().getId(), questionId);
+
+        List<QuestionRequestHistoryDto> history = requestMapper.getRequestHistory(questionId);
+
+        assertEquals(1, history.size());
+        assertEquals("not_reviewed", history.get(0).getQuestionStatus());
+        assertNull(history.get(0).getReviewerName());
+        assertNull(history.get(0).getReviewedAt());
+    }
+
+    @Test
+    void 履歴にほかの問題の判断は混ざらない() {
+        int q2 = insertQuestion("q2");
+        int q3 = insertQuestion("q3");
+        Request request = insertRequest();
+        requestMapper.insertRequestQuestion(request.getId(), questionId);
+        requestMapper.insertRequestQuestion(request.getId(), q2);
+        setStatus(request.getId(), q2, "not_approved", "q2 の理由");
+
+        List<QuestionRequestHistoryDto> history = requestMapper.getRequestHistory(questionId);
+
+        assertEquals(1, history.size());
+        assertNull(history.get(0).getReviewReason());
+        assertTrue(requestMapper.getRequestHistory(q3).isEmpty());
     }
 }
