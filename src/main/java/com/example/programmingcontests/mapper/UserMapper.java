@@ -18,6 +18,15 @@ public interface UserMapper {
     @Select("SELECT mail FROM users WHERE is_admin = true ORDER BY id")
     List<String> getAdminMails();
 
+    // 利用者(大会運営でも管理者でもない人)全員の id とメールアドレス(id の順)。
+    // is_active が false の人も、メール認証をすればエントリーできるので含める
+    @Select("SELECT id, mail FROM users WHERE is_admin = false AND is_organizer = false ORDER BY id")
+    List<User> getGeneralUsers();
+
+    // メール認証をした日時を今にする
+    @Update("UPDATE users SET authenticated_at = current_timestamp WHERE id = #{id}")
+    int updateAuthenticatedAt(int id);
+
     @Update("UPDATE users SET is_admin = #{isAdmin}, is_organizer = #{isOrganizer} WHERE id = #{id}")
     int updateRole(User user);
 

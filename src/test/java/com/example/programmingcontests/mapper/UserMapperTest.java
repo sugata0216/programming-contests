@@ -124,4 +124,25 @@ class UserMapperTest {
 
         assertEquals(List.of("admin@example.com", "admin2@example.com"), userMapper.getAdminMails());
     }
+
+    @Test
+    void 利用者だけをid順に取得し無効なユーザーも含む() {
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer) VALUES ('organizer@example.com', 'o', 'x', true)");
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_active) VALUES ('inactive@example.com', 'i', 'x', false)");
+
+        List<User> users = userMapper.getGeneralUsers();
+
+        assertEquals(List.of("user@example.com", "inactive@example.com"), users.stream().map(User::getMail).toList());
+        assertEquals(userId, users.get(0).getId());
+    }
+
+    @Test
+    void 認証日時を今にするのは指定したユーザーだけ() {
+        assertEquals(1, userMapper.updateAuthenticatedAt(userId));
+
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM users WHERE id = ? AND authenticated_at = current_timestamp", Integer.class, userId));
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM users WHERE id = ? AND authenticated_at IS NULL", Integer.class, adminId));
+    }
 }

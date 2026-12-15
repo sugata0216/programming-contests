@@ -240,6 +240,16 @@ CREATE TABLE IF NOT EXISTS rankings (
 -- スコアが integer の既存のテーブルを変える
 ALTER TABLE rankings ALTER COLUMN score TYPE numeric(8, 1);
 
+-- 大会の通知メールに入れる認証 URL のトークン。大会が始まるまで使える
+CREATE TABLE IF NOT EXISTS tournament_notice_tokens (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id integer NOT NULL REFERENCES users (id), -- 宛先の利用者
+    tournament_id integer NOT NULL REFERENCES tournaments (id), -- 大会
+    token_hash char(64) NOT NULL UNIQUE, -- トークンの SHA-256
+    created_at timestamptz NOT NULL DEFAULT current_timestamp, -- 作成日時
+    UNIQUE (user_id, tournament_id) -- 同じ大会において同じユーザを拒否する
+);
+
 -- 新規登録メール用のトークン
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
     token_id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

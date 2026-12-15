@@ -26,6 +26,14 @@ public class UserRepository {
         return userMapper.getAdminMails();
     }
 
+    public List<User> getGeneralUsers() {
+        return userMapper.getGeneralUsers();
+    }
+
+    public int updateAuthenticatedAt(int id) {
+        return userMapper.updateAuthenticatedAt(id);
+    }
+
     public int updatePassword(User user) {
         return userMapper.updatePassword(user);
     }
