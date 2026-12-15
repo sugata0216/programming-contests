@@ -88,6 +88,11 @@ public class TournamentRepository {
         return tournamentMapper.publishDraftTournament(id);
     }
 
+    /** 公開済みで開催前のときだけ開始し、更新した件数を返す */
+    public int startPublishedTournament(int id) {
+        return tournamentMapper.startPublishedTournament(id);
+    }
+
     public void deleteQuestionList(int tournamentId) {
         tournamentMapper.deleteQuestionList(tournamentId);
     }

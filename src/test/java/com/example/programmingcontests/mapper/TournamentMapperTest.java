@@ -218,6 +218,41 @@ class TournamentMapperTest {
     }
 
     @Test
+    void 公開済みで開催前の大会を開始すると開催中になり開始日時が今になる() {
+        Tournament tournament = newTournament("start-published-2099", null);
+        tournamentMapper.insertTournament(tournament);
+        jdbcTemplate.update("UPDATE tournaments SET is_published = true WHERE id = ?", tournament.getId());
+
+        assertEquals(1, tournamentMapper.startPublishedTournament(tournament.getId()));
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT status, date = current_timestamp AS date_is_now FROM tournaments WHERE id = ?",
+                tournament.getId());
+        assertEquals("ongoing", row.get("status"));
+        // 同じトランザクションの中なので、current_timestamp は UPDATE のときと同じ値になる
+        assertEquals(true, row.get("date_is_now"));
+    }
+
+    @Test
+    void 下書きや削除済みや開催中の大会は開始せず0を返す() {
+        Tournament draft = newTournament("start-draft-2099", null);
+        tournamentMapper.insertTournament(draft);
+        Tournament deleted = newTournament("start-deleted-2099", null);
+        tournamentMapper.insertTournament(deleted);
+        jdbcTemplate.update("UPDATE tournaments SET is_published = true, is_deleted = true WHERE id = ?", deleted.getId());
+        Tournament ongoing = newTournament("start-ongoing-2099", null);
+        tournamentMapper.insertTournament(ongoing);
+        jdbcTemplate.update("UPDATE tournaments SET is_published = true, status = 'ongoing' WHERE id = ?", ongoing.getId());
+
+        assertEquals(0, tournamentMapper.startPublishedTournament(draft.getId()));
+        assertEquals(0, tournamentMapper.startPublishedTournament(deleted.getId()));
+        assertEquals(0, tournamentMapper.startPublishedTournament(ongoing.getId()));
+        assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tournaments WHERE id IN (?, ?)"
+                + " AND status = 'before' AND date = '2099-04-01T10:00+09:00'::timestamptz",
+                Integer.class, draft.getId(), deleted.getId()));
+    }
+
+    @Test
     void 出題問題をまとめて消せる() {
         int a = insertQuestion("削除テストA");
         int b = insertQuestion("削除テストB");

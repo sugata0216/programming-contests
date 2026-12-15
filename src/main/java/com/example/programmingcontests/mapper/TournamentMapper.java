@@ -170,6 +170,11 @@ public interface TournamentMapper {
             + " WHERE id = #{id} AND is_deleted = false AND is_published = false AND status = 'before'")
     int publishDraftTournament(int id);
 
+    // 公開済みで開催前(削除されていない)のときだけ開催中にし、開始日時を開始した時刻に書き換える。更新した件数を返す
+    @Update("UPDATE tournaments SET status = 'ongoing', date = current_timestamp, updated_at = current_timestamp"
+            + " WHERE id = #{id} AND is_deleted = false AND is_published = true AND status = 'before'")
+    int startPublishedTournament(int id);
+
     @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
     void deleteQuestionList(int tournamentId);
 
