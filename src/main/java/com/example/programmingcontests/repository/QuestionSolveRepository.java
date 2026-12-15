@@ -47,4 +47,15 @@ public class QuestionSolveRepository {
     public List<QuestionImageDto> selectImages(int questionId) {
         return questionSolveMapper.selectImages(questionId);
     }
+
+    /** 未提出で、開催中かつ制限時間内のときだけ解答を保存し、更新した件数を返す */
+    public int submitAnswer(
+            int userId, int tournamentId, int questionId, int languageId, String answer) {
+        return questionSolveMapper.submitAnswer(
+                userId, tournamentId, questionId, languageId, answer);
+    }
+
+    public QuestionSubmissionCountDto selectSubmissionCount(int userId, int tournamentId) {
+        return questionSolveMapper.selectSubmissionCount(userId, tournamentId);
+    }
 }
