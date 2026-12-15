@@ -3,8 +3,358 @@
 <head>
     <meta charset="UTF-8">
     <title>問題一覧(3タブ)</title>
+    <link rel="stylesheet" href="../../static/css/admin/question-list.css">
+    <link rel="stylesheet" href="../../static/css/fragments/header-admin.css">
+    <script src="../../static/js/admin/question-list.js" defer></script>
 </head>
 <body>
+<header class="site-header" th:fragment="siteHeader(active)">
+    <a class="brand" th:href="@{/admin/menu}">FABuilder</a>
 
+    <nav>
+        <a th:href="@{/admin/questions}" th:classappend="${active == 'problems'} ? 'active'">問題一覧</a>
+        <a th:href="@{/admin/tournaments}" th:classappend="${active == 'contests'} ? 'active'">大会一覧</a>
+        <a th:href="@{/admin/history}" th:classappend="${active == 'history'} ? 'active'">大会履歴</a>
+        <a th:if="${loginUser.role == 'ADMIN'}" th:href="@{/admin/users}"
+           th:classappend="${active == 'users'} ? 'active'">ユーザー管理</a>
+    </nav>
+
+    <div class="user">
+        <span class="badge" th:text="${loginUser.roleLabel}">管理者</span>
+
+        <details>
+            <summary><span th:text="${loginUser.name}">猿舘 風人</span> さん ▾</summary>
+            <div class="menu">
+                <a th:href="@{/password/change}">
+                    <svg class="menu__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    <span>パスワード変更</span>
+                </a>
+                <form th:action="@{/logout}" method="post">
+                    <button type="submit">
+                        <svg class="menu__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <path d="m16 17 5-5-5-5M21 12H9" />
+                        </svg>
+                        <span>ログアウト</span>
+                    </button>
+                </form>
+            </div>
+        </details>
+    </div>
+</header>
+
+<main class="question-page">
+    <div class="question-header">
+        <div class="question-heading-group">
+            <h1 class="question-title">問題一覧</h1>
+            <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
+        </div>
+        <a class="create-link" th:href="@{/admin/questions/new}" href="question-form.html">+ 新規作成</a>
+    </div>
+
+    <div class="status-tabs" role="tablist" aria-label="問題の状態切り替え">
+        <button type="button" class="status-tab is-active" role="tab" aria-selected="true" data-tab="APPROVED">
+            <span>承認済み</span>
+            <span class="tab-count" th:text="${approvedCount != null ? approvedCount : 4}">4</span>
+        </button>
+        <button type="button" class="status-tab" role="tab" aria-selected="false" data-tab="DRAFT">
+            <span>一時保存</span>
+            <span class="tab-count" th:text="${draftCount != null ? draftCount : 4}">4</span>
+        </button>
+        <button type="button" class="status-tab" role="tab" aria-selected="false" data-tab="PENDING">
+            <span>未承認</span>
+            <span class="tab-count" th:text="${pendingCount != null ? pendingCount : 3}">3</span>
+        </button>
+    </div>
+
+    <!-- 承認済み -->
+    <section class="tab-panel" data-panel="APPROVED" aria-label="承認済み問題一覧">
+        <form class="question-search-bar" th:action="@{/admin/questions}" method="get">
+            <div class="search-input-group">
+                <label for="approvedKeyword" class="visually-hidden">問題名で検索</label>
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input id="approvedKeyword" class="search-input" type="search" name="keyword"
+                       placeholder="問題名で検索" th:value="${keyword}">
+            </div>
+
+            <button type="submit" class="search-button">検索</button>
+
+            <div class="difficulty-filter">
+                <label for="approvedDifficulty" class="difficulty-filter-label">難易度</label>
+                <select id="approvedDifficulty" class="difficulty-select" name="difficulty">
+                    <option value="">すべて</option>
+                    <option value="BEGINNER">初級</option>
+                    <option value="INTERMEDIATE">中級</option>
+                    <option value="ADVANCED">上級</option>
+                    <option value="EXPERT">超級</option>
+                </select>
+            </div>
+        </form>
+
+        <div class="question-table-section">
+            <table class="question-table">
+                <thead>
+                <tr>
+                    <th scope="col">問題名</th>
+                    <th scope="col">難易度</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=1)}" href="question-detail.html">
+                            2つの整数の足し算
+                        </a>
+                        <p class="question-summary">
+                            標準入力から受け取った2つの整数の和を計算して出力する基礎問題です。入出力の基本と整数型の扱いに慣れておきましょう。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--beginner">初級</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                        <button type="button" class="action-button action-button--delete">削除</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=2)}" href="question-detail.html">
+                            素数判定
+                        </a>
+                        <p class="question-summary">
+                            与えられた整数が素数かどうかを判定する問題です。探索範囲の工夫や計算量の見積もりを確認しながら実装します。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--intermediate">中級</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                        <button type="button" class="action-button action-button--delete">削除</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=3)}" href="question-detail.html">
+                            バブルソート
+                        </a>
+                        <p class="question-summary">
+                            隣り合う要素を比較して並べ替えるソートアルゴリズムを実装する問題です。スワップ回数の数え方や配列の境界条件を確認します。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--advanced">上級</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                        <button type="button" class="action-button action-button--delete">削除</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=4)}" href="question-detail.html">
+                            ナップサック問題
+                        </a>
+                        <p class="question-summary">
+                            容量制限のあるナップサックに価値の合計が最大となるように品物を選ぶ動的計画法の問題です。状態遷移の定義と配列サイズに注意します。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--expert">超級</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                        <button type="button" class="action-button action-button--delete">削除</button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="question-note">
+            問題名を押すと、問題詳細画面に進みます。削除を押すと確認のポップアップがでます。
+        </p>
+    </section>
+
+    <!-- 一時保存 -->
+    <section class="tab-panel is-hidden" data-panel="DRAFT" aria-label="一時保存問題一覧">
+        <div class="question-table-section">
+            <table class="question-table">
+                <thead>
+                <tr>
+                    <th scope="col">問題名</th>
+                    <th scope="col">難易度</th>
+                    <th scope="col">状態</th>
+                    <th scope="col">操作</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=5)}" href="question-detail.html">
+                            2つの整数の足し算
+                        </a>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--beginner">初級</span>
+                    </td>
+                    <td class="question-status-cell">
+                        <span class="state-badge state-badge--unrequested">未リクエスト</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=6)}" href="question-detail.html">
+                            素数判定
+                        </a>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--intermediate">中級</span>
+                    </td>
+                    <td class="question-status-cell">
+                        <span class="state-badge state-badge--unrequested">未リクエスト</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=7)}" href="question-detail.html">
+                            バブルソート
+                        </a>
+                        <p class="question-feedback">
+                            管理者の指摘：テストケース2の期待出力が誤ってます。確認してください。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--advanced">上級</span>
+                    </td>
+                    <td class="question-status-cell">
+                        <span class="state-badge state-badge--returned">差し戻し</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=8)}" href="question-detail.html">
+                            ナップサック問題
+                        </a>
+                        <p class="question-feedback">
+                            管理者の指摘：問題文に、入力の形式や制約条件の説明が足りません。
+                        </p>
+                    </td>
+                    <td class="question-difficulty-cell">
+                        <span class="difficulty-badge difficulty-badge--expert">超級</span>
+                    </td>
+                    <td class="question-status-cell">
+                        <span class="state-badge state-badge--returned">差し戻し</span>
+                    </td>
+                    <td class="question-actions">
+                        <button type="button" class="action-button action-button--edit">編集</button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="question-note">
+            管理者が登録した問題と、差し戻した問題の一時保存の一覧です。
+        </p>
+    </section>
+
+    <!-- 未承認 -->
+    <section class="tab-panel is-hidden" data-panel="PENDING" aria-label="未承認問題一覧">
+        <div class="question-table-section">
+            <table class="question-table">
+                <thead>
+                <tr>
+                    <th scope="col">問題名</th>
+                    <th scope="col">拒否理由・修正依頼</th>
+                    <th scope="col">判定</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr data-judge-state="UNJUDGED">
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=9)}" href="question-detail.html">
+                            階乗の計算
+                        </a>
+                        <div class="question-meta">
+                            <span class="difficulty-badge difficulty-badge--beginner">初級</span>
+                            <span class="decision-badge decision-badge--unjudged">未判定</span>
+                        </div>
+                    </td>
+                    <td class="question-reason-cell">
+                        <label for="reason-9" class="visually-hidden">階乗の計算の拒否理由・修正依頼</label>
+                        <textarea id="reason-9" class="reason-textarea" rows="2">許可しない場合は差し戻し理由や修正依頼を入力してください。入力後に判定内容を確定すると作成者へ通知されます。</textarea>
+                    </td>
+                    <td class="question-judge-cell">
+                        <button type="button" class="judge-button judge-button--approve">許可する</button>
+                    </td>
+                </tr>
+                <tr data-judge-state="UNJUDGED">
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=10)}" href="question-detail.html">
+                            二分探索
+                        </a>
+                        <div class="question-meta">
+                            <span class="difficulty-badge difficulty-badge--intermediate">中級</span>
+                            <span class="decision-badge decision-badge--unjudged">未判定</span>
+                        </div>
+                    </td>
+                    <td class="question-reason-cell">
+                        <label for="reason-10" class="visually-hidden">二分探索の拒否理由・修正依頼</label>
+                        <textarea id="reason-10" class="reason-textarea" rows="2">許可しない場合は差し戻し理由や修正依頼を入力してください。入力後に判定内容を確定すると作成者へ通知されます。</textarea>
+                    </td>
+                    <td class="question-judge-cell">
+                        <button type="button" class="judge-button judge-button--approve">許可する</button>
+                    </td>
+                </tr>
+                <tr data-judge-state="UNJUDGED">
+                    <td class="question-name-cell">
+                        <a class="question-name-link" th:href="@{/admin/questions/{id}(id=11)}" href="question-detail.html">
+                            最長共通部分列
+                        </a>
+                        <div class="question-meta">
+                            <span class="difficulty-badge difficulty-badge--advanced">上級</span>
+                            <span class="decision-badge decision-badge--unjudged">未判定</span>
+                        </div>
+                    </td>
+                    <td class="question-reason-cell">
+                        <label for="reason-11" class="visually-hidden">最長共通部分列の拒否理由・修正依頼</label>
+                        <textarea id="reason-11" class="reason-textarea" rows="2">許可しない場合は差し戻し理由や修正依頼を入力してください。入力後に判定内容を確定すると作成者へ通知されます。</textarea>
+                    </td>
+                    <td class="question-judge-cell">
+                        <button type="button" class="judge-button judge-button--approve">許可する</button>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="judge-submit-bar">
+            <button type="button" class="submit-judge-button">判定を送信</button>
+        </div>
+
+        <p class="question-note">
+            管理者が判定すると、メールで知らせます。判定が出るまで、この一覧に表示されます。
+        </p>
+    </section>
+</main>
 </body>
 </html>

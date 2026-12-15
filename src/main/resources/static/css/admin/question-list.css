@@ -1,0 +1,544 @@
+@charset "UTF-8";
+
+:root {
+  --font-sans: 'Noto Sans JP', sans-serif;
+  --space-xs: 6px;
+  --space-sm: 10px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+  --badge-size: 22px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-xl: 32px;
+  --page-max-width: 1120px;
+
+  --color-primary: #0A6C99;
+  --color-danger: #C92727;
+  --color-on-primary: #FFFFFF;
+  --color-page-bg: #E9F1FE;
+  --color-text-primary: #0B2A3C;
+  --color-surface: #FFFFFF;
+  --color-border: #CBD5E1;
+  --color-table-border: #CBCBCB;
+  --color-muted: #64748B;
+
+  /* 難易度アイコン */
+  --color-diff-beginner-bg: #E3F6E8;
+  --color-diff-beginner-text: #14532D;
+  --color-diff-intermediate-bg: #D6EEF9;
+  --color-diff-intermediate-text: #0A5A82;
+  --color-diff-advanced-bg: #FFF1D6;
+  --color-diff-advanced-text: #7A3E00;
+  --color-diff-expert-bg: #EDE3FA;
+  --color-diff-expert-text: #4B2A85;
+
+  /* 状態アイコン（一時保存タブ） */
+  --color-state-unrequested-bg: #E9F1FE;
+  --color-state-unrequested-text: #0A6C99;
+  --color-state-returned-bg: #FFF1D6;
+  --color-state-returned-text: #7A3E00;
+
+  /* 判定アイコン（未承認タブ・難易度の隣） */
+  --color-decision-approved-bg: #E3F6E8;
+  --color-decision-approved-text: #14532D;
+  --color-decision-returned-bg: #FFF1D6;
+  --color-decision-returned-text: #7A3E00;
+  --color-decision-unjudged-bg: #D6EEF9;
+  --color-decision-unjudged-text: #0A5A82;
+
+  /* 判定ボタン（未承認タブ） */
+  --color-judge-done-text: #14532D;
+  --color-judge-done-bg: #E3F6E8;
+  --color-judge-done-border: #5EA143;
+  --color-judge-approve-text: #1B3A0A;
+  --color-judge-approve-bg: #A3D65C;
+  --color-judge-reject-text: #FFFFFF;
+  --color-judge-reject-bg: #C92727;
+
+  /* 拒否理由・修正依頼入力欄 */
+  --color-reason-disabled-text: #757575;
+  --color-reason-disabled-bg: #EEF2F5;
+  --color-reason-disabled-border: #9CC3D6;
+  --color-reason-default-text: #757575;
+  --color-reason-default-bg: #FFFFFF;
+  --color-reason-default-border: #9CC3D6;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-page-bg);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.question-page {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-lg) var(--space-2xl);
+}
+
+.question-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.question-heading-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.question-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.create-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.status-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+
+.status-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-width: 0 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.status-tab.is-active {
+  border-bottom-color: var(--color-primary);
+}
+
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 var(--badge-size);
+  width: var(--badge-size);
+  height: var(--badge-size);
+  padding: 0;
+  box-sizing: border-box;
+  border-radius: var(--radius-circle);
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-tab.is-active .tab-count {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.question-search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.search-input-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex: 1 1 auto;
+  height: 42px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  box-sizing: border-box;
+}
+
+.search-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--color-muted);
+}
+
+.search-input {
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  outline: none;
+}
+
+.search-button {
+  height: 42px;
+  padding: 0 var(--space-lg);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.difficulty-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: var(--space-sm);
+}
+
+.difficulty-filter-label {
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.difficulty-select {
+  height: 42px;
+  min-width: 112px;
+  padding: 0 var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.question-table-section {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-table-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  overflow: hidden;
+}
+
+.question-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.question-table th {
+  padding: var(--space-md) var(--space-lg);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: left;
+}
+
+.question-table td {
+  padding: var(--space-md) var(--space-lg);
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: var(--color-table-border);
+  vertical-align: middle;
+}
+
+.question-name-cell {
+  min-width: 220px;
+  max-width: 520px;
+}
+
+.question-name-link {
+  display: block;
+  width: fit-content;
+  color: var(--color-text-primary);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.question-summary {
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-primary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.question-feedback {
+  display: block;
+  width: fit-content;
+  margin: var(--space-sm) 0 0;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-state-returned-bg);
+  color: var(--color-state-returned-text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.question-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+
+.question-difficulty-cell,
+.question-status-cell,
+.question-actions,
+.question-judge-cell {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.question-table th:nth-child(2),
+.question-table th:nth-child(3),
+.question-table th:nth-child(4) {
+  text-align: center;
+}
+
+.question-table th:first-child {
+  text-align: left;
+}
+
+.difficulty-badge,
+.state-badge,
+.decision-badge {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* 難易度バッジ配色 */
+.difficulty-badge--beginner {
+  background-color: var(--color-diff-beginner-bg);
+  color: var(--color-diff-beginner-text);
+}
+
+.difficulty-badge--intermediate {
+  background-color: var(--color-diff-intermediate-bg);
+  color: var(--color-diff-intermediate-text);
+}
+
+.difficulty-badge--advanced {
+  background-color: var(--color-diff-advanced-bg);
+  color: var(--color-diff-advanced-text);
+}
+
+.difficulty-badge--expert {
+  background-color: var(--color-diff-expert-bg);
+  color: var(--color-diff-expert-text);
+}
+
+/* 状態バッジ配色（一時保存タブ） */
+.state-badge--unrequested {
+  background-color: var(--color-state-unrequested-bg);
+  color: var(--color-state-unrequested-text);
+}
+
+.state-badge--returned {
+  background-color: var(--color-state-returned-bg);
+  color: var(--color-state-returned-text);
+}
+
+/* 判定バッジ配色（未承認タブ・難易度の隣） */
+.decision-badge--approved {
+  background-color: var(--color-decision-approved-bg);
+  color: var(--color-decision-approved-text);
+}
+
+.decision-badge--returned {
+  background-color: var(--color-decision-returned-bg);
+  color: var(--color-decision-returned-text);
+}
+
+.decision-badge--unjudged {
+  background-color: var(--color-decision-unjudged-bg);
+  color: var(--color-decision-unjudged-text);
+}
+
+.action-button,
+.judge-button {
+  padding: var(--space-xs) var(--space-md);
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.judge-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 108px;
+  height: 36px;
+  padding: 0 var(--space-sm);
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.judge-button--done {
+  border-color: var(--color-judge-done-border);
+  background-color: var(--color-judge-done-bg);
+  color: var(--color-judge-done-text);
+}
+
+.judge-button--approve {
+  border-color: var(--color-judge-approve-bg);
+  background-color: var(--color-judge-approve-bg);
+  color: var(--color-judge-approve-text);
+}
+
+.judge-button--reject {
+  border-color: var(--color-judge-reject-bg);
+  background-color: var(--color-judge-reject-bg);
+  color: var(--color-judge-reject-text);
+  cursor: not-allowed;
+}
+
+.action-button--edit {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.action-button--delete {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger);
+  color: var(--color-on-primary);
+}
+
+.action-button + .action-button {
+  margin-left: var(--space-sm);
+}
+
+.question-reason-cell {
+  width: 48%;
+}
+
+.reason-textarea {
+  width: 100%;
+  height: 84px;
+  box-sizing: border-box;
+  padding: var(--space-sm) var(--space-md);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-reason-default-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-reason-default-bg);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  resize: none;
+}
+
+.reason-textarea:not(:disabled).is-placeholder {
+  color: var(--color-reason-default-text);
+}
+
+.reason-textarea:not(:disabled).has-input {
+  color: var(--color-text-primary);
+}
+
+.reason-textarea:disabled {
+  border-color: var(--color-reason-disabled-border);
+  background-color: var(--color-reason-disabled-bg);
+  color: var(--color-reason-disabled-text);
+}
+
+.judge-submit-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-lg);
+}
+
+.submit-judge-button {
+  padding: var(--space-sm) var(--space-lg);
+  border-width: 1px;
+  border-style: dashed;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.question-note {
+  margin: var(--space-md) 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.is-hidden {
+  display: none;
+}
