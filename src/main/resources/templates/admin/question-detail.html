@@ -1,10 +1,154 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <title>問題詳細(大会運営・管理者側)</title>
+    <link rel="stylesheet" href="../../static/css/admin/question-detail.css"
+          th:href="@{/css/admin/question-detail.css}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" defer></script>
+    <script src="../../static/js/admin/question-detail.js"
+            th:src="@{/js/admin/question-detail.js}" defer></script>
 </head>
 <body>
+<main class="detail-page">
+    <div class="detail-back-bar">
+        <a class="back-link" th:href="@{/admin/questions}" href="question-list.html">← 問題一覧へ戻る</a>
+    </div>
 
+    <div class="detail-header">
+        <h1 class="detail-title" th:text="${question != null ? question.title : '偶数の合計値の計算'}">偶数の合計値の計算</h1>
+        <span class="difficulty-badge difficulty-badge--beginner"
+              th:text="${question != null ? question.difficultyLabel : '初級'}">初級</span>
+        <span class="estimated-time"
+              th:text="${question != null ? '目安 ' + question.estimatedMinutes + '分' : '目安 5分'}">目安 5分</span>
+        <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
+    </div>
+
+    <div class="status-banner" role="status">
+        <span class="status-banner-title">未承認（判定待ち）</span>
+        <span>大会運営から確認を依頼された問題です。内容を確認して、判定してください。</span>
+    </div>
+
+    <!-- 問題文 -->
+    <section class="detail-card" aria-labelledby="section-statement">
+        <h2 id="section-statement" class="detail-card-header">問題名</h2>
+        <div class="detail-card-body">
+            <p class="detail-text"
+               th:text="${question != null ? question.statement : '整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。'}">整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</p>
+        </div>
+    </section>
+
+    <!-- 備考 -->
+    <section class="detail-card" aria-labelledby="section-notes">
+        <h2 id="section-notes" class="detail-card-header">備考</h2>
+        <div class="detail-card-body">
+            <p class="detail-text" th:text="${question != null ? question.notes : '1 <= N <= 1000'}">1 &lt;= N &lt;= 1000</p>
+        </div>
+    </section>
+
+    <!-- テストケース -->
+    <section class="detail-card" aria-labelledby="section-testcases">
+        <h2 id="section-testcases" class="detail-card-header">テストケース（標準入力・期待出力）</h2>
+        <div class="detail-card-body detail-card-body--flush">
+            <div class="testcase-row">
+                <div class="testcase-label">テストケース1</div>
+                <div class="testcase-fields">
+                    <div class="testcase-field">
+                        <label for="tc-input-1" class="testcase-field-label">標準入力</label>
+                        <input id="tc-input-1" class="testcase-box" type="text" value="10" readonly>
+                    </div>
+                    <div class="testcase-field">
+                        <label for="tc-output-1" class="testcase-field-label">期待出力</label>
+                        <input id="tc-output-1" class="testcase-box" type="text" value="30" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="testcase-row">
+                <div class="testcase-label">テストケース2</div>
+                <div class="testcase-fields">
+                    <div class="testcase-field">
+                        <label for="tc-input-2" class="testcase-field-label">標準入力</label>
+                        <input id="tc-input-2" class="testcase-box" type="text" value="1" readonly>
+                    </div>
+                    <div class="testcase-field">
+                        <label for="tc-output-2" class="testcase-field-label">期待出力</label>
+                        <input id="tc-output-2" class="testcase-box" type="text" value="0" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="testcase-row">
+                <div class="testcase-label">テストケース3</div>
+                <div class="testcase-fields">
+                    <div class="testcase-field">
+                        <label for="tc-input-3" class="testcase-field-label">標準入力</label>
+                        <input id="tc-input-3" class="testcase-box" type="text" value="100" readonly>
+                    </div>
+                    <div class="testcase-field">
+                        <label for="tc-output-3" class="testcase-field-label">期待出力</label>
+                        <input id="tc-output-3" class="testcase-box" type="text" value="2550" readonly>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 模範解答 -->
+    <section class="detail-card" aria-labelledby="section-answer">
+        <h2 id="section-answer" class="detail-card-header">模範解答</h2>
+        <div class="detail-card-body">
+            <label for="answerLanguage" class="answer-lang-caption">言語（試し実行）</label>
+            <div class="answer-toolbar">
+                <select id="answerLanguage" class="language-select" name="language" aria-label="使用言語">
+                    <option value="java" selected>Java</option>
+                </select>
+                <button type="button" id="trialRunButton" class="trial-run-button">試し実行</button>
+            </div>
+
+            <div id="monacoEditorContainer" class="monaco-editor-box" aria-label="模範解答コードエディタ"></div>
+            <textarea id="answerCodeFallback" class="code-fallback is-hidden" rows="12" aria-label="模範解答コード"></textarea>
+
+            <p class="answer-testcase4-label">テストケース4</p>
+
+            <div class="answer-io-grid">
+                <div class="answer-io-field">
+                    <label for="answerStdinInput" class="answer-io-label">標準入力</label>
+                    <input id="answerStdinInput" class="answer-io-box" type="text" value="">
+                </div>
+                <div class="answer-io-field">
+                    <label for="answerExpectedOutputInput" class="answer-io-label">期待出力</label>
+                    <input id="answerExpectedOutputInput" class="answer-io-box" type="text" value="">
+                </div>
+            </div>
+
+            <div id="trialRunResult" class="trial-run-result" aria-live="polite">[Java] テストケース実行結果:</div>
+        </div>
+    </section>
+
+    <!-- 判定 -->
+    <section class="detail-card" aria-labelledby="section-judge">
+        <h2 id="section-judge" class="detail-card-header">判定</h2>
+        <div class="detail-card-body">
+            <label for="rejectReasonInput" class="judge-heading">拒否理由・修正依頼</label>
+            <p class="judge-subtext">許可しない場合は、直してほしい点を書いてください（必須）</p>
+
+            <textarea id="rejectReasonInput"
+                      class="judge-reason-textarea"
+                      rows="3"
+                      placeholder="例：テストケース2の期待出力が誤っています。"></textarea>
+
+            <div class="judge-footer">
+                <p class="judge-note">判定は一覧に反映されます。すべての問題を判定すると、一覧から送信できます。</p>
+                <div class="judge-actions">
+                    <a class="back-list-button" th:href="@{/admin/questions}" href="question-list.html">一覧へ戻る</a>
+                    <button type="button" id="judgeActionButton" class="judge-action-button judge-action-button--approve">
+                        許可する
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
 </body>
 </html>
