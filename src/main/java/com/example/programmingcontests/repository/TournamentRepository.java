@@ -93,6 +93,11 @@ public class TournamentRepository {
         return tournamentMapper.startPublishedTournament(id);
     }
 
+    /** 制限時間を過ぎた開催中の大会を終了にし、更新した件数を返す */
+    public int finishExpiredTournaments() {
+        return tournamentMapper.finishExpiredTournaments();
+    }
+
     public void deleteQuestionList(int tournamentId) {
         tournamentMapper.deleteQuestionList(tournamentId);
     }

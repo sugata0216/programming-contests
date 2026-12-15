@@ -175,6 +175,12 @@ public interface TournamentMapper {
             + " WHERE id = #{id} AND is_deleted = false AND is_published = true AND status = 'before'")
     int startPublishedTournament(int id);
 
+    // 開始(date)から制限時間がたった開催中の大会を、まとめて終了にする。更新した件数を返す
+    @Update("UPDATE tournaments SET status = 'after', updated_at = current_timestamp"
+            + " WHERE status = 'ongoing' AND is_deleted = false"
+            + " AND date + make_interval(mins => time_limit) <= current_timestamp")
+    int finishExpiredTournaments();
+
     @Delete("DELETE FROM question_list WHERE tournament_id = #{tournamentId}")
     void deleteQuestionList(int tournamentId);
 
