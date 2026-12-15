@@ -6,6 +6,7 @@ import com.example.programmingcontests.form.TrialRunForm;
 import com.example.programmingcontests.form.TrialRunTestcaseForm;
 import com.example.programmingcontests.repository.LanguageRepository;
 import com.example.programmingcontests.util.Judge0Client;
+import com.example.programmingcontests.util.Judge0MemoryLimits;
 import com.example.programmingcontests.util.Judge0Result;
 import com.example.programmingcontests.util.Judge0Testcase;
 import com.example.programmingcontests.viewmodel.TrialRunResultViewModel;
@@ -41,7 +42,8 @@ class TrialRunServiceTest {
     void setUp() {
         languageRepository = mock(LanguageRepository.class);
         judge0Client = mock(Judge0Client.class);
-        trialRunService = new TrialRunService(languageRepository, judge0Client, 128000, 512000, 256000);
+        trialRunService = new TrialRunService(languageRepository, judge0Client,
+                new Judge0MemoryLimits(128000, 512000, 256000));
         when(languageRepository.getLanguageById(1)).thenReturn(language(1, "Java", 62));
         when(languageRepository.getLanguageById(2)).thenReturn(language(2, "Python", 71));
         when(languageRepository.getLanguageById(3)).thenReturn(language(3, "JavaScript", 63));
