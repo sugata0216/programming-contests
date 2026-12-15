@@ -29,7 +29,9 @@ class UserMapperTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM users");
+        // data.sql のサンプルデータが子のテーブルから参照しているので、参照している行ごと空にする。
+        // TRUNCATE もテストの終わりにロールバックされる
+        jdbcTemplate.update("TRUNCATE users CASCADE");
         jdbcTemplate.update("INSERT INTO users (mail, name, password) VALUES ('user@example.com', 'user', 'x')");
         jdbcTemplate.update("INSERT INTO users (mail, name, password, is_admin, is_active) VALUES ('admin@example.com', 'admin', 'x', true, false)");
         userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE mail = 'user@example.com'", Integer.class);

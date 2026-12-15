@@ -29,10 +29,9 @@ class QuestionImageMapperTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM question_images");
-        jdbcTemplate.update("DELETE FROM questions");
-        jdbcTemplate.update("DELETE FROM users");
-        jdbcTemplate.update("DELETE FROM difficulty");
+        // data.sql のサンプルデータが子のテーブルから参照しているので、参照している行ごと空にする。
+        // TRUNCATE もテストの終わりにロールバックされる
+        jdbcTemplate.update("TRUNCATE question_images, questions, users, difficulty CASCADE");
         jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('easy', 10)");
         jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer) VALUES ('owner@example.com', 'owner', 'x', true)");
         int difficultyId = jdbcTemplate.queryForObject("SELECT id FROM difficulty", Integer.class);

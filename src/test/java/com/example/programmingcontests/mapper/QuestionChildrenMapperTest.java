@@ -39,13 +39,9 @@ class QuestionChildrenMapperTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM model_answers");
-        jdbcTemplate.update("DELETE FROM testcases");
-        jdbcTemplate.update("DELETE FROM sections");
-        jdbcTemplate.update("DELETE FROM questions");
-        jdbcTemplate.update("DELETE FROM users");
-        jdbcTemplate.update("DELETE FROM difficulty");
-        jdbcTemplate.update("DELETE FROM languages");
+        // data.sql のサンプルデータが子のテーブルから参照しているので、参照している行ごと空にする。
+        // TRUNCATE もテストの終わりにロールバックされる
+        jdbcTemplate.update("TRUNCATE model_answers, testcases, sections, questions, users, difficulty, languages CASCADE");
         jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('easy', 10)");
         jdbcTemplate.update("INSERT INTO users (mail, name, password, is_organizer) VALUES ('owner@example.com', 'owner', 'x', true)");
         jdbcTemplate.update("INSERT INTO languages (name, version, judge0_language_id) VALUES ('Java', 'OpenJDK 13.0.1', 62)");
