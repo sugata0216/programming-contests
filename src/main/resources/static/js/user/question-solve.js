@@ -132,6 +132,11 @@ async function confirmSubmit() {
 
     closeSubmitModal();
 
+    // 「提出」を続けて押されても、送信は1回だけにする
+    if (document.querySelector(".submit-button").disabled) {
+        return;
+    }
+
     if (!editor1) {
         output.textContent = "コードエディタを準備できませんでした。";
         return;
