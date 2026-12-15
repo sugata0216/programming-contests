@@ -34,20 +34,6 @@ function switchScreen(screenId) {
 let editor1;
 let editor2;
 
-const defaultCode = `a = int(input())
-b = int(input())
-
-for x in range(a, b + 1):
-    if x % 3 == 0 and x % 5 == 0:
-        print('FizzBuzz')
-    elif x % 3 == 0:
-        print('Fizz')
-    elif x % 5 == 0:
-        print('Buzz')
-    else:
-        print(x)
-`;
-
 function toMonacoLanguage(name) {
     const key = (name || "").trim().toLowerCase();
     const languages = {
@@ -75,7 +61,9 @@ require.config({
 
 require(["vs/editor/editor.main"], function () {
     const editorElement = document.getElementById("editor1");
-    const initialCode = editorElement.dataset.initialCode || defaultCode;
+    const initialCode = editorElement.dataset.initialCode || "";
+    // 提出済みの解答は変えられないので、読み取り専用で出す
+    const submitted = document.getElementById("codingScreen").dataset.submitted === "true";
 
     editor1 = monaco.editor.create(editorElement, {
         value: initialCode,
@@ -83,6 +71,7 @@ require(["vs/editor/editor.main"], function () {
         theme: "vs-dark",
         automaticLayout: true,
         fontSize: 14,
+        readOnly: submitted,
         minimap: { enabled: false },
         scrollBeyondLastLine: false
     });
@@ -137,23 +126,74 @@ function closeSubmitModal() {
    提出確定
 ========================== */
 
-function confirmSubmit() {
+async function confirmSubmit() {
+    const output = document.getElementById("testOutputText");
+    const status = document.getElementById("testStatus");
 
     closeSubmitModal();
 
-    document.getElementById("successModal")
-        .classList.add("show");
+    if (!editor1) {
+        output.textContent = "コードエディタを準備できませんでした。";
+        return;
+    }
 
+    // 送信中に書き換えたり、もう一度押したりできないようにする
+    setAnswerLocked(true);
+    output.textContent = "解答を提出しています…";
+    status.textContent = "提出中";
+
+    try {
+        const response = await fetch(document.getElementById("codingScreen").dataset.submissionUrl, {
+            method: "POST",
+            headers: jsonHeaders(),
+            body: JSON.stringify({
+                sourceCode: editor1.getValue(),
+                languageId: Number(document.getElementById("language1").value)
+            })
+        });
+        const body = await readJson(response);
+        if (!response.ok) {
+            throw new Error(body.message || `提出に失敗しました (${response.status})`);
+        }
+
+        output.textContent = "解答を提出しました。";
+        status.textContent = "提出済み";
+        document.getElementById("submittedCount").textContent = body.submittedCount;
+        document.getElementById("questionCount").textContent = `/${body.questionCount}`;
+        document.getElementById("successModal").classList.add("show");
+    } catch (error) {
+        // コードは残したまま、もう一度提出できるようにする
+        setAnswerLocked(false);
+        output.textContent = error.message || "提出に失敗しました。";
+        status.textContent = "失敗";
+    }
+}
+
+function setAnswerLocked(locked) {
+    editor1.updateOptions({ readOnly: locked });
+    document.getElementById("language1").disabled = locked;
+    document.querySelector(".submit-button").disabled = locked;
+    document.querySelector(".run-button").disabled = locked;
+}
+
+function jsonHeaders() {
+    const headers = { "Content-Type": "application/json" };
+    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+    if (csrfToken && csrfHeader) {
+        headers[csrfHeader] = csrfToken;
+    }
+    return headers;
 }
 
 
 /* ==========================
-   結果画面へ移動
+   問題一覧へ戻る
 ========================== */
 
-function goToResultPage() {
+function goToQuestionList() {
 
-    window.location.href = "/user/contest-result";
+    window.location.href = document.getElementById("codingScreen").dataset.listUrl;
 
 }
 
@@ -176,15 +216,12 @@ async function runTest() {
     }
 
     const runUrl = screen.dataset.runUrl;
-    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
-    const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
-    const headers = { "Content-Type": "application/json" };
+    const headers = jsonHeaders();
 
-    if (csrfToken && csrfHeader) {
-        headers[csrfHeader] = csrfToken;
-    }
-
+    // 実行中に提出すると、後から届く実行結果が提出の表示を上書きするので、提出も止める
+    const submitButton = document.querySelector(".submit-button");
     button.disabled = true;
+    submitButton.disabled = true;
     list.replaceChildren();
     output.textContent = "テストケースを送信しています…";
     status.textContent = "実行中";
@@ -237,6 +274,7 @@ async function runTest() {
         status.textContent = "失敗";
     } finally {
         button.disabled = false;
+        submitButton.disabled = false;
     }
 }
 
