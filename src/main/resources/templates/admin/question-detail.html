@@ -17,21 +17,64 @@
 
     <div class="detail-header">
         <h1 class="detail-title" th:text="${question.name}">偶数の合計値の計算</h1>
-        <span class="difficulty-badge difficulty-badge--beginner">初級</span>
-        <span class="estimated-time">目安 5分</span>
+        <span class="difficulty-badge"
+              th:classappend="${question.difficultyName == '初級' ? 'difficulty-badge--beginner'
+                              : question.difficultyName == '中級' ? 'difficulty-badge--intermediate'
+                              : question.difficultyName == '上級' ? 'difficulty-badge--advanced'
+                              : question.difficultyName == '超級' ? 'difficulty-badge--expert' : ''}"
+              th:text="${question.difficultyName}">初級</span>
+        <span class="estimated-time" th:text="|目安 ${question.estimatedDuration}分|">目安 5分</span>
         <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
     </div>
 
-    <div class="status-banner" role="status">
-        <span class="status-banner-title">未承認（判定待ち）</span>
-        <span>大会運営から確認を依頼された問題です。内容を確認して、判定してください。</span>
+    <div class="status-banner" role="status" th:if="${successMessage}">
+        <span class="status-banner-title" th:text="${successMessage}">判断を保存しました</span>
+    </div>
+
+    <div class="status-banner">
+        <span class="status-banner-title" th:text="${question.statusLabel}">未承認（判定待ち）</span>
+        <span th:text="${question.statusDescription}">大会運営から確認を依頼された問題です。内容を確認して、判定してください。</span>
     </div>
 
     <!-- 問題文 -->
     <section class="detail-card" aria-labelledby="section-statement">
-        <h2 id="section-statement" class="detail-card-header">問題名</h2>
+        <h2 id="section-statement" class="detail-card-header">問題文</h2>
         <div class="detail-card-body">
-            <p class="detail-text">整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</p>
+            <p class="detail-text" th:text="${question.statement}">整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</p>
+        </div>
+    </section>
+
+    <!-- 入力・出力の説明 -->
+    <section class="detail-card" aria-labelledby="section-input">
+        <h2 id="section-input" class="detail-card-header">入力の説明</h2>
+        <div class="detail-card-body">
+            <p class="detail-text" th:text="${question.explanationInput}">整数 N が1行で与えられます。</p>
+        </div>
+    </section>
+
+    <section class="detail-card" aria-labelledby="section-output">
+        <h2 id="section-output" class="detail-card-header">出力の説明</h2>
+        <div class="detail-card-body">
+            <p class="detail-text" th:text="${question.explanationOutput}">偶数の合計値を1行に出力してください。</p>
+        </div>
+    </section>
+
+    <!-- 追加セクション -->
+    <section class="detail-card" th:each="section, stat : ${question.sections}"
+             th:attr="aria-labelledby=|section-extra-${stat.count}|">
+        <h2 class="detail-card-header" th:id="|section-extra-${stat.count}|" th:text="${section.name}">ヒント</h2>
+        <div class="detail-card-body">
+            <p class="detail-text" th:text="${section.content}">2 から順に足していきます。</p>
+        </div>
+    </section>
+
+    <!-- 画像 -->
+    <section class="detail-card" aria-labelledby="section-images" th:unless="${question.images.isEmpty()}">
+        <h2 id="section-images" class="detail-card-header">画像</h2>
+        <div class="detail-card-body">
+            <p class="detail-text" th:each="image : ${question.images}"><a target="_blank" rel="noopener"
+                th:href="@{/admin/questions/images/{name}(name=${image.name})}"
+                th:text="${image.title}" href="#">figure.png</a></p>
         </div>
     </section>
 
@@ -39,7 +82,7 @@
     <section class="detail-card" aria-labelledby="section-notes">
         <h2 id="section-notes" class="detail-card-header">備考</h2>
         <div class="detail-card-body">
-            <p class="detail-text">1 &lt;= N &lt;= 1000</p>
+            <p class="detail-text" th:text="${#strings.isEmpty(question.notes) ? 'なし' : question.notes}">1 &lt;= N &lt;= 1000</p>
         </div>
     </section>
 
@@ -47,104 +90,98 @@
     <section class="detail-card" aria-labelledby="section-testcases">
         <h2 id="section-testcases" class="detail-card-header">テストケース（標準入力・期待出力）</h2>
         <div class="detail-card-body detail-card-body--flush">
-            <div class="testcase-row">
-                <div class="testcase-label">テストケース1</div>
-                <div class="testcase-fields">
-                    <div class="testcase-field">
-                        <label for="tc-input-1" class="testcase-field-label">標準入力</label>
-                        <input id="tc-input-1" class="testcase-box" type="text" value="10" readonly>
-                    </div>
-                    <div class="testcase-field">
-                        <label for="tc-output-1" class="testcase-field-label">期待出力</label>
-                        <input id="tc-output-1" class="testcase-box" type="text" value="30" readonly>
-                    </div>
+            <div class="testcase-row" th:each="testcase, stat : ${question.testcases}">
+                <div class="testcase-label">
+                    <span th:text="|テストケース${stat.count}|">テストケース1</span>
+                    <span th:if="${testcase.sample}">（サンプル）</span>
                 </div>
-            </div>
-
-            <div class="testcase-row">
-                <div class="testcase-label">テストケース2</div>
                 <div class="testcase-fields">
                     <div class="testcase-field">
-                        <label for="tc-input-2" class="testcase-field-label">標準入力</label>
-                        <input id="tc-input-2" class="testcase-box" type="text" value="1" readonly>
+                        <label for="tc-input-1" th:for="|tc-input-${stat.count}|" class="testcase-field-label">標準入力</label>
+                        <textarea id="tc-input-1" th:id="|tc-input-${stat.count}|" class="testcase-box" readonly
+                                  th:text="${testcase.stdin}">10</textarea>
                     </div>
                     <div class="testcase-field">
-                        <label for="tc-output-2" class="testcase-field-label">期待出力</label>
-                        <input id="tc-output-2" class="testcase-box" type="text" value="0" readonly>
-                    </div>
-                </div>
-            </div>
-
-            <div class="testcase-row">
-                <div class="testcase-label">テストケース3</div>
-                <div class="testcase-fields">
-                    <div class="testcase-field">
-                        <label for="tc-input-3" class="testcase-field-label">標準入力</label>
-                        <input id="tc-input-3" class="testcase-box" type="text" value="100" readonly>
-                    </div>
-                    <div class="testcase-field">
-                        <label for="tc-output-3" class="testcase-field-label">期待出力</label>
-                        <input id="tc-output-3" class="testcase-box" type="text" value="2550" readonly>
+                        <label for="tc-output-1" th:for="|tc-output-${stat.count}|" class="testcase-field-label">期待出力</label>
+                        <textarea id="tc-output-1" th:id="|tc-output-${stat.count}|" class="testcase-box" readonly
+                                  th:text="${testcase.expectedOutput}">30</textarea>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- 模範解答 -->
+    <!-- 模範解答。コードは option の data-code に入れ、question-detail.js が選んだ言語のものを表示する -->
     <section class="detail-card" aria-labelledby="section-answer">
         <h2 id="section-answer" class="detail-card-header">模範解答</h2>
         <div class="detail-card-body">
-            <label for="answerLanguage" class="answer-lang-caption">言語（試し実行）</label>
+            <label for="answerLanguage" class="answer-lang-caption">言語</label>
             <div class="answer-toolbar">
-                <select id="answerLanguage" class="language-select" name="language" aria-label="使用言語">
-                    <option value="java" selected>Java</option>
+                <select id="answerLanguage" class="language-select">
+                    <option th:each="answer : ${question.modelAnswers}"
+                            th:value="${answer.languageId}"
+                            th:attr="data-code=${answer.answer}"
+                            th:text="${answer.languageName}">Java</option>
                 </select>
-                <button type="button" id="trialRunButton" class="trial-run-button">試し実行</button>
             </div>
 
             <div id="monacoEditorContainer" class="monaco-editor-box" aria-label="模範解答コードエディタ"></div>
-            <textarea id="answerCodeFallback" class="code-fallback is-hidden" rows="12" aria-label="模範解答コード"></textarea>
-
-            <p class="answer-testcase4-label">テストケース4</p>
-
-            <div class="answer-io-grid">
-                <div class="answer-io-field">
-                    <label for="answerStdinInput" class="answer-io-label">標準入力</label>
-                    <input id="answerStdinInput" class="answer-io-box" type="text" value="">
-                </div>
-                <div class="answer-io-field">
-                    <label for="answerExpectedOutputInput" class="answer-io-label">期待出力</label>
-                    <input id="answerExpectedOutputInput" class="answer-io-box" type="text" value="">
-                </div>
-            </div>
-
-            <div id="trialRunResult" class="trial-run-result" aria-live="polite">[Java] テストケース実行結果:</div>
+            <textarea id="answerCodeFallback" class="code-fallback is-hidden" rows="12" aria-label="模範解答コード" readonly></textarea>
         </div>
     </section>
 
-    <!-- 判定 -->
-    <section class="detail-card" aria-labelledby="section-judge">
+    <!-- リクエスト履歴 -->
+    <section class="detail-card" aria-labelledby="section-history">
+        <h2 id="section-history" class="detail-card-header">リクエスト履歴</h2>
+        <div class="detail-card-body" th:if="${question.requestHistory.isEmpty()}">
+            <p class="detail-text">まだリクエストを送っていません</p>
+        </div>
+        <div class="detail-card-body detail-card-body--flush" th:unless="${question.requestHistory.isEmpty()}">
+            <div class="testcase-row" th:each="history : ${question.requestHistory}">
+                <div class="testcase-label" th:text="${history.statusLabel}">拒否</div>
+                <div>
+                    <p class="detail-text" th:text="|送信日時: ${history.requestedAtText}|">送信日時: 2026/12/16(水) 10:30</p>
+                    <p class="detail-text" th:text="|説明: ${history.description}|">説明: 確認をお願いします</p>
+                    <p class="detail-text" th:if="${history.reviewReason}"
+                       th:text="|拒否の理由・修正依頼: ${history.reviewReason}|">拒否の理由・修正依頼: テストケース2の期待出力が誤っています。</p>
+                    <p class="detail-text" th:if="${history.reviewerName}"
+                       th:text="|審査した人: ${history.reviewerName}|">審査した人: 管理者</p>
+                    <p class="detail-text" th:if="${history.reviewedAtText}"
+                       th:text="|結果の送信日時: ${history.reviewedAtText}|">結果の送信日時: 2026/12/16(水) 15:00</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 判定。管理者が、結果を送信していないリクエストの問題を開いたときだけ出す -->
+    <section class="detail-card" aria-labelledby="section-judge" th:if="${question.reviewRequestId}">
         <h2 id="section-judge" class="detail-card-header">判定</h2>
-        <div class="detail-card-body">
+        <form class="detail-card-body" method="post"
+              th:action="@{/admin/questions/requests/{requestId}/questions/{questionId}/review(requestId=${question.reviewRequestId},questionId=${question.id})}">
             <label for="rejectReasonInput" class="judge-heading">拒否理由・修正依頼</label>
             <p class="judge-subtext">許可しない場合は、直してほしい点を書いてください（必須）</p>
+            <p class="judge-subtext" th:if="${question.reviewDecisionLabel}"
+               th:text="|今の判断: ${question.reviewDecisionLabel}|">今の判断: 拒否</p>
 
             <textarea id="rejectReasonInput"
                       class="judge-reason-textarea"
+                      name="reason"
                       rows="3"
-                      placeholder="例：テストケース2の期待出力が誤っています。"></textarea>
+                      placeholder="例：テストケース2の期待出力が誤っています。"
+                      th:text="${question.reviewReason}"></textarea>
 
             <div class="judge-footer">
                 <p class="judge-note">判定は一覧に反映されます。すべての問題を判定すると、一覧から送信できます。</p>
                 <div class="judge-actions">
                     <a class="back-list-button" th:href="@{/admin/questions}" href="question-list.html">一覧へ戻る</a>
-                    <button type="button" id="judgeActionButton" class="judge-action-button judge-action-button--approve">
+                    <!-- 理由が空なら「許可する」、入力があれば「拒否する」に question-detail.js が切り替える -->
+                    <button type="submit" id="judgeActionButton" class="judge-action-button judge-action-button--approve"
+                            name="decision" value="approved">
                         許可する
                     </button>
                 </div>
             </div>
-        </div>
+        </form>
     </section>
 </main>
 </body>

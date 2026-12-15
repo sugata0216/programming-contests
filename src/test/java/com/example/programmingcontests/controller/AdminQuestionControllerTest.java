@@ -45,8 +45,10 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.RequestService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
@@ -57,10 +59,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -713,6 +717,61 @@ class AdminQuestionControllerTest {
                 .andExpect(model().attribute("question", detail));
 
         verify(questionService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
+    }
+
+    private String detailHtml(QuestionDetailViewModel detail) throws Exception {
+        when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(new UserViewModel());
+        when(questionService.getQuestionDetail(eq(3), any())).thenReturn(detail);
+        return mockMvc.perform(get("/admin/questions/3").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void 問題詳細の画面に問題の内容を文字として表示する() throws Exception {
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setDifficultyName("中級");
+        detail.setEstimatedDuration(30);
+        detail.setStatement("<script>alert(1)</script>");
+        QuestionImageViewModel image = new QuestionImageViewModel();
+        image.setName("uuid-1");
+        image.setTitle("figure.png");
+        detail.setImages(List.of(image));
+        TestcaseViewModel testcase = new TestcaseViewModel();
+        testcase.setStdin("12 34");
+        testcase.setExpectedOutput("46");
+        testcase.setSample(true);
+        detail.setTestcases(List.of(testcase));
+        ModelAnswerViewModel answer = new ModelAnswerViewModel();
+        answer.setLanguageName("C++");
+        answer.setAnswer("cout << \"<script>\";");
+        detail.setModelAnswers(List.of(answer));
+
+        String html = detailHtml(detail);
+
+        assertTrue(html.contains("difficulty-badge--intermediate"));
+        assertTrue(html.contains("目安 30分"));
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertTrue(html.contains("/admin/questions/images/uuid-1"));
+        assertTrue(html.contains("（サンプル）"));
+        assertTrue(html.contains(">12 34</textarea>"));
+        assertTrue(html.contains("data-code=\"cout &lt;&lt; &quot;&lt;script&gt;&quot;;\""));
+    }
+
+    @Test
+    void 判定できる問題だけに保存済みの判断を入れた判定のフォームを出す() throws Exception {
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setId(3);
+        assertFalse(detailHtml(detail).contains("judgeActionButton"));
+
+        detail.setReviewRequestId(7);
+        detail.setReviewDecisionLabel("拒否");
+        detail.setReviewReason("直してください");
+        String html = detailHtml(detail);
+
+        assertTrue(html.contains("action=\"/admin/questions/requests/7/questions/3/review\""));
+        assertTrue(html.contains("今の判断: 拒否"));
+        assertTrue(html.contains(">直してください</textarea>"));
     }
 
     @Test
