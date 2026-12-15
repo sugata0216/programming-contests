@@ -4,7 +4,10 @@ import com.example.programmingcontests.entity.Tournament;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
@@ -22,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+@ExtendWith(OutputCaptureExtension.class)
 class TournamentNoticeMailSenderTest {
     private JavaMailSender mailSender;
     private TournamentNoticeMailSender sender;
@@ -118,15 +122,29 @@ class TournamentNoticeMailSenderTest {
     }
 
     @Test
-    void 送信に失敗しても例外を外へ伝えない() {
-        doThrow(new MailSendException(Map.of(new SimpleMailMessage(), new RuntimeException("x"))))
-                .doThrow(new MailAuthenticationException("x"))
+    void 一部を送れなくても例外を外へ伝えず送れなかった数をログに残す(CapturedOutput output) {
+        SimpleMailMessage failed = new SimpleMailMessage();
+        failed.setTo("a@morijyobi.ac.jp");
+        doThrow(new MailSendException(Map.of(failed, new RuntimeException("a@morijyobi.ac.jp に送れません"))))
                 .when(mailSender).send(any(SimpleMailMessage[].class));
         sender.sendAfterCommit(tournament(), twoUsers());
 
         assertDoesNotThrow(() -> registered().afterCommit());
+
+        assertTrue(output.getOut().contains("大会 10、2 通のうち 1 通"), output.getOut());
+        // 宛先やトークンはログに出さない
+        assertFalse(output.getOut().contains("a@morijyobi.ac.jp"));
+        assertFalse(output.getOut().contains("token-a"));
+    }
+
+    @Test
+    void メールサーバーにログインできなければ全部を送れなかった数にする(CapturedOutput output) {
+        doThrow(new MailAuthenticationException("x")).when(mailSender).send(any(SimpleMailMessage[].class));
+        sender.sendAfterCommit(tournament(), twoUsers());
+
         assertDoesNotThrow(() -> registered().afterCommit());
-        verify(mailSender, times(2)).send(any(SimpleMailMessage[].class));
+
+        assertTrue(output.getOut().contains("大会 10、2 通のうち 2 通"), output.getOut());
     }
 
     @Test
