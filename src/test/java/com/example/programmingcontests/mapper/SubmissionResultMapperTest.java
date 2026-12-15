@@ -6,12 +6,15 @@ import com.example.programmingcontests.dto.UngradedTestcaseDto;
 import com.example.programmingcontests.entity.SubmissionResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -214,6 +217,103 @@ class SubmissionResultMapperTest {
         GradingResultDto otherResult = submissionResultMapper.selectGradingResult(URL, questionId, otherUserId);
         assertEquals(2, otherResult.getJudgedCount());
         assertEquals(1, otherResult.getCorrectCount());
+    }
+
+    // 開いてから seconds 秒後に提出し、2件のテストケースが statusIds の順に判定された解答を作る
+    private int insertJudgedAnswer(int user, int seconds, int... statusIds) {
+        int id = insertAnswer(user, 0);
+        jdbcTemplate.update("UPDATE users_questions SET opened_at = submitted_at - make_interval(secs => ?) WHERE id = ?", seconds, id);
+        int[] testcaseIds = {firstTestcaseId, secondTestcaseId};
+        for (int i = 0; i < statusIds.length; i++) {
+            jdbcTemplate.update("INSERT INTO submission_results (users_question_id, testcase_id, status_id, judged_at)"
+                    + " VALUES (?, ?, ?, current_timestamp)", id, testcaseIds[i], statusIds[i]);
+        }
+        return id;
+    }
+
+    private void setDifficulty(String name) {
+        jdbcTemplate.update("UPDATE questions SET difficulty = (SELECT id FROM difficulty WHERE name = ?) WHERE id = ?", name, questionId);
+    }
+
+    private BigDecimal score(int usersQuestionId) {
+        return jdbcTemplate.queryForObject("SELECT score FROM users_questions WHERE id = ?", BigDecimal.class, usersQuestionId);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            // 難易度, 開いてから提出までの秒数, 2件目の判定, 得点
+            "初級, 62, 4, 49.5",
+            "初級, 29, 3, 100.0",
+            "初級, 30, 3, 99.0",
+            "初級, 89, 3, 99.0",
+            "初級, 90, 3, 98.0",
+            "中級, 90, 3, 294.0",
+            "上級, 60, 3, 594.0",
+            "超級, 60, 3, 990.0",
+            // 39分、40分、2時間。40分からは下がらない
+            "超級, 2340, 3, 610.0",
+            "超級, 2400, 3, 600.0",
+            "超級, 7200, 3, 600.0"
+    })
+    void 配点と時間と正解の割合から得点を計算する(String difficulty, int seconds, int secondStatusId, String expected) {
+        setDifficulty(difficulty);
+        int id = insertJudgedAnswer(userId, seconds, 3, secondStatusId);
+
+        submissionResultMapper.updateScores();
+
+        assertEquals(new BigDecimal(expected), score(id));
+    }
+
+    @Test
+    void 得点は小数第2位を四捨五入する() {
+        setDifficulty("中級");
+        int thirdTestcaseId = insertTestcase("3", 3);
+        // 3件のうち1件か2件の正解で割り切れないように、配点を 200 にする
+        jdbcTemplate.update("UPDATE difficulty SET points = 200 WHERE name = '中級'");
+        int oneCorrect = insertJudgedAnswer(userId, 0, 3, 4);
+        int twoCorrect = insertJudgedAnswer(otherUserId, 0, 3, 3);
+        for (int id : new int[]{oneCorrect, twoCorrect}) {
+            jdbcTemplate.update("INSERT INTO submission_results (users_question_id, testcase_id, status_id, judged_at)"
+                    + " VALUES (?, ?, 4, current_timestamp)", id, thirdTestcaseId);
+        }
+
+        submissionResultMapper.updateScores();
+
+        // 66.66… と 133.33…
+        assertEquals(new BigDecimal("66.7"), score(oneCorrect));
+        assertEquals(new BigDecimal("133.3"), score(twoCorrect));
+    }
+
+    @Test
+    void 一件も正解しなければ0点() {
+        int id = insertJudgedAnswer(userId, 300, 4, 6);
+
+        submissionResultMapper.updateScores();
+
+        assertEquals(new BigDecimal("0.0"), score(id));
+    }
+
+    @Test
+    void 判定が残っている解答と未提出の解答の得点は計算しない() {
+        int judging = insertJudgedAnswer(userId, 60, 3);
+        submissionResultMapper.insertSubmissionResults(List.of(result(judging, secondTestcaseId, "t1")));
+        int opened = insertAnswer(otherUserId, null);
+
+        submissionResultMapper.updateScores();
+
+        assertNull(score(judging));
+        assertNull(score(opened));
+    }
+
+    @Test
+    void 一度入れた得点は変えない() {
+        int id = insertJudgedAnswer(userId, 60, 3, 3);
+        submissionResultMapper.updateScores();
+        jdbcTemplate.update("UPDATE difficulty SET points = 500");
+
+        submissionResultMapper.updateScores();
+
+        assertEquals(new BigDecimal("99.0"), score(id));
     }
 
     @Test

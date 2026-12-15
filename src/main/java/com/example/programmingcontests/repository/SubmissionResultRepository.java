@@ -41,6 +41,11 @@ public class SubmissionResultRepository {
         submissionResultMapper.deletePendingResult(id);
     }
 
+    /** 全テストケースの判定が済み、得点がまだない解答に得点を入れる */
+    public void updateScores() {
+        submissionResultMapper.updateScores();
+    }
+
     /** 自分が提出した解答の採点結果の集計。提出していなければ null */
     public GradingResultDto selectGradingResult(String url, int questionId, int userId) {
         return submissionResultMapper.selectGradingResult(url, questionId, userId);

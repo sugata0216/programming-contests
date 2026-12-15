@@ -53,6 +53,36 @@ public interface SubmissionResultMapper {
     @Delete("DELETE FROM submission_results WHERE id = #{id} AND judged_at IS NULL")
     void deletePendingResult(int id);
 
+    /**
+     * 全テストケースの判定が済んだ解答のうち、得点がまだないものに得点を入れる。一度入れた得点は変えない。
+     * 得点 = 難易度の配点 × 時間の倍率 × 正解したテストケースの割合（小数第2位を四捨五入）。
+     * 時間の倍率は、問題を最初に開いてから提出するまでの1分ごとに 0.01 下がり、0.6 で止まる。
+     * 分は、29秒までを切り捨て、30秒からを切り上げる。
+     */
+    @Update("""
+            UPDATE users_questions uq
+            SET score = ROUND(d.points
+                              * GREATEST(1 - 0.01 * FLOOR(EXTRACT(EPOCH FROM uq.submitted_at - uq.opened_at) / 60 + 0.5), 0.6)
+                              * graded.correct_count / graded.testcase_count, 1)
+            FROM questions q
+            JOIN difficulty d ON d.id = q.difficulty,
+                 (SELECT answered.id,
+                         COUNT(*) AS testcase_count,
+                         COUNT(*) FILTER (WHERE sr.status_id = 3) AS correct_count
+                  FROM users_questions answered
+                  JOIN testcases tc ON tc.question_id = answered.question_id
+                  LEFT JOIN submission_results sr
+                         ON sr.users_question_id = answered.id AND sr.testcase_id = tc.id
+                  WHERE answered.submitted_at IS NOT NULL
+                    AND answered.score IS NULL
+                  GROUP BY answered.id
+                  HAVING COUNT(*) = COUNT(sr.judged_at)) graded
+            WHERE q.id = uq.question_id
+              AND graded.id = uq.id
+              AND uq.score IS NULL
+            """)
+    void updateScores();
+
     // 自分が提出した解答の集計。公開済みの大会の、提出済みの解答がなければ null
     @Select("SELECT (SELECT COUNT(*) FROM testcases tc WHERE tc.question_id = uq.question_id) AS testcase_count,"
             + " (SELECT COUNT(*) FROM submission_results sr"

@@ -92,10 +92,16 @@ public class AnswerGradingService {
         submissionResultRepository.insertSubmissionResults(results);
     }
 
-    // 送ったテストケースの判定を受け取って保存する。
-    // 1件ずつ独立した更新で、Judge0 の応答を待つ間に DB の接続をふさがないように、@Transactional は付けない
+    // 送ったテストケースの判定を受け取って保存し、全件の判定が済んだ解答の得点を計算する。
+    // Judge0 から受け取れなくても、判定が済んでいる解答の得点は計算する。
+    // どれも独立した更新で、Judge0 の応答を待つ間に DB の接続をふさがないように、@Transactional は付けない
     @Scheduled(cron = "${answer-grading.cron}")
     public void receiveResults() {
+        receivePendingResults();
+        submissionResultRepository.updateScores();
+    }
+
+    private void receivePendingResults() {
         List<PendingSubmissionResultDto> pendingResults =
                 submissionResultRepository.selectPendingResults(RETRY_MINUTES, RECEIVE_MAX_COUNT);
         if (pendingResults.isEmpty()) {
