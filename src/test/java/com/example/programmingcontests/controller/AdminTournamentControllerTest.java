@@ -6,11 +6,13 @@ import com.example.programmingcontests.exception.InvalidTournamentInputException
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.TournamentNotPublishableException;
+import com.example.programmingcontests.exception.TournamentNotStartableException;
 import com.example.programmingcontests.exception.handler.DuplicateTournamentUrlExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidTournamentInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotEditableExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotPublishableExceptionHandler;
+import com.example.programmingcontests.exception.handler.TournamentNotStartableExceptionHandler;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -59,7 +61,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = AdminTournamentController.class)
 @Import({SecurityConfig.class, LoginUserDetailsService.class, InvalidTournamentInputExceptionHandler.class,
         DuplicateTournamentUrlExceptionHandler.class, TournamentNotFoundExceptionHandler.class,
-        TournamentNotEditableExceptionHandler.class, TournamentNotPublishableExceptionHandler.class})
+        TournamentNotEditableExceptionHandler.class, TournamentNotPublishableExceptionHandler.class,
+        TournamentNotStartableExceptionHandler.class})
 class AdminTournamentControllerTest {
     private static final String DUPLICATE_MESSAGE =
             "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります";
@@ -602,5 +605,57 @@ class AdminTournamentControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(tournamentService, never()).publishTournament(anyInt());
+    }
+
+    @Test
+    void 開始すると一覧へ戻しsuccessMessageを渡す() throws Exception {
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(2, false, true))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("successMessage", "大会を開始しました"));
+
+        verify(tournamentService).startTournament(10);
+    }
+
+    @Test
+    void 管理者も開始できる() throws Exception {
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(1, true, false))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/tournaments"));
+
+        verify(tournamentService).startTournament(10);
+    }
+
+    @Test
+    void 開始できない大会なら一覧へ戻しerrorMessageを渡す() throws Exception {
+        String message = "開始日時より前には開始できません";
+        doThrow(new TournamentNotStartableException(message)).when(tournamentService).startTournament(10);
+
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(2, false, true))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", message));
+    }
+
+    @Test
+    void 開始で大会がなければ一覧へ戻しerrorMessageを渡す() throws Exception {
+        doThrow(new TournamentNotFoundException(NOT_FOUND_MESSAGE)).when(tournamentService).startTournament(10);
+
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(2, false, true))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
+    }
+
+    @Test
+    void 利用者は開始できない() throws Exception {
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(3, false, false))).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verify(tournamentService, never()).startTournament(anyInt());
+    }
+
+    @Test
+    void CSRFトークンがなければ開始できない() throws Exception {
+        mockMvc.perform(post("/admin/tournaments/10/start").with(user(loginUser(2, false, true))))
+                .andExpect(status().isForbidden());
+
+        verify(tournamentService, never()).startTournament(anyInt());
     }
 }
