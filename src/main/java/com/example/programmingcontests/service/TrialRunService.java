@@ -26,6 +26,14 @@ public class TrialRunService {
     private static final int TOKEN_MAX_COUNT = 100;
     private static final Pattern TOKEN_PATTERN =
             Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+    // Judge0 にはメモリ超過の判定がないので、言語ごとに決まったエラーの文言で見分ける。
+    // 順に Python、C++、C#、Java。C と JavaScript は、見分けられる文言が出ない
+    private static final List<String> MEMORY_ERRORS_IN_STDERR = List.of(
+            "MemoryError", "std::bad_alloc", "System.OutOfMemoryException", "java.lang.OutOfMemoryError");
+    // PHP はエラーを標準出力に出す
+    private static final List<String> MEMORY_ERRORS_IN_STDOUT = List.of(
+            "Fatal error: Out of memory", "Fatal error: Allowed memory size of");
+    private static final String MEMORY_LIMIT_MESSAGE = "メモリの上限を超えたため、実行を止めました。";
 
     private final LanguageRepository languageRepository;
     private final Judge0Client judge0Client;
@@ -98,6 +106,11 @@ public class TrialRunService {
             set(viewModel, "ACCEPTED", "正解", true);
         } else if (id == 4) {
             set(viewModel, "WRONG_ANSWER", "不正解", true);
+        } else if (id >= 5 && id <= 12 && id != 6 && isMemoryLimitExceeded(result)) {
+            // Java はメモリを使いすぎると時間切れになることがあるので、時間切れも調べる
+            set(viewModel, "MEMORY_LIMIT_EXCEEDED", "メモリ超過", true);
+            String stderr = orEmpty(result.stderr());
+            viewModel.setMessage(stderr.isBlank() ? MEMORY_LIMIT_MESSAGE : MEMORY_LIMIT_MESSAGE + "\n" + stderr);
         } else if (id == 5) {
             set(viewModel, "TIME_LIMIT_EXCEEDED", "時間切れ", true);
         } else if (id == 6) {
@@ -112,6 +125,13 @@ public class TrialRunService {
         viewModel.setTime(result.time());
         viewModel.setStdout(result.stdout());
         return viewModel;
+    }
+
+    private boolean isMemoryLimitExceeded(Judge0Result result) {
+        String stderr = orEmpty(result.stderr());
+        String stdout = orEmpty(result.stdout());
+        return MEMORY_ERRORS_IN_STDERR.stream().anyMatch(stderr::contains)
+                || MEMORY_ERRORS_IN_STDOUT.stream().anyMatch(stdout::contains);
     }
 
     private void set(TrialRunResultViewModel viewModel, String status, String label, boolean finished) {

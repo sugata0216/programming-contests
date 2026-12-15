@@ -187,6 +187,64 @@ class TrialRunServiceTest {
         assertNull(resultOf(4).getMessage());
     }
 
+    private TrialRunResultViewModel resultOf(int statusId, String stdout, String stderr) {
+        String token = UUID.randomUUID().toString();
+        when(judge0Client.getBatch(List.of(token)))
+                .thenReturn(List.of(new Judge0Result(token, statusId, "0.02", stdout, null, stderr)));
+        return trialRunService.getResults(List.of(token)).getResults().get(0);
+    }
+
+    private void assertMemoryLimitExceeded(int statusId, String stdout, String stderr) {
+        TrialRunResultViewModel result = resultOf(statusId, stdout, stderr);
+        assertEquals("MEMORY_LIMIT_EXCEEDED", result.getStatus());
+        assertEquals("メモリ超過", result.getStatusLabel());
+        assertTrue(result.isFinished());
+        assertEquals(stdout, result.getStdout());
+    }
+
+    // 出力は、Judge0 1.13.1 で各言語のコードにメモリを使いすぎさせて得たもの
+    @Test
+    void メモリの上限を超えたときのエラーが出ていればメモリ超過にする() {
+        assertMemoryLimitExceeded(11, null, "Traceback (most recent call last):\n"
+                + "  File \"script.py\", line 2, in <module>\nMemoryError\n");
+        assertMemoryLimitExceeded(11, null, "terminate called after throwing an instance of 'std::bad_alloc'\n"
+                + "  what():  std::bad_alloc\n");
+        assertMemoryLimitExceeded(11, null, "Unhandled Exception:\nSystem.OutOfMemoryException: "
+                + "Insufficient memory to continue the execution of the program.\n");
+        String java = "Exception in thread \"main\" java.lang.OutOfMemoryError: Java heap space\n";
+        assertMemoryLimitExceeded(11, null, java);
+        // Java は、少しずつ使うと時間切れになる
+        assertMemoryLimitExceeded(5, null, java);
+        // PHP は標準出力に出す
+        assertMemoryLimitExceeded(11, "\nFatal error: Out of memory (allocated 62111744)", "mmap() failed");
+        assertMemoryLimitExceeded(11, "\nFatal error: Allowed memory size of 134217728 bytes exhausted", null);
+    }
+
+    @Test
+    void メモリ超過のmessageは説明の下に標準エラー出力を付ける() {
+        assertEquals("メモリの上限を超えたため、実行を止めました。\nMemoryError",
+                resultOf(11, null, "MemoryError").getMessage());
+        assertEquals("メモリの上限を超えたため、実行を止めました。",
+                resultOf(11, "Fatal error: Out of memory", null).getMessage());
+    }
+
+    @Test
+    void メモリと関係ないエラーはそのままにする() {
+        assertEquals("RUNTIME_ERROR", resultOf(11, null, "ZeroDivisionError: division by zero").getStatus());
+        assertEquals("RUNTIME_ERROR", resultOf(11, null, "Segmentation fault      (core dumped) ./a.out").getStatus());
+        assertEquals("RUNTIME_ERROR", resultOf(11, null, null).getStatus());
+        assertEquals("TIME_LIMIT_EXCEEDED", resultOf(5, null, null).getStatus());
+        // PHP の文言は、標準出力にあるときだけ見る
+        assertEquals("RUNTIME_ERROR", resultOf(11, "MemoryError", null).getStatus());
+    }
+
+    @Test
+    void 正解と不正解とコンパイルエラーは同じ文字を出力しても変わらない() {
+        assertEquals("ACCEPTED", resultOf(3, "Fatal error: Out of memory", "MemoryError").getStatus());
+        assertEquals("WRONG_ANSWER", resultOf(4, "Fatal error: Out of memory", "MemoryError").getStatus());
+        assertEquals("COMPILE_ERROR", resultOf(6, "Fatal error: Out of memory", "MemoryError").getStatus());
+    }
+
     private void assertInvalidTokens(List<String> tokens) {
         InvalidTrialRunInputException e = assertThrows(InvalidTrialRunInputException.class,
                 () -> trialRunService.getResults(tokens));
