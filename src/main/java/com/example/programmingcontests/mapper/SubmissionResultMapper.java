@@ -88,7 +88,8 @@ public interface SubmissionResultMapper {
             + " (SELECT COUNT(*) FROM submission_results sr"
             + " WHERE sr.users_question_id = uq.id AND sr.judged_at IS NOT NULL) AS judged_count,"
             + " (SELECT COUNT(*) FROM submission_results sr"
-            + " WHERE sr.users_question_id = uq.id AND sr.judged_at IS NOT NULL AND sr.status_id = 3) AS correct_count"
+            + " WHERE sr.users_question_id = uq.id AND sr.judged_at IS NOT NULL AND sr.status_id = 3) AS correct_count,"
+            + " uq.score"
             + " FROM users_questions uq JOIN tournaments t ON t.id = uq.tournament_id"
             + " WHERE t.url = #{url} AND t.is_published = true AND t.is_deleted = false"
             + " AND uq.question_id = #{questionId} AND uq.user_id = #{userId} AND uq.submitted_at IS NOT NULL")

@@ -158,13 +158,13 @@ public class AnswerGradingService {
         return text.substring(0, text.offsetByCodePoints(0, OUTPUT_MAX_LENGTH));
     }
 
-    // 自分が提出した解答の採点結果を返す。テストケースの中身が分からないように、数だけを返す
+    // 自分が提出した解答の採点結果を返す。テストケースの中身が分からないように、数と得点だけを返す
     public GradingResultViewModel getGradingResult(String url, int questionId, int userId) {
         GradingResultDto result = submissionResultRepository.selectGradingResult(url, questionId, userId);
         if (result == null) {
             throw new GradingResultNotFoundException("採点結果が見つかりません");
         }
-        return new GradingResultViewModel(result.getJudgedCount() == result.getTestcaseCount(),
-                result.getCorrectCount(), result.getTestcaseCount());
+        boolean finished = result.getJudgedCount() == result.getTestcaseCount() && result.getScore() != null;
+        return new GradingResultViewModel(finished, result.getCorrectCount(), result.getTestcaseCount(), result.getScore());
     }
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -230,7 +231,7 @@ class AnswerGradingServiceTest {
     }
 
     @Test
-    void 全件の判定が済んだら採点は終わり() {
+    void 全件の判定が済んで得点が決まったら採点は終わり() {
         GradingResultDto result = new GradingResultDto();
         result.setTestcaseCount(3);
         result.setJudgedCount(2);
@@ -239,7 +240,10 @@ class AnswerGradingServiceTest {
 
         assertFalse(answerGradingService.getGradingResult("spring", 3, 7).isFinished());
         result.setJudgedCount(3);
-        assertEquals(new GradingResultViewModel(true, 1, 3), answerGradingService.getGradingResult("spring", 3, 7));
+        assertFalse(answerGradingService.getGradingResult("spring", 3, 7).isFinished());
+        result.setScore(new BigDecimal("33.0"));
+        assertEquals(new GradingResultViewModel(true, 1, 3, new BigDecimal("33.0")),
+                answerGradingService.getGradingResult("spring", 3, 7));
     }
 
     @Test

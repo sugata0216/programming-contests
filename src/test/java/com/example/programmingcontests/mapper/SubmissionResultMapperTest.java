@@ -217,6 +217,15 @@ class SubmissionResultMapperTest {
         GradingResultDto otherResult = submissionResultMapper.selectGradingResult(URL, questionId, otherUserId);
         assertEquals(2, otherResult.getJudgedCount());
         assertEquals(1, otherResult.getCorrectCount());
+        assertNull(otherResult.getScore());
+    }
+
+    @Test
+    void 計算した得点を採点結果に含める() {
+        insertJudgedAnswer(userId, 62, 3, 4);
+        submissionResultMapper.updateScores();
+
+        assertEquals(new BigDecimal("49.5"), submissionResultMapper.selectGradingResult(URL, questionId, userId).getScore());
     }
 
     // 開いてから seconds 秒後に提出し、2件のテストケースが statusIds の順に判定された解答を作る
