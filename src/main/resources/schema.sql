@@ -201,8 +201,14 @@ CREATE TABLE IF NOT EXISTS users_questions (
 -- スコアが integer NOT NULL DEFAULT 0 の既存のテーブルを変える
 ALTER TABLE users_questions
     ALTER COLUMN score TYPE numeric(8, 1),
-    ALTER COLUMN score DROP DEFAULT,
     ALTER COLUMN score DROP NOT NULL;
+-- 変える前の 0 は未計算と見分けられないので、未計算に戻す。既定値があるのは変える前だけなので、1回しか実行されない
+UPDATE users_questions SET score = NULL
+WHERE score = 0
+  AND EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'users_questions'
+                AND column_name = 'score' AND column_default IS NOT NULL);
+ALTER TABLE users_questions ALTER COLUMN score DROP DEFAULT;
 
 -- テストケースごとの採点結果
 CREATE TABLE IF NOT EXISTS submission_results (
