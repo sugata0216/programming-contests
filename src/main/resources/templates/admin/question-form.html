@@ -8,7 +8,7 @@
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
 
-    <link rel="stylesheet" href="/src/main/resources/static/css/admin/question-form.css">
+    <link rel="stylesheet" th:href="@{/css/admin/question-form.css}" href="/src/main/resources/static/css/admin/question-form.css">
     <title>問題登録・編集</title>
 </head>
 <body>
@@ -17,7 +17,7 @@
 
     <!-- ページタイトル -->
     <div class="page-heading">
-        <a href="#" class="back-link">← 問題一覧へ戻る</a>
+        <a th:href="@{/admin/questions}" class="back-link">← 問題一覧へ戻る</a>
 
         <div class="title-area">
             <h1>問題登録・編集</h1>
