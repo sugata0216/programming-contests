@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <link rel="stylesheet" href="/src/main//resources/static/css/user/question-solve.css">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <link rel="stylesheet" th:href="@{/css/user/question-solve.css}">
 
     <title>問題詳細・コード入力</title>
 </head>
@@ -16,39 +17,40 @@
      画面① 問題詳細・コード入力
 ========================== -->
 
-<div class="screen active" id="codingScreen">
+<div class="screen active" id="codingScreen"
+     th:data-run-url="@{/api/programmingContests/{url}/problems/{questionId}/run(
+         url=${solve.tournamentUrl},questionId=${solve.questionId})}">
 
     <header class="top-bar">
-
-        <button class="back-button" type="button">
+        <a class="back-button"
+           th:href="@{/programmingContests/{url}/problems(url=${solve.tournamentUrl})}">
             ◀ 一覧に戻る
-        </button>
+        </a>
 
-        <span class="contest-problem-name">
-            Python基礎_コーディング問題_問7
+        <span class="contest-problem-name"
+              th:text="|${solve.tournamentName} / ${solve.questionName}|">
+            大会名 / 問題名
         </span>
 
-        <div class="top-actions">
+        <span th:text="${solve.remainingTimeText}">残り時間</span>
 
+        <div class="top-actions">
             <select id="language1" class="language-select">
-                <option value="java">Java</option>
-                <option value="python" selected>Python</option>
-                <option value="php">PHP</option>
-                <option value="javascript">JavaScript</option>
-                <option value="cpp">C++</option>
+                <option th:each="language : ${solve.languages}"
+                        th:value="${language.id}"
+                        th:text="${language.name}"
+                        th:data-editor-language="${language.name}"
+                        th:selected="${language.id == solve.selectedLanguageId}">
+                    Python
+                </option>
             </select>
 
-            <button class="submit-button" onclick="openSubmitModal()">
-                提出する
-            </button>
+            <button class="submit-button" type="button"
+                    onclick="openSubmitModal()">提出する</button>
 
-            <button class="screen-test-button"
-                    onclick="switchScreen('resultScreen')">
-                画面②
-            </button>
-
+            <button class="screen-test-button" type="button"
+                    onclick="switchScreen('resultScreen')">画面②</button>
         </div>
-
     </header>
 
 
@@ -58,45 +60,27 @@
         <section class="problem-description">
 
             <div class="description-scroll">
-
                 <h2>問題文</h2>
+                <p th:text="${solve.statement}">問題文</p>
 
-                <p>
-                    標準入力から整数 n、a を受け取り、
-                    a～bまでの数字に対して下記のルールに沿って出力する
-                    プログラムを作成せよ。
-                </p>
+                <div th:each="section : ${solve.sections}">
+                    <h2 th:text="${section.name}">説明</h2>
+                    <p th:text="${section.content}">説明内容</p>
+                </div>
 
-                <img src="/src/main/resources/static/images/calender.png" alt="問題文">
-                <p>カレンダーの画像</p>
-                
                 <h2>入力される値</h2>
-
-                <p>1 行目に整数 a、2 行目に整数 b が与えられます。</p>
+                <p th:text="${solve.explanationInput}">入力の説明</p>
 
                 <h2>期待する出力</h2>
+                <p th:text="${solve.explanationOutput}">出力の説明</p>
 
-                <p>a から b までの整数を小さい順に 1 行ずつ出力してください。
-                    3 の倍数なら Fizz、5 の倍数なら Buzz、両方の倍数なら FizzBuzz を、
-                    数字の代わりに出力してください。</p>
+                <div th:each="testCase, stat : ${solve.sampleTestCases}">
+                    <h2 th:text="|入力例 ${stat.count}|">入力例</h2>
+                    <pre th:text="${testCase.stdin}">入力値</pre>
 
-
-                <h2>入力例</h2>
-
-                <pre>
-10
-
-30
-                </pre>
-
-                <h2>出力例</h2>
-
-                <pre>
-1
-
-0
-                </pre>
-
+                    <h2 th:text="|出力例 ${stat.count}|">出力例</h2>
+                    <pre th:text="${testCase.expectedOutput}">出力値</pre>
+                </div>
             </div>
 
         </section>
@@ -105,76 +89,25 @@
         <!-- コード入力 -->
         <section class="editor-section">
 
-            <div class="editor-container" id="editor1"></div>
+            <div class="editor-container" id="editor1"
+                 th:data-initial-code="${solve.answerCode}"></div>
 
-            <div class="test-area">
+            <div class="test-case-list" id="testCaseList"></div>
 
-                <div class="test-header">
-                    <span>テスト出力</span>
-                    <span class="test-indicator"></span>
+            <div class="test-output">
+                <div class="output-title">
+                    <span id="selectedTestName">テスト結果</span>
+                    <span class="ready-label" id="testStatus"></span>
                 </div>
+                <pre id="testOutputText"></pre>
+            </div>
 
-                <div class="test-content">
-
-                    <div class="test-case-list">
-
-                        <div class="test-case active">
-                            <span>✔</span> テスト #1
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #2
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #3
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #4
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #5
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #6
-                        </div>
-
-                        <div class="test-case">
-                            <span>✔</span> テスト #7
-                        </div>
-
-                    </div>
-
-                    <div class="test-output">
-
-                        <div class="output-title">
-                            <span>テスト #1</span>
-                            <span class="ready-label">Ready!</span>
-                        </div>
-
-                        <pre id="testOutputText"># tests 7
-# pass 7
-# fail 0
-&gt;</pre>
-
-                    </div>
-
-                </div>
-
-                <div class="test-footer">
-
-                    <span>スコア：<strong>7/7</strong></span>
-
-                    <button type="button"
-                            class="run-button"
-                            onclick="runTest()">
-                        テストを実行
-                    </button>
-
-                </div>
+            <div class="test-footer">
+                <span>スコア：<strong id="testScore">0/0</strong></span>
+                <button type="button" class="run-button" onclick="runTest()">
+                    テストを実行
+                </button>
+            </div>
 
             </div>
 
@@ -391,9 +324,8 @@
 
 <!-- Monaco Editor -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js"></script>
-
 <!-- JavaScript -->
-<script src="/src/main/resources/static/js/user/question-solve.js"></script>
+<script th:src="@{/js/user/question-solve.js}"></script>
 
 </body>
 </html>

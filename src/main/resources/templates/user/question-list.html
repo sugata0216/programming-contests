@@ -55,9 +55,12 @@
                 </span>
 
                 <!-- 回答画面のURLが決まったら、ここに遷移処理を追加 -->
-                <button type="button" class="answer-button">
+                <a class="answer-button"
+                   th:href="@{/programmingContests/{url}/problems/{questionId}(
+                   url=${tournament.tournamentUrl},
+                   questionId=${problem.questionId})}">
                     問題に回答 ＞
-                </button>
+                </a>
 
             </div>
 
