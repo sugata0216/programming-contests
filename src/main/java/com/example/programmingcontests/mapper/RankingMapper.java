@@ -12,6 +12,7 @@ public interface RankingMapper {
     /**
      * 対象の大会すべての順位表を計算し直し、追加か更新をした行数を返す。値が変わらない行は書き換えない。
      * 対象は、更新停止の時刻より前の開催中の大会と、結果が未公開の終了した大会。
+     * 計算している間に公開された行も、ON CONFLICT の条件で除いて書き換えない。
      * エントリーした全員を入れ、得点は提出した問題の合計、問題数は全テストケースに正解した問題の数にする。
      */
     @Insert("""
@@ -44,7 +45,8 @@ public interface RankingMapper {
             SET score = EXCLUDED.score,
                 number_of_questions = EXCLUDED.number_of_questions,
                 updated_at = current_timestamp
-            WHERE (rankings.score, rankings.number_of_questions)
+            WHERE rankings.is_published = false
+              AND (rankings.score, rankings.number_of_questions)
                   IS DISTINCT FROM (EXCLUDED.score, EXCLUDED.number_of_questions)
             """)
     int updateRankings();
