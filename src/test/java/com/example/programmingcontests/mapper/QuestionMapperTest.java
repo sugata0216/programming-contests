@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.entity.Question;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,7 +102,7 @@ class QuestionMapperTest {
     }
 
     @Test
-    void 一覧では各フィールドを取り問題文と説明は取らない() {
+    void 承認済みの取得では各フィールドを取り問題文と説明は取らない() {
         Question question = questionMapper.getApprovedQuestions().get(0);
 
         assertEquals("approved", question.getName());
@@ -119,32 +120,91 @@ class QuestionMapperTest {
         assertNull(question.getExplanationOutput());
     }
 
-    @Test
-    void 仮保存は全員分をid順で返し承認済みは含まない() {
-        assertEquals(List.of("draft-owner", "draft-other"), names(questionMapper.getDraftQuestions()));
+    private List<String> itemNames(List<QuestionListItemDto> items) {
+        return items.stream().map(QuestionListItemDto::getName).toList();
     }
 
     @Test
-    void 仮保存を作成者で絞り込む() {
-        assertEquals(List.of("draft-owner"), names(questionMapper.getDraftQuestionsByCreatedUserId(ownerId)));
-        assertEquals(List.of("draft-other"), names(questionMapper.getDraftQuestionsByCreatedUserId(otherId)));
+    void 一覧の仮保存は全員分をid順で返し承認済みは含まない() {
+        assertEquals(List.of("draft-owner", "draft-other"), itemNames(questionMapper.getDraftListItems(null)));
     }
 
     @Test
-    void リクエスト済みは全員分をid順で返す() {
-        assertEquals(List.of("requested-owner", "requested-other"), names(questionMapper.getRequestedQuestions()));
+    void 一覧の仮保存を作成者で絞り込む() {
+        assertEquals(List.of("draft-owner"), itemNames(questionMapper.getDraftListItems(ownerId)));
+        assertEquals(List.of("draft-other"), itemNames(questionMapper.getDraftListItems(otherId)));
     }
 
     @Test
-    void リクエスト済みを作成者で絞り込む() {
-        assertEquals(List.of("requested-owner"), names(questionMapper.getRequestedQuestionsByCreatedUserId(ownerId)));
-        assertEquals(List.of("requested-other"), names(questionMapper.getRequestedQuestionsByCreatedUserId(otherId)));
+    void 一覧のリクエスト済みは全員分をid順で返す() {
+        assertEquals(List.of("requested-owner", "requested-other"), itemNames(questionMapper.getRequestedListItems(null)));
+    }
+
+    @Test
+    void 一覧のリクエスト済みを作成者で絞り込む() {
+        assertEquals(List.of("requested-owner"), itemNames(questionMapper.getRequestedListItems(ownerId)));
+        assertEquals(List.of("requested-other"), itemNames(questionMapper.getRequestedListItems(otherId)));
     }
 
     @Test
     void いない作成者で絞ると空のリストを返す() {
-        assertTrue(questionMapper.getDraftQuestionsByCreatedUserId(-1).isEmpty());
-        assertTrue(questionMapper.getRequestedQuestionsByCreatedUserId(-1).isEmpty());
+        assertTrue(questionMapper.getDraftListItems(-1).isEmpty());
+        assertTrue(questionMapper.getRequestedListItems(-1).isEmpty());
+    }
+
+    @Test
+    void 一覧のリクエスト済みには最新のリクエストの判断だけが入る() {
+        addToRequest("requested-owner", "not_approved", true);
+        jdbcTemplate.update("UPDATE requests SET created_at = created_at - interval '1 day'");
+        jdbcTemplate.update("UPDATE request_questions SET review_reason = '前回の理由'");
+        addToRequest("requested-owner", "not_reviewed", false);
+        addToRequest("requested-other", "not_approved", true);
+        jdbcTemplate.update("UPDATE request_questions SET review_reason = '直してください' WHERE question_id = ?",
+                idOf("requested-other"));
+
+        List<QuestionListItemDto> items = questionMapper.getRequestedListItems(null);
+
+        assertEquals(List.of("requested-owner", "requested-other"), itemNames(items));
+        assertEquals("not_reviewed", items.get(0).getQuestionStatus());
+        assertNull(items.get(0).getReviewReason());
+        assertNull(items.get(0).getReviewedAt());
+        assertEquals("not_approved", items.get(1).getQuestionStatus());
+        assertEquals("直してください", items.get(1).getReviewReason());
+        assertNotNull(items.get(1).getReviewedAt());
+    }
+
+    @Test
+    void 一覧の承認済みは条件がなければ全部を難易度の名前つきで返す() {
+        List<QuestionListItemDto> items = questionMapper.getApprovedListItems("", null);
+
+        assertEquals(List.of("approved", "approved-other", "approved-draft"), itemNames(items));
+        assertEquals(idOf("approved"), items.get(0).getId());
+        assertEquals("easy", items.get(0).getDifficultyName());
+        assertEquals("s", items.get(0).getStatementSummary());
+    }
+
+    @Test
+    void 一覧の承認済みを問題名の一部と難易度で絞り込む() {
+        int hardId = jdbcTemplate.queryForObject(
+                "INSERT INTO difficulty (name, estimated_duration) VALUES ('hard', 60) RETURNING id", Integer.class);
+        jdbcTemplate.update("UPDATE questions SET difficulty = ? WHERE name = 'approved-draft'", hardId);
+
+        assertEquals(List.of("approved-other"), itemNames(questionMapper.getApprovedListItems("OTHER", null)));
+        assertEquals(List.of("approved-draft"), itemNames(questionMapper.getApprovedListItems("", hardId)));
+        assertTrue(questionMapper.getApprovedListItems("other", hardId).isEmpty());
+        assertTrue(questionMapper.getApprovedListItems("%", null).isEmpty());
+        assertTrue(questionMapper.getApprovedListItems("_", null).isEmpty());
+    }
+
+    @Test
+    void 一覧の問題文は60文字までにする() {
+        jdbcTemplate.update("UPDATE questions SET statement = repeat('あ', 60) WHERE name = 'approved'");
+        jdbcTemplate.update("UPDATE questions SET statement = repeat('あ', 61) WHERE name = 'approved-other'");
+
+        List<QuestionListItemDto> items = questionMapper.getApprovedListItems("", null);
+
+        assertEquals("あ".repeat(60), items.get(0).getStatementSummary());
+        assertEquals("あ".repeat(60) + "…", items.get(1).getStatementSummary());
     }
 
     @Test

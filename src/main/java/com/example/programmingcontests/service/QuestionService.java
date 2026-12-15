@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.ModelAnswer;
@@ -34,6 +35,7 @@ import com.example.programmingcontests.util.ImageType;
 import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import com.example.programmingcontests.viewmodel.SectionViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
@@ -96,25 +98,49 @@ public class QuestionService {
         this.imageFileStorage = imageFileStorage;
     }
 
-    // 承認済みの問題は、大会運営も管理者もすべて見られる
-    public List<Question> getApprovedQuestions() {
-        return questionRepository.getApprovedQuestions();
+    // 承認済みの問題は、大会運営も管理者もすべて見られる。keyword（問題名の一部）と difficulty は、なければ絞り込まない
+    public List<QuestionListItemViewModel> getApprovedQuestions(String keyword, Integer difficulty) {
+        return questionRepository.getApprovedListItems(keyword == null ? "" : keyword.strip(), difficulty).stream()
+                .map(this::toListItemViewModel).toList();
     }
 
     // 仮保存の問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる
-    public List<Question> getDraftQuestions(LoginUserDetails loginUser) {
-        if (loginUser.getRole().equals("ADMIN")) {
-            return questionRepository.getDraftQuestions();
-        }
-        return questionRepository.getDraftQuestionsByCreatedUserId(loginUser.getId());
+    public List<QuestionListItemViewModel> getDraftQuestions(LoginUserDetails loginUser) {
+        return questionRepository.getDraftListItems(isAdmin(loginUser) ? null : loginUser.getId()).stream()
+                .map(this::toListItemViewModel).toList();
     }
 
-    // リクエスト済みの問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる
-    public List<Question> getRequestedQuestions(LoginUserDetails loginUser) {
-        if (loginUser.getRole().equals("ADMIN")) {
-            return questionRepository.getRequestedQuestions();
+    // リクエスト済みの問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる。
+    // 送信前の判断と理由は、問題詳細と同じく管理者以外には渡さない
+    public List<QuestionListItemViewModel> getRequestedQuestions(LoginUserDetails loginUser) {
+        boolean admin = isAdmin(loginUser);
+        return questionRepository.getRequestedListItems(admin ? null : loginUser.getId()).stream()
+                .map(item -> {
+                    boolean reviewVisible = admin || item.getReviewedAt() != null;
+                    QuestionListItemViewModel viewModel = toListItemViewModel(item);
+                    viewModel.setStatusLabel(reviewVisible ? requestedStatusLabel(item.getQuestionStatus()) : "判定待ち");
+                    viewModel.setReviewReason(reviewVisible ? item.getReviewReason() : null);
+                    return viewModel;
+                })
+                .toList();
+    }
+
+    // questionStatus は、リクエストに入ったことがなければ null
+    private String requestedStatusLabel(String questionStatus) {
+        if ("pending".equals(questionStatus)) {
+            return "保留";
         }
-        return questionRepository.getRequestedQuestionsByCreatedUserId(loginUser.getId());
+        String decision = questionStatus == null ? null : decisionLabel(questionStatus);
+        return decision == null ? "判定待ち" : decision;
+    }
+
+    private QuestionListItemViewModel toListItemViewModel(QuestionListItemDto item) {
+        QuestionListItemViewModel viewModel = new QuestionListItemViewModel();
+        viewModel.setId(item.getId());
+        viewModel.setName(item.getName());
+        viewModel.setDifficultyName(item.getDifficultyName());
+        viewModel.setStatementSummary(item.getStatementSummary());
+        return viewModel;
     }
 
     // 問題詳細の画面に渡す、問題の内容、今の状態、チェックリクエストの履歴を返す。

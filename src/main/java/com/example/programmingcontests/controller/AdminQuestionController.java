@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -41,13 +42,19 @@ public class AdminQuestionController {
         this.requestService = requestService;
     }
 
-    // 3つのタブの一覧をまとめて渡し、タブの切り替えは画面で行う
+    // 3つのタブの一覧をまとめて渡し、タブの切り替えは画面で行う。検索の条件は、承認済みのタブだけに使う
     @GetMapping
-    public String list(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+    public String list(@AuthenticationPrincipal LoginUserDetails loginUser,
+                       @RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) Integer difficulty,
+                       Model model) {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
-        model.addAttribute("approvedQuestions", questionService.getApprovedQuestions());
+        model.addAttribute("approvedQuestions", questionService.getApprovedQuestions(keyword, difficulty));
         model.addAttribute("draftQuestions", questionService.getDraftQuestions(loginUser));
         model.addAttribute("requestedQuestions", questionService.getRequestedQuestions(loginUser));
+        model.addAttribute("difficulties", difficultyService.getAllDifficulties());
+        model.addAttribute("keyword", keyword);
+        model.addAttribute("difficulty", difficulty);
         return "admin/question-list";
     }
 

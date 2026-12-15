@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Language;
@@ -35,6 +36,7 @@ import com.example.programmingcontests.util.ImageFileStorage;
 import com.example.programmingcontests.util.ImageType;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -112,48 +114,83 @@ class QuestionServiceTest {
         return new LoginUserDetails(user);
     }
 
-    @Test
-    void 承認済みは作成者で絞り込まずリポジトリの結果をそのまま返す() {
-        List<Question> questions = List.of(new Question());
-        when(questionRepository.getApprovedQuestions()).thenReturn(questions);
+    private QuestionListItemDto listItem(String questionStatus, String reason, boolean sent) {
+        QuestionListItemDto item = new QuestionListItemDto();
+        item.setId(3);
+        item.setName("問題3");
+        item.setDifficultyName("中級");
+        item.setQuestionStatus(questionStatus);
+        item.setReviewReason(reason);
+        item.setReviewedAt(sent ? OffsetDateTime.parse("2026-12-16T15:05:00Z") : null);
+        return item;
+    }
 
-        assertSame(questions, questionService.getApprovedQuestions());
+    @Test
+    void 承認済みは検索の条件だけで絞り込む() {
+        QuestionListItemDto item = listItem(null, null, false);
+        item.setStatementSummary("問題文");
+        when(questionRepository.getApprovedListItems("問題", 2)).thenReturn(List.of(item));
+
+        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(" 問題 ", 2);
+
+        assertEquals(1, items.size());
+        assertEquals(3, items.get(0).getId());
+        assertEquals("問題3", items.get(0).getName());
+        assertEquals("中級", items.get(0).getDifficultyName());
+        assertEquals("問題文", items.get(0).getStatementSummary());
+    }
+
+    @Test
+    void 検索の条件がなければ承認済みを絞り込まない() {
+        questionService.getApprovedQuestions(null, null);
+
+        verify(questionRepository).getApprovedListItems("", null);
     }
 
     @Test
     void 管理者の仮保存は全員分() {
-        List<Question> questions = List.of(new Question());
-        when(questionRepository.getDraftQuestions()).thenReturn(questions);
+        when(questionRepository.getDraftListItems(null)).thenReturn(List.of(listItem(null, null, false)));
 
-        assertSame(questions, questionService.getDraftQuestions(admin()));
-        verify(questionRepository, never()).getDraftQuestionsByCreatedUserId(anyInt());
+        assertEquals("問題3", questionService.getDraftQuestions(admin()).get(0).getName());
+        verify(questionRepository, only()).getDraftListItems(null);
     }
 
     @Test
     void 大会運営の仮保存は自分の分だけ() {
-        List<Question> questions = List.of(new Question());
-        when(questionRepository.getDraftQuestionsByCreatedUserId(2)).thenReturn(questions);
+        when(questionRepository.getDraftListItems(2)).thenReturn(List.of(listItem(null, null, false)));
 
-        assertSame(questions, questionService.getDraftQuestions(organizer()));
-        verify(questionRepository, never()).getDraftQuestions();
+        assertEquals("問題3", questionService.getDraftQuestions(organizer()).get(0).getName());
+        verify(questionRepository, only()).getDraftListItems(2);
     }
 
     @Test
-    void 管理者のリクエスト済みは全員分() {
-        List<Question> questions = List.of(new Question());
-        when(questionRepository.getRequestedQuestions()).thenReturn(questions);
+    void 管理者のリクエスト済みは全員分で送信前の判断と理由も渡す() {
+        when(questionRepository.getRequestedListItems(null)).thenReturn(List.of(
+                listItem("not_reviewed", null, false), listItem("approved", null, false),
+                listItem("not_approved", "直してください", false), listItem("pending", null, true),
+                listItem(null, null, false)));
 
-        assertSame(questions, questionService.getRequestedQuestions(admin()));
-        verify(questionRepository, never()).getRequestedQuestionsByCreatedUserId(anyInt());
+        List<QuestionListItemViewModel> items = questionService.getRequestedQuestions(admin());
+
+        assertEquals(List.of("判定待ち", "許可", "拒否", "保留", "判定待ち"),
+                items.stream().map(QuestionListItemViewModel::getStatusLabel).toList());
+        assertEquals("直してください", items.get(2).getReviewReason());
+        verify(questionRepository, only()).getRequestedListItems(null);
     }
 
     @Test
-    void 大会運営のリクエスト済みは自分の分だけ() {
-        List<Question> questions = List.of(new Question());
-        when(questionRepository.getRequestedQuestionsByCreatedUserId(2)).thenReturn(questions);
+    void 大会運営のリクエスト済みは自分の分だけで送信前の判断と理由を渡さない() {
+        when(questionRepository.getRequestedListItems(2)).thenReturn(List.of(
+                listItem("approved", null, false), listItem("not_approved", "直してください", false),
+                listItem("pending", null, false), listItem("not_approved", "直してください", true)));
 
-        assertSame(questions, questionService.getRequestedQuestions(organizer()));
-        verify(questionRepository, never()).getRequestedQuestions();
+        List<QuestionListItemViewModel> items = questionService.getRequestedQuestions(organizer());
+
+        assertEquals(List.of("判定待ち", "判定待ち", "判定待ち", "拒否"),
+                items.stream().map(QuestionListItemViewModel::getStatusLabel).toList());
+        assertNull(items.get(1).getReviewReason());
+        assertEquals("直してください", items.get(3).getReviewReason());
+        verify(questionRepository, only()).getRequestedListItems(2);
     }
 
     private QuestionForm validForm() {

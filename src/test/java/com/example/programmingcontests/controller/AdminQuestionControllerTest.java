@@ -2,7 +2,6 @@ package com.example.programmingcontests.controller;
 
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Language;
-import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
@@ -48,6 +47,7 @@ import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.mockito.ArgumentCaptor;
@@ -129,8 +129,9 @@ class AdminQuestionControllerTest {
         return new LoginUserDetails(user);
     }
 
-    private Question question(String name) {
-        Question question = new Question();
+    private QuestionListItemViewModel question(String name) {
+        QuestionListItemViewModel question = new QuestionListItemViewModel();
+        question.setId(7);
         question.setName(name);
         return question;
     }
@@ -143,10 +144,10 @@ class AdminQuestionControllerTest {
         viewModel.setRoleLabel("大会運営");
         when(userService.toViewModel(any())).thenReturn(viewModel);
 
-        List<Question> approved = List.of(question("approved"));
-        List<Question> drafts = List.of(question("draft"));
-        List<Question> requested = List.of(question("requested"));
-        when(questionService.getApprovedQuestions()).thenReturn(approved);
+        List<QuestionListItemViewModel> approved = List.of(question("approved"));
+        List<QuestionListItemViewModel> drafts = List.of(question("draft"));
+        List<QuestionListItemViewModel> requested = List.of(question("requested"));
+        when(questionService.getApprovedQuestions(any(), any())).thenReturn(approved);
         when(questionService.getDraftQuestions(any())).thenReturn(drafts);
         when(questionService.getRequestedQuestions(any())).thenReturn(requested);
 
@@ -165,7 +166,7 @@ class AdminQuestionControllerTest {
 
     @Test
     void 管理者で開くと管理者のログイン情報がserviceに渡る() throws Exception {
-        when(questionService.getApprovedQuestions()).thenReturn(List.of());
+        when(questionService.getApprovedQuestions(any(), any())).thenReturn(List.of());
         when(questionService.getDraftQuestions(any())).thenReturn(List.of());
         when(questionService.getRequestedQuestions(any())).thenReturn(List.of());
 
@@ -175,6 +176,47 @@ class AdminQuestionControllerTest {
 
         verify(questionService).getDraftQuestions(argThat(u -> u != null && u.getId() == 1 && u.getRole().equals("ADMIN")));
         verify(questionService).getRequestedQuestions(argThat(u -> u != null && u.getId() == 1 && u.getRole().equals("ADMIN")));
+    }
+
+    @Test
+    void 一覧の画面に問題と詳細へのリンクを文字として表示する() throws Exception {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        QuestionListItemViewModel approved = question("<script>alert(1)</script>");
+        approved.setDifficultyName("中級");
+        QuestionListItemViewModel requested = question("requested");
+        requested.setStatusLabel("拒否");
+        requested.setReviewReason("直してください");
+        when(questionService.getApprovedQuestions("問題", 2)).thenReturn(List.of(approved));
+        when(questionService.getRequestedQuestions(any())).thenReturn(List.of(requested));
+        Difficulty difficulty = new Difficulty();
+        difficulty.setId(2);
+        difficulty.setName("中級");
+        when(difficultyService.getAllDifficulties()).thenReturn(List.of(difficulty));
+
+        String html = mockMvc.perform(get("/admin/questions").param("keyword", "問題").param("difficulty", "2")
+                        .flashAttr("errorMessage", "問題が見つかりません").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertTrue(html.contains("href=\"/admin/questions/7\""));
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertTrue(html.contains("difficulty-badge--intermediate"));
+        assertTrue(html.contains("decision-badge--returned"));
+        assertTrue(html.contains("直してください"));
+        assertTrue(html.contains("問題がありません"));
+        assertTrue(html.contains("問題が見つかりません"));
+        assertTrue(html.contains("value=\"問題\""));
+        assertTrue(html.contains("<option value=\"2\" selected=\"selected\">中級</option>"));
+        assertTrue(html.contains("src=\"/js/admin/question-list.js\""));
+    }
+
+    @Test
+    void 一覧の難易度が空なら絞り込まない() throws Exception {
+        mockMvc.perform(get("/admin/questions").param("keyword", "").param("difficulty", "")
+                        .with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk());
+
+        verify(questionService).getApprovedQuestions("", null);
     }
 
     @Test
