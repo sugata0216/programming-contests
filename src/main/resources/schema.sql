@@ -26,8 +26,11 @@ CREATE TABLE IF NOT EXISTS reset_tokens (
 CREATE TABLE IF NOT EXISTS difficulty (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name varchar(255) NOT NULL, -- 難易度名
-    estimated_duration integer NOT NULL -- 難易度に合わせた推奨時間
+    estimated_duration integer NOT NULL, -- 難易度に合わせた推奨時間
+    points integer NOT NULL DEFAULT 100 -- 配点（全テストケースに正解し、時間の減点がないときの得点）
 );
+-- 配点がない既存のテーブルに足す
+ALTER TABLE difficulty ADD COLUMN IF NOT EXISTS points integer NOT NULL DEFAULT 100;
 
 -- 対応言語
 CREATE TABLE IF NOT EXISTS languages (
@@ -188,13 +191,18 @@ CREATE TABLE IF NOT EXISTS users_questions (
     tournament_id integer NOT NULL REFERENCES tournaments (id), -- 大会
     answer text, -- 解答
     language_id integer REFERENCES languages (id), -- 言語
-    score integer NOT NULL DEFAULT 0, -- スコア
+    score numeric(8, 1), -- スコア。NULL は、まだ計算していない
     opened_at timestamptz NOT NULL DEFAULT current_timestamp, -- 問題を開いた日時
     submitted_at timestamptz, -- 提出日時
     UNIQUE (user_id, question_id, tournament_id), -- 同じ大会において同じ問題・同じユーザを拒否する
     FOREIGN KEY (user_id, tournament_id) REFERENCES entry_users (user_id, tournament_id),
     FOREIGN KEY (tournament_id, question_id) REFERENCES question_list (tournament_id, question_id)
 );
+-- スコアが integer NOT NULL DEFAULT 0 の既存のテーブルを変える
+ALTER TABLE users_questions
+    ALTER COLUMN score TYPE numeric(8, 1),
+    ALTER COLUMN score DROP DEFAULT,
+    ALTER COLUMN score DROP NOT NULL;
 
 -- テストケースごとの採点結果
 CREATE TABLE IF NOT EXISTS submission_results (
@@ -216,13 +224,15 @@ CREATE TABLE IF NOT EXISTS rankings (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tournament_id integer NOT NULL REFERENCES tournaments (id), -- 大会
     user_id integer NOT NULL REFERENCES users (id), -- ユーザ
-    score integer NOT NULL, -- スコア
+    score numeric(8, 1) NOT NULL, -- スコア
     number_of_questions integer NOT NULL, -- 全テストケースを通した問題の数
     is_published boolean NOT NULL DEFAULT false, -- 公開フラグ
     created_at timestamptz NOT NULL DEFAULT current_timestamp, -- 作成日時
     updated_at timestamptz, -- 更新日時
     UNIQUE (tournament_id, user_id) -- 同じ大会において同じユーザを拒否する
 );
+-- スコアが integer の既存のテーブルを変える
+ALTER TABLE rankings ALTER COLUMN score TYPE numeric(8, 1);
 
 -- 新規登録メール用のトークン
 CREATE TABLE IF NOT EXISTS email_verification_tokens (

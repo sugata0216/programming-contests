@@ -7,7 +7,7 @@ import lombok.Data;
 public class RankingViewModel {
     private int rank;
     private String userName;
-    /** 3桁区切りのスコア。例「1,400」 */
+    /** 3桁区切りのスコア。小数があるときだけ小数第1位まで出す。例「1,400」「49.5」 */
     private String scoreText;
     /** 行に足すクラス。1〜3位は rank-first・rank-second・rank-third、ほかは空 */
     private String itemClass;

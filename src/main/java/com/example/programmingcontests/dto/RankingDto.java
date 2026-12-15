@@ -2,6 +2,8 @@ package com.example.programmingcontests.dto;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 /** 大会の順位の1行。TournamentMapper.selectTopRankings と RankingMapper.selectFrozenRankings の結果を受ける */
 @Data
 public class RankingDto {
@@ -10,5 +12,5 @@ public class RankingDto {
     /** ユーザー名(users.name) */
     private String userName;
     /** 得点の合計 */
-    private int score;
+    private BigDecimal score;
 }

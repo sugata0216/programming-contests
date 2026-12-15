@@ -72,6 +72,7 @@
 | id | integer | PK | |
 | name | varchar(255) | NN | |
 | estimated_duration | integer | NN | 目安所要時間 |
+| points | integer | NN, 既定 100 | 配点。初級 100、中級 300、上級 600、超級 1000 |
 
 ### sections（問題の追加セクション）
 
@@ -236,7 +237,7 @@ xlsx 上の表題は `entered_users`、シート名は `entry_users` です。�
 | tournament_id | integer | NN | → tournaments.id。UNIQUE(user_id, question_id, tournament_id) |
 | answer | text | | 提出したコード |
 | language_id | integer | | → languages.id |
-| score | integer | NN, 既定 0 | |
+| score | numeric(8,1) | | 得点。提出した解答の採点が全部済むと入り、そのあとは変えない。NULL は、まだ計算していない |
 | opened_at | timestamptz | NN, 既定 current_timestamp | 問題を開いた日時 |
 | submitted_at | timestamptz | | 提出日時 |
 
@@ -269,7 +270,7 @@ xlsx 上の表題は `entered_users`、シート名は `entry_users` です。�
 | id | integer | PK | |
 | tournament_id | integer | NN | → tournaments.id |
 | user_id | integer | NN | → users.id。UNIQUE(tournament_id, user_id) |
-| score | integer | NN | 得点 |
+| score | numeric(8,1) | NN | 得点 |
 | number_of_questions | integer | NN | 全テストケースを通した問題の数 |
 | is_published | boolean | NN, 既定 false | 公開済みか |
 | created_at | timestamptz | NN | |

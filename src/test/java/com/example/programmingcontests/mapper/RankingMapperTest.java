@@ -75,7 +75,7 @@ class RankingMapperTest {
     }
 
     // 提出して採点が済んだ解答を作る。statusIds はテストケースの順の判定で、judgedMinutesAgo 分前に判定が済んだことにする
-    private void insertGradedAnswer(int tournament, int userId, int questionId, int score, int judgedMinutesAgo, int... statusIds) {
+    private void insertGradedAnswer(int tournament, int userId, int questionId, double score, int judgedMinutesAgo, int... statusIds) {
         int usersQuestionId = id("INSERT INTO users_questions (user_id, question_id, tournament_id, answer, language_id, score, submitted_at)"
                 + " VALUES (?, ?, ?, 'code', ?, ?, current_timestamp - interval '30 minutes') RETURNING id",
                 userId, questionId, tournament, languageId, score);
@@ -93,7 +93,7 @@ class RankingMapperTest {
 
     // 「名前:得点:正解した問題の数」を名前の順に並べる
     private List<String> rankings(int tournament) {
-        return jdbcTemplate.queryForList("SELECT u.name || ':' || r.score || ':' || r.number_of_questions"
+        return jdbcTemplate.queryForList("SELECT u.name || ':' || trim_scale(r.score) || ':' || r.number_of_questions"
                 + " FROM rankings r JOIN users u ON u.id = r.user_id WHERE r.tournament_id = ? ORDER BY u.name",
                 String.class, tournament);
     }
@@ -101,20 +101,21 @@ class RankingMapperTest {
     // 「順位:名前:得点」を返す
     private List<String> frozenRankings() {
         return rankingMapper.selectFrozenRankings(tournamentId).stream()
-                .map((RankingDto r) -> r.getRank() + ":" + r.getUserName() + ":" + r.getScore()).toList();
+                .map((RankingDto r) -> r.getRank() + ":" + r.getUserName() + ":"
+                        + r.getScore().stripTrailingZeros().toPlainString()).toList();
     }
 
     @Test
     void 提出した問題の得点と正解した問題の数をまとめる() {
         insertGradedAnswer(tournamentId, aliceId, firstQuestionId, 90, 20, 3, 3);
-        insertGradedAnswer(tournamentId, aliceId, secondQuestionId, 40, 20, 3, 4);
+        insertGradedAnswer(tournamentId, aliceId, secondQuestionId, 49.5, 20, 3, 4);
         // 開いただけの問題は、得点が入っていても数えない
         jdbcTemplate.update("INSERT INTO users_questions (user_id, question_id, tournament_id, score) VALUES (?, ?, ?, 99)",
                 bobId, firstQuestionId, tournamentId);
 
         assertEquals(2, rankingMapper.updateRankings());
 
-        assertEquals(List.of("alice:130:1", "bob:0:0"), rankings(tournamentId));
+        assertEquals(List.of("alice:139.5:1", "bob:0:0"), rankings(tournamentId));
     }
 
     @Test
@@ -197,7 +198,7 @@ class RankingMapperTest {
     void 停止時点の順位表には停止までに判定が済んだ解答だけを入れる() {
         // 60 分前に始まり、10 分前に更新を止めて、いま終了した大会
         updateTournament("date = current_timestamp - interval '60 minutes', status = 'after'");
-        insertGradedAnswer(tournamentId, aliceId, firstQuestionId, 60, 10, 3, 3);
+        insertGradedAnswer(tournamentId, aliceId, firstQuestionId, 60.5, 10, 3, 3);
         insertGradedAnswer(tournamentId, aliceId, secondQuestionId, 20, 9, 3, 3);
         insertGradedAnswer(tournamentId, bobId, firstQuestionId, 70, 9, 3, 3);
         // 2件目のテストケースの判定が残っている
@@ -205,8 +206,8 @@ class RankingMapperTest {
 
         rankingMapper.updateRankings();
 
-        assertEquals(List.of("alice:80:2", "bob:100:1"), rankings(tournamentId));
-        assertEquals(List.of("1:alice:60", "2:bob:0"), frozenRankings());
+        assertEquals(List.of("alice:80.5:2", "bob:100:1"), rankings(tournamentId));
+        assertEquals(List.of("1:alice:60.5", "2:bob:0"), frozenRankings());
     }
 
     @Test
