@@ -3,6 +3,7 @@ package com.example.programmingcontests.security;
 import org.springframework.boot.security.autoconfigure.web.servlet.PathRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -28,6 +29,8 @@ public class SecurityConfig {
                         .requestMatchers("/login", "/signup/**", "/password/reset/**", "/error").permitAll()
                         // ユーザー管理（画面と API）は管理者だけ
                         .requestMatchers("/admin/users/**", "/api/admin/users/**").hasRole("ADMIN")
+                        // 大会の結果の公開は大会運営だけ
+                        .requestMatchers(HttpMethod.POST, "/admin/tournaments/*/results/publish").hasRole("ORGANIZER")
                         // それ以外の運営側の画面と API は、大会運営と管理者
                         .requestMatchers("/admin/**", "/api/admin/**").hasAnyRole("ORGANIZER", "ADMIN")
                         // 履歴、パスワード変更、設定は、ログイン中なら誰でも（共通の画面）

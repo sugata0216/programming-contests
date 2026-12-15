@@ -14,6 +14,7 @@ import com.example.programmingcontests.viewmodel.TournamentHistoryDetailViewMode
 import com.example.programmingcontests.viewmodel.TournamentHistoryViewModel;
 import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -53,6 +54,18 @@ class AdminHistoryControllerTest {
 
     @MockitoBean
     private UserRepository userRepository;
+
+    // 詳細の画面は、ログイン中のロールでボタンを出し分ける
+    @BeforeEach
+    void setUp() {
+        when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(userViewModel("ORGANIZER"));
+    }
+
+    private static UserViewModel userViewModel(String role) {
+        UserViewModel viewModel = new UserViewModel();
+        viewModel.setRole(role);
+        return viewModel;
+    }
 
     private static LoginUserDetails loginUser(boolean isAdmin, boolean isOrganizer) {
         User user = new User();
@@ -243,6 +256,32 @@ class AdminHistoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("結果 公開済み")))
                 .andExpect(content().string(not(containsString("この大会の結果はまだ公開されていません"))));
+    }
+
+    @Test
+    void 未公開なら大会運営にだけ公開のボタンを出す() throws Exception {
+        TournamentHistoryDetailViewModel detail = detail(List.of(first()), false);
+        detail.setId(7);
+        when(historyService.getDetail("spring")).thenReturn(detail);
+
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())))
+                .andExpect(content().string(containsString("action=\"/admin/tournaments/7/results/publish\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+
+        when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(userViewModel("ADMIN"));
+        mockMvc.perform(get("/admin/history/spring").with(user(admin())))
+                .andExpect(content().string(containsString("この大会の結果はまだ公開されていません")))
+                .andExpect(content().string(not(containsString("結果を公開する"))));
+    }
+
+    @Test
+    void 公開のあとの文言を出す() throws Exception {
+        when(historyService.getDetail("spring")).thenReturn(detail(List.of(first()), true));
+
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())).flashAttr("successMessage", "結果を公開しました"))
+                .andExpect(content().string(containsString("結果を公開しました")));
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())).flashAttr("errorMessage", "結果はすでに公開されています"))
+                .andExpect(content().string(containsString("結果はすでに公開されています")));
     }
 
     @Test

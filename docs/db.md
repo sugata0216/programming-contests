@@ -262,6 +262,7 @@ xlsx 上の表題は `entered_users`、シート名は `entry_users` です。�
 
 - 計算し直すのは、更新停止の時刻（`tournaments.date` + `time_limit` − `stop_remaining_time` 分）より前の開催中の大会と、終了した大会です。更新停止の時刻を過ぎると、大会が終わるまで変わりません。
 - 大会が終わると計算を再開し、採点が全部済んだ時点の値が最終結果になります。`is_published` が true の行が1つでもある大会は、計算し直しません。
+- 大会運営が結果を公開すると、その大会の全行の `is_published` を true にします（`RankingService#publishResult`）。
 - 順位は保存せず、表示するときに得点の高い順に付けます。同点は同じ順位にし、次の順位は飛ばします。
 - 更新停止の時点の順位表は、別に保存しません。その時刻までに全テストケースの判定（`submission_results.judged_at`）が済んだ解答だけを集計して出します（`RankingMapper#selectFrozenRankings`）。大会が終わって `rankings` が最終結果に変わっても、スコアボードには、結果を公開するまでこの順位表を出します。
 
@@ -272,6 +273,6 @@ xlsx 上の表題は `entered_users`、シート名は `entry_users` です。�
 | user_id | integer | NN | → users.id。UNIQUE(tournament_id, user_id) |
 | score | numeric(8,1) | NN | 得点 |
 | number_of_questions | integer | NN | 全テストケースを通した問題の数 |
-| is_published | boolean | NN, 既定 false | 公開済みか |
+| is_published | boolean | NN, 既定 false | 最終結果を公開済みか。同じ大会の行はすべて同じ値にする |
 | created_at | timestamptz | NN | |
 | updated_at | timestamptz | | |

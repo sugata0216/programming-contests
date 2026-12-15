@@ -3,6 +3,7 @@ package com.example.programmingcontests.controller;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.service.EntryUserService;
+import com.example.programmingcontests.service.RankingService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,12 +22,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AdminTournamentController {
     private final TournamentService tournamentService;
     private final EntryUserService entryUserService;
+    private final RankingService rankingService;
     private final UserService userService;
 
     public AdminTournamentController(TournamentService tournamentService, EntryUserService entryUserService,
-                                     UserService userService) {
+                                     RankingService rankingService, UserService userService) {
         this.tournamentService = tournamentService;
         this.entryUserService = entryUserService;
+        this.rankingService = rankingService;
         this.userService = userService;
     }
 
@@ -90,6 +93,14 @@ public class AdminTournamentController {
         tournamentService.startTournament(id);
         redirectAttributes.addFlashAttribute("successMessage", "大会を開始しました");
         return "redirect:/admin/tournaments";
+    }
+
+    // 大会履歴詳細の「結果を公開する」から送られる。大会運営だけが使える(SecurityConfig)
+    @PostMapping("/{id}/results/publish")
+    public String publishResult(@PathVariable int id, RedirectAttributes redirectAttributes) {
+        redirectAttributes.addAttribute("url", rankingService.publishResult(id));
+        redirectAttributes.addFlashAttribute("successMessage", "結果を公開しました");
+        return "redirect:/admin/history/{url}";
     }
 
     @GetMapping("/{id}/participants")

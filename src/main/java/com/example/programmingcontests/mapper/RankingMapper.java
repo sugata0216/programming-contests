@@ -4,6 +4,7 @@ import com.example.programmingcontests.dto.RankingDto;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -14,6 +15,7 @@ public interface RankingMapper {
      * 対象は、更新停止の時刻より前の開催中の大会と、結果が未公開の終了した大会。
      * 計算している間に公開された行も、ON CONFLICT の条件で除いて書き換えない。
      * エントリーした全員を入れ、得点は提出した問題の合計、問題数は全テストケースに正解した問題の数にする。
+     * 定期の計算と結果の公開が同時に動いてもデッドロックしないように、行を書く順番を固定する。
      */
     @Insert("""
             INSERT INTO rankings (tournament_id, user_id, score, number_of_questions)
@@ -41,6 +43,7 @@ public interface RankingMapper {
                        AND NOT EXISTS (SELECT 1 FROM rankings r
                                        WHERE r.tournament_id = t.id AND r.is_published = true)))
             GROUP BY e.tournament_id, e.user_id
+            ORDER BY e.tournament_id, e.user_id
             ON CONFLICT (tournament_id, user_id) DO UPDATE
             SET score = EXCLUDED.score,
                 number_of_questions = EXCLUDED.number_of_questions,
@@ -50,6 +53,20 @@ public interface RankingMapper {
                   IS DISTINCT FROM (EXCLUDED.score, EXCLUDED.number_of_questions)
             """)
     int updateRankings();
+
+    // 大会の結果が公開済みか
+    @Select("SELECT EXISTS (SELECT 1 FROM rankings WHERE tournament_id = #{tournamentId} AND is_published = true)")
+    boolean existsPublishedRanking(int tournamentId);
+
+    // 大会に、提出済みで得点がまだ決まっていない解答があるか
+    @Select("SELECT EXISTS (SELECT 1 FROM users_questions WHERE tournament_id = #{tournamentId}"
+            + " AND submitted_at IS NOT NULL AND score IS NULL)")
+    boolean existsUnscoredAnswer(int tournamentId);
+
+    // 大会の順位表の全行を公開済みにする。更新した件数を返す
+    @Update("UPDATE rankings SET is_published = true, updated_at = current_timestamp"
+            + " WHERE tournament_id = #{tournamentId} AND is_published = false")
+    int publishRankings(int tournamentId);
 
     /**
      * 更新停止の時刻の時点の順位表を、エントリーした全員について返す。更新停止を設定していない大会では空になる。

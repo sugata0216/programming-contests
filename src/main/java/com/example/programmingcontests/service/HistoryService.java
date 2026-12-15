@@ -108,6 +108,7 @@ public class HistoryService {
         List<TournamentQuestionDto> questions = tournamentRepository.findTournamentQuestions(dto.getId());
 
         TournamentHistoryDetailViewModel viewModel = new TournamentHistoryDetailViewModel();
+        viewModel.setId(dto.getId());
         viewModel.setName(dto.getName());
         viewModel.setDateText(dateText(dto.getStartAt(), dto.getTimeLimit()));
         viewModel.setParticipantCount(dto.getParticipantCount());

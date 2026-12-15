@@ -7,18 +7,21 @@ import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.TournamentNotPublishableException;
 import com.example.programmingcontests.exception.TournamentNotStartableException;
+import com.example.programmingcontests.exception.TournamentResultNotPublishableException;
 import com.example.programmingcontests.exception.handler.DuplicateTournamentUrlExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidTournamentInputExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotEditableExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotPublishableExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotStartableExceptionHandler;
+import com.example.programmingcontests.exception.handler.TournamentResultNotPublishableExceptionHandler;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.security.SecurityConfig;
 import com.example.programmingcontests.service.EntryUserService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
+import com.example.programmingcontests.service.RankingService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.ParticipantPageViewModel;
@@ -62,7 +65,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, LoginUserDetailsService.class, InvalidTournamentInputExceptionHandler.class,
         DuplicateTournamentUrlExceptionHandler.class, TournamentNotFoundExceptionHandler.class,
         TournamentNotEditableExceptionHandler.class, TournamentNotPublishableExceptionHandler.class,
-        TournamentNotStartableExceptionHandler.class})
+        TournamentNotStartableExceptionHandler.class, TournamentResultNotPublishableExceptionHandler.class})
 class AdminTournamentControllerTest {
     private static final String DUPLICATE_MESSAGE =
             "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります";
@@ -75,6 +78,9 @@ class AdminTournamentControllerTest {
 
     @MockitoBean
     private EntryUserService entryUserService;
+
+    @MockitoBean
+    private RankingService rankingService;
 
     @MockitoBean
     private UserService userService;
@@ -657,5 +663,36 @@ class AdminTournamentControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(tournamentService, never()).startTournament(anyInt());
+    }
+
+    @Test
+    void 結果を公開すると大会履歴詳細へ戻しsuccessMessageを渡す() throws Exception {
+        when(rankingService.publishResult(10)).thenReturn("spring");
+
+        mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(2, false, true))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/history/spring"))
+                .andExpect(flash().attribute("successMessage", "結果を公開しました"));
+
+        verify(rankingService).publishResult(10);
+    }
+
+    @Test
+    void 結果を公開できなければ大会履歴詳細へ戻しerrorMessageを渡す() throws Exception {
+        String message = "結果はすでに公開されています";
+        doThrow(new TournamentResultNotPublishableException(message, "spring")).when(rankingService).publishResult(10);
+
+        mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(2, false, true))).with(csrf()))
+                .andExpect(redirectedUrl("/admin/history/spring"))
+                .andExpect(flash().attribute("errorMessage", message));
+    }
+
+    @Test
+    void 管理者と利用者は結果を公開できない() throws Exception {
+        mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(1, true, false))).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(3, false, false))).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        verify(rankingService, never()).publishResult(anyInt());
     }
 }

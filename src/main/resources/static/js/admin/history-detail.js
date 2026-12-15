@@ -3,10 +3,9 @@ document.addEventListener("DOMContentLoaded", function () {
     const modal = document.getElementById("publishModal");
     const openButtons = document.querySelectorAll(".openPublishModal");
     const closeButton = document.getElementById("closePublishModal");
-    const confirmButton = document.getElementById("confirmPublish");
 
     // 必要な要素が存在しない場合は処理を終了
-    if (!modal || !closeButton || !confirmButton) {
+    if (!modal || !closeButton) {
         return;
     }
 
@@ -38,12 +37,4 @@ document.addEventListener("DOMContentLoaded", function () {
             closeModal();
         }
     });
-
-    // 結果公開を確定したとき
-    confirmButton.addEventListener("click", function () {
-
-        // ここにSpring Bootの結果公開処理を接続する
-
-    });
-
 });

@@ -199,6 +199,17 @@ class SecurityConfigTest {
     }
 
     @Test
+    void onlyOrganizer_canPublishResult() throws Exception {
+        String url = "/admin/tournaments/1/results/publish";
+        mockMvc.perform(post(url).with(user(loginOrganizer())).with(csrf()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post(url).with(user(loginAdmin())).with(csrf()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post(url).with(user(loginUser())).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void user_canOpenTop_and_sharedPages() throws Exception {
         for (String url : new String[]{"/top", "/history/x", "/password/change", "/settings"}) {
             mockMvc.perform(get(url).with(user(loginUser())))
