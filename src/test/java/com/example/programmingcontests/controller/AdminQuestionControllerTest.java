@@ -45,8 +45,10 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.RequestService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
@@ -57,10 +59,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -486,11 +490,11 @@ class AdminQuestionControllerTest {
     }
 
     @Test
-    void 判断を保存すると一覧へ戻り成功の文言を出す() throws Exception {
+    void 判断を保存すると問題詳細へ戻り成功の文言を出す() throws Exception {
         mockMvc.perform(post("/admin/questions/requests/1/questions/2/review")
                         .param("decision", "not_approved").param("reason", "直してください")
                         .with(csrf()).with(user(loginUser(1, true, false))))
-                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(redirectedUrl("/admin/questions/2"))
                 .andExpect(flash().attribute("successMessage", "判断を保存しました"));
 
         verify(requestService).reviewQuestion(eq(1), eq(2),
@@ -704,7 +708,7 @@ class AdminQuestionControllerTest {
         UserViewModel userViewModel = new UserViewModel();
         QuestionDetailViewModel detail = new QuestionDetailViewModel();
         when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(userViewModel);
-        when(requestService.getQuestionDetail(eq(3), any())).thenReturn(detail);
+        when(questionService.getQuestionDetail(eq(3), any())).thenReturn(detail);
 
         mockMvc.perform(get("/admin/questions/3").with(user(loginUser)))
                 .andExpect(status().isOk())
@@ -712,12 +716,67 @@ class AdminQuestionControllerTest {
                 .andExpect(model().attribute("loginUser", userViewModel))
                 .andExpect(model().attribute("question", detail));
 
-        verify(requestService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
+        verify(questionService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
+    }
+
+    private String detailHtml(QuestionDetailViewModel detail) throws Exception {
+        when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(new UserViewModel());
+        when(questionService.getQuestionDetail(eq(3), any())).thenReturn(detail);
+        return mockMvc.perform(get("/admin/questions/3").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void 問題詳細の画面に問題の内容を文字として表示する() throws Exception {
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setDifficultyName("中級");
+        detail.setEstimatedDuration(30);
+        detail.setStatement("<script>alert(1)</script>");
+        QuestionImageViewModel image = new QuestionImageViewModel();
+        image.setName("uuid-1");
+        image.setTitle("figure.png");
+        detail.setImages(List.of(image));
+        TestcaseViewModel testcase = new TestcaseViewModel();
+        testcase.setStdin("12 34");
+        testcase.setExpectedOutput("46");
+        testcase.setSample(true);
+        detail.setTestcases(List.of(testcase));
+        ModelAnswerViewModel answer = new ModelAnswerViewModel();
+        answer.setLanguageName("C++");
+        answer.setAnswer("cout << \"<script>\";");
+        detail.setModelAnswers(List.of(answer));
+
+        String html = detailHtml(detail);
+
+        assertTrue(html.contains("difficulty-badge--intermediate"));
+        assertTrue(html.contains("目安 30分"));
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertTrue(html.contains("/admin/questions/images/uuid-1"));
+        assertTrue(html.contains("（サンプル）"));
+        assertTrue(html.contains(">12 34</textarea>"));
+        assertTrue(html.contains("data-code=\"cout &lt;&lt; &quot;&lt;script&gt;&quot;;\""));
+    }
+
+    @Test
+    void 判定できる問題だけに保存済みの判断を入れた判定のフォームを出す() throws Exception {
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setId(3);
+        assertFalse(detailHtml(detail).contains("judgeActionButton"));
+
+        detail.setReviewRequestId(7);
+        detail.setReviewDecisionLabel("拒否");
+        detail.setReviewReason("直してください");
+        String html = detailHtml(detail);
+
+        assertTrue(html.contains("action=\"/admin/questions/requests/7/questions/3/review\""));
+        assertTrue(html.contains("今の判断: 拒否"));
+        assertTrue(html.contains(">直してください</textarea>"));
     }
 
     @Test
     void 見る権限がない問題の詳細は一覧へ戻す() throws Exception {
-        when(requestService.getQuestionDetail(eq(3), any()))
+        when(questionService.getQuestionDetail(eq(3), any()))
                 .thenThrow(new QuestionViewNotAllowedException("この問題を見る権限がありません"));
 
         mockMvc.perform(get("/admin/questions/3").with(user(loginUser(2, false, true))))
@@ -727,7 +786,7 @@ class AdminQuestionControllerTest {
 
     @Test
     void 見つからない問題の詳細は一覧へ戻す() throws Exception {
-        when(requestService.getQuestionDetail(eq(99), any()))
+        when(questionService.getQuestionDetail(eq(99), any()))
                 .thenThrow(new QuestionNotFoundException("問題が見つかりません"));
 
         mockMvc.perform(get("/admin/questions/99").with(user(loginUser(1, true, false))))

@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Language;
 import com.example.programmingcontests.entity.ModelAnswer;
@@ -16,6 +17,7 @@ import com.example.programmingcontests.exception.QuestionEditNotAllowedException
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
+import com.example.programmingcontests.exception.QuestionViewNotAllowedException;
 import com.example.programmingcontests.form.ModelAnswerForm;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.SectionForm;
@@ -25,12 +27,15 @@ import com.example.programmingcontests.repository.LanguageRepository;
 import com.example.programmingcontests.repository.ModelAnswerRepository;
 import com.example.programmingcontests.repository.QuestionImageRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.repository.SectionRepository;
 import com.example.programmingcontests.repository.TestcaseRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.ImageFileStorage;
 import com.example.programmingcontests.util.ImageType;
+import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,6 +43,7 @@ import org.mockito.InOrder;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.UncheckedIOException;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,6 +65,7 @@ class QuestionServiceTest {
     private QuestionImageRepository questionImageRepository;
     private DifficultyRepository difficultyRepository;
     private LanguageRepository languageRepository;
+    private RequestRepository requestRepository;
     private ImageFileStorage imageFileStorage;
     private QuestionService questionService;
 
@@ -71,10 +78,11 @@ class QuestionServiceTest {
         questionImageRepository = mock(QuestionImageRepository.class);
         difficultyRepository = mock(DifficultyRepository.class);
         languageRepository = mock(LanguageRepository.class);
+        requestRepository = mock(RequestRepository.class);
         imageFileStorage = mock(ImageFileStorage.class);
         questionService = new QuestionService(questionRepository, sectionRepository, testcaseRepository,
                 modelAnswerRepository, questionImageRepository, difficultyRepository, languageRepository,
-                imageFileStorage);
+                requestRepository, imageFileStorage);
 
         when(difficultyRepository.getDifficultyById(1)).thenReturn(new Difficulty());
         when(languageRepository.getLanguageById(1)).thenReturn(new Language());
@@ -985,5 +993,238 @@ class QuestionServiceTest {
                 () -> questionService.updateQuestion(5, validForm(), admin()));
         assertEquals("開催中または終了した大会で出題した問題は編集できません", e.getMessage());
         verify(testcaseRepository, never()).deleteTestcasesByQuestionId(anyInt());
+    }
+
+    // 問題詳細を開く問題を用意する。organizer() と admin() の id は 2
+    private Question questionForDetail(int createdUserId, boolean approved) {
+        Question question = new Question();
+        question.setId(3);
+        question.setName("問題3");
+        question.setDifficulty(1);
+        question.setCreatedUserId(createdUserId);
+        question.setApproved(approved);
+        when(questionRepository.getQuestionById(3)).thenReturn(question);
+        return question;
+    }
+
+    private QuestionRequestHistoryDto history(String status, String reason, boolean sent) {
+        QuestionRequestHistoryDto history = new QuestionRequestHistoryDto();
+        // 日本時間では 2026/12/16 10:30
+        history.setRequestedAt(OffsetDateTime.parse("2026-12-16T01:30:00Z"));
+        history.setDescription("確認お願いします");
+        history.setQuestionStatus(status);
+        history.setReviewReason(reason);
+        if (sent) {
+            history.setReviewerName("管理花子");
+            history.setReviewedAt(OffsetDateTime.parse("2026-12-16T15:05:00Z"));
+        }
+        return history;
+    }
+
+    @Test
+    void 問題詳細に名前と送信済みの履歴を渡す() {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", true)));
+
+        QuestionDetailViewModel detail = questionService.getQuestionDetail(3, organizer());
+
+        assertEquals(3, detail.getId());
+        assertEquals("問題3", detail.getName());
+        assertEquals(1, detail.getRequestHistory().size());
+        QuestionRequestHistoryViewModel history = detail.getRequestHistory().get(0);
+        assertEquals("2026/12/16(水) 10:30", history.getRequestedAtText());
+        assertEquals("確認お願いします", history.getDescription());
+        assertEquals("拒否", history.getStatusLabel());
+        assertEquals("直してください", history.getReviewReason());
+        assertEquals("管理花子", history.getReviewerName());
+        assertEquals("2026/12/17(木) 00:05", history.getReviewedAtText());
+    }
+
+    @Test
+    void 送信前の判断と理由は大会運営に渡さない() {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", false)));
+
+        QuestionRequestHistoryViewModel history =
+                questionService.getQuestionDetail(3, organizer()).getRequestHistory().get(0);
+
+        assertEquals("確認待ち", history.getStatusLabel());
+        assertNull(history.getReviewReason());
+        assertNull(history.getReviewerName());
+        assertNull(history.getReviewedAtText());
+    }
+
+    @Test
+    void 送信前の判断と理由を管理者に渡す() {
+        questionForDetail(9, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", false)));
+
+        QuestionRequestHistoryViewModel history =
+                questionService.getQuestionDetail(3, admin()).getRequestHistory().get(0);
+
+        assertEquals("拒否", history.getStatusLabel());
+        assertEquals("直してください", history.getReviewReason());
+        assertNull(history.getReviewedAtText());
+    }
+
+    @Test
+    void 履歴の状態を画面の言葉にする() {
+        questionForDetail(9, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(
+                history("not_reviewed", null, false), history("pending", null, false),
+                history("approved", null, true), history("not_approved", "直してください", true)));
+
+        List<String> labels = questionService.getQuestionDetail(3, admin()).getRequestHistory().stream()
+                .map(QuestionRequestHistoryViewModel::getStatusLabel).toList();
+
+        assertEquals(List.of("確認待ち", "保留", "承認", "拒否"), labels);
+    }
+
+    @Test
+    void 承認済みの問題はほかの大会運営も見られてリクエストがなければ履歴は空() {
+        questionForDetail(9, true);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of());
+
+        assertTrue(questionService.getQuestionDetail(3, organizer()).getRequestHistory().isEmpty());
+    }
+
+    @Test
+    void 承認済みでないほかの人の問題は大会運営には見せない() {
+        questionForDetail(9, false);
+
+        QuestionViewNotAllowedException e = assertThrows(QuestionViewNotAllowedException.class,
+                () -> questionService.getQuestionDetail(3, organizer()));
+
+        assertEquals("この問題を見る権限がありません", e.getMessage());
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void ないか削除済みの問題の詳細は見つからない() {
+        assertThrows(QuestionNotFoundException.class, () -> questionService.getQuestionDetail(99, admin()));
+
+        questionForDetail(2, true).setDeleted(true);
+        assertThrows(QuestionNotFoundException.class, () -> questionService.getQuestionDetail(3, admin()));
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void 問題詳細に問題の内容を渡す() {
+        Question question = questionForDetail(2, false);
+        question.setStatement("問題文");
+        question.setExplanationInput("入力の説明");
+        question.setExplanationOutput("出力の説明");
+        question.setNotes("備考");
+        Difficulty difficulty = new Difficulty();
+        difficulty.setName("中級");
+        difficulty.setEstimatedDuration(30);
+        when(difficultyRepository.getDifficultyById(1)).thenReturn(difficulty);
+        Section section = new Section();
+        section.setName("ヒント");
+        section.setContent("ヒントの内容");
+        when(sectionRepository.getSectionsByQuestionId(3)).thenReturn(List.of(section));
+        QuestionImage image = new QuestionImage();
+        image.setName("uuid-1");
+        image.setTitle("figure.png");
+        when(questionImageRepository.getQuestionImagesByQuestionId(3)).thenReturn(List.of(image));
+        Testcase sample = new Testcase();
+        sample.setStdin("1\n2");
+        sample.setExpectedOutput("3");
+        sample.setSample(true);
+        Testcase hidden = new Testcase();
+        hidden.setExpectedOutput("0");
+        when(testcaseRepository.getTestcasesByQuestionId(3)).thenReturn(List.of(sample, hidden));
+        Language java = new Language();
+        java.setName("Java");
+        when(languageRepository.getLanguageById(1)).thenReturn(java);
+        ModelAnswer modelAnswer = new ModelAnswer();
+        modelAnswer.setLanguageId(1);
+        modelAnswer.setAnswer("class Main {}");
+        when(modelAnswerRepository.getModelAnswersByQuestionId(3)).thenReturn(List.of(modelAnswer));
+
+        QuestionDetailViewModel detail = questionService.getQuestionDetail(3, organizer());
+
+        assertEquals("中級", detail.getDifficultyName());
+        assertEquals(30, detail.getEstimatedDuration());
+        assertEquals("問題文", detail.getStatement());
+        assertEquals("入力の説明", detail.getExplanationInput());
+        assertEquals("出力の説明", detail.getExplanationOutput());
+        assertEquals("備考", detail.getNotes());
+        assertEquals("ヒント", detail.getSections().get(0).getName());
+        assertEquals("ヒントの内容", detail.getSections().get(0).getContent());
+        assertEquals("uuid-1", detail.getImages().get(0).getName());
+        assertEquals("figure.png", detail.getImages().get(0).getTitle());
+        assertEquals("1\n2", detail.getTestcases().get(0).getStdin());
+        assertEquals("3", detail.getTestcases().get(0).getExpectedOutput());
+        assertTrue(detail.getTestcases().get(0).isSample());
+        assertNull(detail.getTestcases().get(1).getStdin());
+        assertFalse(detail.getTestcases().get(1).isSample());
+        assertEquals(1, detail.getModelAnswers().get(0).getLanguageId());
+        assertEquals("Java", detail.getModelAnswers().get(0).getLanguageName());
+        assertEquals("class Main {}", detail.getModelAnswers().get(0).getAnswer());
+    }
+
+    // organizer() が作った問題の、最新のリクエストに応じた状態
+    private String statusOf(String questionStatus, boolean sent, LoginUserDetails loginUser) {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(
+                List.of(history(questionStatus, null, sent), history("not_approved", "前回の理由", true)));
+        return questionService.getQuestionDetail(3, loginUser).getStatusLabel();
+    }
+
+    @Test
+    void 問題の状態は最新のリクエストで決まる() {
+        assertEquals("未承認（判定待ち）", statusOf("not_reviewed", false, organizer()));
+        assertEquals("未承認（拒否）", statusOf("not_approved", true, organizer()));
+        assertEquals("未承認（保留）", statusOf("pending", true, organizer()));
+        assertEquals("未承認（保留）", statusOf("pending", false, admin()));
+    }
+
+    @Test
+    void 送信前の判断は問題の状態からも大会運営に分からない() {
+        for (String status : List.of("approved", "not_approved", "pending")) {
+            assertEquals("未承認（判定待ち）", statusOf(status, false, organizer()));
+            QuestionDetailViewModel detail = questionService.getQuestionDetail(3, organizer());
+            assertEquals("管理者の確認を待っている問題です。", detail.getStatusDescription());
+            assertNull(detail.getReviewRequestId());
+            assertNull(detail.getReviewDecisionLabel());
+            assertNull(detail.getReviewReason());
+        }
+    }
+
+    @Test
+    void 承認済みと下書きの状態を渡す() {
+        questionForDetail(2, true);
+        assertEquals("承認済み", questionService.getQuestionDetail(3, organizer()).getStatusLabel());
+
+        questionForDetail(2, false).setDraft(true);
+        assertEquals("下書き", questionService.getQuestionDetail(3, organizer()).getStatusLabel());
+    }
+
+    @Test
+    void 未送信のリクエストがあれば管理者に判定する先と保存済みの判断を渡す() {
+        questionForDetail(2, false);
+        QuestionRequestHistoryDto unsent = history("not_approved", "直してください", false);
+        unsent.setRequestId(7);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(unsent));
+
+        QuestionDetailViewModel detail = questionService.getQuestionDetail(3, admin());
+
+        assertEquals(7, detail.getReviewRequestId());
+        assertEquals("拒否", detail.getReviewDecisionLabel());
+        assertEquals("直してください", detail.getReviewReason());
+
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_reviewed", null, false)));
+        assertNull(questionService.getQuestionDetail(3, admin()).getReviewDecisionLabel());
+    }
+
+    @Test
+    void 結果を送信済みかリクエストがなければ管理者も判定できない() {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", true)));
+        assertNull(questionService.getQuestionDetail(3, admin()).getReviewRequestId());
+
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of());
+        assertNull(questionService.getQuestionDetail(3, admin()).getReviewRequestId());
     }
 }

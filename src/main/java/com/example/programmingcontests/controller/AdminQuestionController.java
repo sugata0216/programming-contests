@@ -70,13 +70,13 @@ public class AdminQuestionController {
         return "redirect:/admin/questions";
     }
 
-    // 問題詳細。チェックリクエストの履歴を新しい順に渡す
+    // 問題詳細。問題の内容、今の状態、チェックリクエストの履歴を渡す
     @GetMapping("/{id}")
     public String detail(@AuthenticationPrincipal LoginUserDetails loginUser,
                          @PathVariable int id,
                          Model model) {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
-        model.addAttribute("question", requestService.getQuestionDetail(id, loginUser));
+        model.addAttribute("question", questionService.getQuestionDetail(id, loginUser));
         return "admin/question-detail";
     }
 
@@ -133,7 +133,7 @@ public class AdminQuestionController {
                                  RedirectAttributes redirectAttributes) {
         requestService.reviewQuestion(requestId, questionId, questionReviewForm, loginUser);
         redirectAttributes.addFlashAttribute("successMessage", "判断を保存しました");
-        return "redirect:/admin/questions";
+        return "redirect:/admin/questions/" + questionId;
     }
 
     // チェックリクエストの判断の結果を送信する（許可した問題を承認済みにし、作成者にメールで知らせる）

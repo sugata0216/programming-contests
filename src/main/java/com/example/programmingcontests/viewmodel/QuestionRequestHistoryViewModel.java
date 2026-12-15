@@ -4,7 +4,7 @@ import lombok.Data;
 
 /**
  * 問題詳細(運営側)に出す、チェックリクエスト1件分の履歴。画面にそのまま出せる形で持つ。
- * 作るのは RequestService(QuestionRequestHistoryDto から詰め替える)。
+ * 作るのは QuestionService(QuestionRequestHistoryDto から詰め替える)。
  */
 @Data
 public class QuestionRequestHistoryViewModel {

@@ -1,33 +1,27 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const SAMPLE_CODES = {
-    java: [
-      'import java.util.Scanner;',
-      '',
-      'public class Main {',
-      '    public static void main(String[] args) {',
-      '        Scanner sc = new Scanner(System.in);',
-      '        int n = sc.nextInt();',
-      '        int ans = 0;',
-      '        for (int i = 2; i <= n; i += 2) {',
-      '            ans += i;',
-      '        }',
-      '        System.out.println(ans);',
-      '    }',
-      '}'
-    ].join('\n')
-  };
+  // 言語の名前と Monaco Editor の言語 id。ここにない言語（Java など）は、名前を小文字にすると id になる
+  const MONACO_LANGUAGES = { 'C++': 'cpp', 'C#': 'csharp' };
 
   const languageSelect = document.getElementById('answerLanguage');
   const editorContainer = document.getElementById('monacoEditorContainer');
   const fallbackTextarea = document.getElementById('answerCodeFallback');
-  const trialRunResult = document.getElementById('trialRunResult');
 
   let monacoEditor = null;
+
+  // 選んでいる言語の模範解答（option の data-code）
+  function selectedCode() {
+    return languageSelect.selectedOptions[0]?.dataset.code || '';
+  }
+
+  function selectedMonacoLanguage() {
+    const name = languageSelect.selectedOptions[0]?.text.trim() || '';
+    return MONACO_LANGUAGES[name] || name.toLowerCase();
+  }
 
   function initFallbackEditor() {
     editorContainer.classList.add('is-hidden');
     fallbackTextarea.classList.remove('is-hidden');
-    fallbackTextarea.value = SAMPLE_CODES[languageSelect.value] || '';
+    fallbackTextarea.value = selectedCode();
   }
 
   function initMonacoEditor() {
@@ -55,8 +49,9 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         monacoEditor = monaco.editor.create(editorContainer, {
-          value: SAMPLE_CODES[languageSelect.value] || '',
-          language: languageSelect.value,
+          value: selectedCode(),
+          language: selectedMonacoLanguage(),
+          readOnly: true,
           theme: 'fabuilder-black',
           automaticLayout: true,
           minimap: { enabled: false },
@@ -74,65 +69,28 @@ document.addEventListener('DOMContentLoaded', () => {
   initMonacoEditor();
 
   languageSelect.addEventListener('change', () => {
-    const lang = languageSelect.value;
-    const nextCode = SAMPLE_CODES[lang] || '';
-
-    if (monacoEditor && window.monaco) {
-      const model = monacoEditor.getModel();
-      if (model) {
-        monaco.editor.setModelLanguage(model, lang);
-        monacoEditor.setValue(nextCode);
-      }
+    if (monacoEditor) {
+      monaco.editor.setModelLanguage(monacoEditor.getModel(), selectedMonacoLanguage());
+      monacoEditor.setValue(selectedCode());
     } else {
-      fallbackTextarea.value = nextCode;
+      fallbackTextarea.value = selectedCode();
     }
-
-    const langLabel = languageSelect.options[languageSelect.selectedIndex].text;
-    trialRunResult.textContent = `[${langLabel}] テストケース実行結果:`;
   });
 
-  // 判定エリア（空欄時は「許可する」、文字入力時は「拒否する」）
+  // 判定エリア（空欄時は「許可する」、文字入力時は「拒否する」）。判定できない問題では表示されない
   const reasonInput = document.getElementById('rejectReasonInput');
   const judgeButton = document.getElementById('judgeActionButton');
-  let isApproved = false;
-
-  function updateJudgeButtonState() {
-    if (isApproved) {
-      judgeButton.textContent = '✓許可済み';
-      judgeButton.className = 'judge-action-button judge-action-button--done';
-      reasonInput.disabled = true;
-      return;
-    }
-
-    reasonInput.disabled = false;
-    const hasReason = reasonInput.value.trim().length > 0;
-
-    if (hasReason) {
-      judgeButton.textContent = '拒否する';
-      judgeButton.className = 'judge-action-button judge-action-button--reject';
-    } else {
-      judgeButton.textContent = '許可する';
-      judgeButton.className = 'judge-action-button judge-action-button--approve';
-    }
+  if (!judgeButton) {
+    return;
   }
 
-  reasonInput.addEventListener('input', () => {
-    if (!isApproved) {
-      updateJudgeButtonState();
-    }
-  });
-
-  judgeButton.addEventListener('click', () => {
+  function updateJudgeButtonState() {
     const hasReason = reasonInput.value.trim().length > 0;
+    judgeButton.textContent = hasReason ? '拒否する' : '許可する';
+    judgeButton.value = hasReason ? 'not_approved' : 'approved';
+    judgeButton.className = `judge-action-button judge-action-button--${hasReason ? 'reject' : 'approve'}`;
+  }
 
-    if (hasReason && !isApproved) {
-      window.location.href = 'question-list.html';
-      return;
-    }
-
-    isApproved = !isApproved;
-    updateJudgeButtonState();
-  });
-
+  reasonInput.addEventListener('input', updateJudgeButtonState);
   updateJudgeButtonState();
 });
