@@ -5,74 +5,79 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- static/css/user/question-list.css は /css/user/question-list.css で参照 -->
-    <link rel="stylesheet" th:href="@{/css/user/question-list.css}">
+    <!-- 問題一覧CSS -->
+    <link rel="stylesheet" href="../../static/css/user/question-list.css" th:href="@{/css/user/question-list.css}">
+    <link rel="stylesheet" href="../../static/css/fragments/header-side-user.css" th:href="@{/css/fragments/header-side-user.css}">
+    <link rel="stylesheet" href="../../static/css/fragments/layout-user.css" th:href="@{/css/fragments/layout-user.css}">
 
     <title>問題一覧</title>
 </head>
 
 <body>
 
-<div class="main-content">
+    <header th:replace="~{fragments/header-side-user :: header('第〇回校内プログラミング大会', '残り 12：34')}"></header>
 
-    <main class="problem-container">
+    <div class="main-content">
 
-        <!-- タイトル・推奨回答時間 -->
-        <div class="problem-heading">
+        <main class="problem-container">
 
-            <h1 class="page-title">問題一覧</h1>
+            <!-- タイトル・推奨回答時間 -->
+            <div class="problem-heading">
 
-            <div class="recommended-time">
-                <span class="recommended-title">推奨回答時間</span>
+                <h1 class="page-title">問題一覧</h1>
 
-                <div class="time-item" th:each="difficulty : ${difficulties}">
-                    <span class="difficulty"
-                          th:classappend="${difficulty.styleClass}"
-                          th:text="${difficulty.name}">初級</span>
-                    <span class="time-value"
-                          th:text="|${difficulty.estimatedDuration}分|">5分</span>
+                <div class="recommended-time">
+                    <span class="recommended-title">推奨回答時間</span>
+
+                    <div class="time-item" th:each="difficulty : ${difficulties}">
+                        <span class="difficulty"
+                            th:classappend="${difficulty.styleClass}"
+                            th:text="${difficulty.name}">初級</span>
+                        <span class="time-value"
+                            th:text="|${difficulty.estimatedDuration}分|">5分</span>
+                    </div>
                 </div>
-            </div>
-
-        </div>
-
-        <!-- 問題一覧 -->
-        <div class="problem-list">
-
-            <div class="problem-item" th:each="problem : ${problems}">
-
-                <span class="difficulty"
-                      th:classappend="${problem.difficultyClass}"
-                      th:text="${problem.difficultyName}">初級</span>
-
-                <span class="problem-name"
-                      th:text="|問題${problem.questionOrder}：${problem.questionName}|">
-                    問題1：整数の計算
-                </span>
-
-                <span class="submission-status"
-                      th:text="${problem.submitted ? '提出済み' : '未提出'}">
-                    未提出
-                </span>
-
-                <!-- 回答画面のURLが決まったら、ここに遷移処理を追加 -->
-                <a class="answer-button"
-                   th:href="@{/programmingContests/{url}/problems/{questionId}(
-                   url=${tournament.tournamentUrl},
-                   questionId=${problem.questionId})}">
-                    問題に回答 ＞
-                </a>
 
             </div>
 
-            <p th:if="${#lists.isEmpty(problems)}">
-                この大会に登録された問題はありません。
-            </p>
+            <!-- 問題一覧 -->
+            <div class="problem-list">
 
-        </div>
+                <div class="problem-item" th:each="problem : ${problems}">
 
-    </main>
+                    <span class="difficulty"
+                        th:classappend="${problem.difficultyClass}"
+                        th:text="${problem.difficultyName}">初級</span>
 
-</div>
+                    <span class="problem-name"
+                        th:text="|問題${problem.questionOrder}：${problem.questionName}|">
+                        問題1：整数の計算
+                    </span>
+
+                    <span class="submission-status"
+                        th:text="${problem.submitted ? '提出済み' : '未提出'}">
+                        未提出
+                    </span>
+
+                    <!-- 回答画面のURLが決まったら、ここに遷移処理を追加 -->
+                    <a class="answer-button"
+                    th:href="@{/programmingContests/{url}/problems/{questionId}(
+                    url=${tournament.tournamentUrl},
+                    questionId=${problem.questionId})}">
+                        問題に回答 ＞
+                    </a>
+
+                </div>
+
+                <p th:if="${#lists.isEmpty(problems)}">
+                    この大会に登録された問題はありません。
+                </p>
+
+            </div>
+
+        </main>
+
+    </div>
 
 </body>
 </html>

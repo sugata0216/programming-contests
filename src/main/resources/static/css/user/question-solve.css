@@ -1,26 +1,46 @@
 
 @charset "utf-8";
 
+
+/* ==========================
+   画面全体の高さ調整
+========================== */
+
 * {
     box-sizing: border-box;
 }
 
+html,
 body {
+    width: 100%;
+    height: 100%;
     margin: 0;
-    padding: 8px;
-    height: 100vh;
+    padding: 0;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     background-color: #E9F1FE;
     font-family: sans-serif;
 }
 
+/* 上部共通ヘッダー */
+.header-side-user {
+    height: 72px;
+    min-height: 72px;
+    flex-shrink: 0;
+}
+
 /* 画面切り替え */
 .screen {
     display: none;
-    height: calc(100vh - 16px);
     width: 100%;
-    flex-direction: column;
+    height: calc(100dvh - 72px);
+    flex: 1;
     min-height: 0;
+    flex-direction: column;
 }
 
 .screen.active {
@@ -35,17 +55,18 @@ body {
 .top-bar {
     height: 48px;
     min-height: 48px;
-    background-color: #176DAA;
+    background-color: #E9F1FE;
     color: white;
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 0 15px;
+    margin-top: 8px;
 }
 
 .back-button {
-    background-color: white;
-    color: #176DAA;
+    color: white;
+    background-color: #176DAA;
     border: none;
     border-radius: 6px;
     padding: 7px 12px;
@@ -56,6 +77,11 @@ body {
 .contest-problem-name {
     font-size: 16px;
     flex: 1;
+    color: #000000;
+}
+
+.remaining-time {
+    color: #000000;
 }
 
 .top-actions {
@@ -67,7 +93,7 @@ body {
 .language-select {
     padding: 6px;
     border-radius: 5px;
-    border: 1px solid #ccc;
+    border: 1px solid #262626;
 }
 
 .submit-button {
@@ -251,7 +277,7 @@ body {
 }
 
 .test-footer {
-    height: 32px;
+    height: 40px;
     min-height: 32px;
     display: flex;
     align-items: center;
@@ -273,6 +299,7 @@ body {
     border-radius: 5px;
     padding: 6px 12px;
     cursor: pointer;
+
 }
 
 /* ==========================
@@ -287,7 +314,8 @@ body {
     align-items: center;
     justify-content: space-between;
     position: relative;
-    padding: 0 10px;
+
+    padding: 0 16px;
     margin-bottom: 30px;
     margin-top: 10px;
 }
@@ -330,7 +358,6 @@ body {
 .result-layout {
     display: grid;
 
-    /* 左：100px、中央：0.9、右：1.5 */
     grid-template-columns:
         100px
         minmax(260px, 0.9fr)
@@ -340,7 +367,9 @@ body {
 
     flex: 1;
     min-height: 0;
-    padding-bottom: 5px;
+
+    /* 左右に余白を追加 */
+    padding: 0 16px 10px;
 }
 
 

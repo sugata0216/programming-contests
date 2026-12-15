@@ -1,58 +1,115 @@
+
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout-user :: layout(~{::title}, ~{::link}, ~{::main}, null, 'history')}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
+
     <link rel="stylesheet" th:href="@{/css/user/history-list.css}">
+
     <title>大会履歴一覧(利用者側)</title>
 </head>
 <body>
-<aside th:replace="~{fragments/header-user :: header('history')}"></aside>
-<div>
+
+<main>
+
     <h1 class="page-title">大会履歴一覧</h1>
 
+    <!-- 検索・年度絞り込み -->
     <form class="search-area" method="get" th:action="@{/history}">
-        <input type="text" name="keyword" class="search-input"
-               placeholder="大会名で検索" aria-label="大会名で検索" th:value="${keyword}">
 
-        <select name="year" class="year-select" aria-label="年度で絞り込み" onchange="this.form.submit()">
+        <input type="text"
+               name="keyword"
+               class="search-input"
+               placeholder="大会名で検索"
+               aria-label="大会名で検索"
+               th:value="${keyword}">
+
+        <select name="year"
+                class="year-select"
+                aria-label="年度で絞り込み"
+                onchange="this.form.submit()">
+
             <option value="">すべての年度</option>
+
             <option th:each="y : ${years}"
                     th:value="${y}"
                     th:text="${y} + '年度'"
-                    th:selected="${y == selectedYear}">2026年度</option>
+                    th:selected="${y == selectedYear}">
+                2026年度
+            </option>
+
         </select>
+
     </form>
 
+
+    <!-- 大会履歴一覧 -->
     <div class="profile-list">
-        <!-- 結果が未公開の大会は、profile-card--pending を付けて、グレーアウトの幕をかぶせる -->
-        <div class="profile-card" th:each="t : ${tournaments}"
+
+        <div class="profile-card"
+             th:each="t : ${tournaments}"
              th:classappend="${!t.resultPublished} ? 'profile-card--pending'">
-            <img th:src="@{/images/gold_trophy.png}" alt="トロフィー画像">
+
+            <img th:src="@{/images/gold_trophy.png}"
+                 alt="トロフィー画像">
+
             <div class="profile-info">
+
                 <p class="role">開催終了</p>
-                <h2 th:text="${t.name}">第111回校内プログラミング大会</h2>
+
+                <h2 th:text="${t.name}">
+                    第111回校内プログラミング大会
+                </h2>
+
                 <div class="date">
-                    <img th:src="@{/images/calender.png}" alt="カレンダー画像">
-                    <p class="description" th:text="${t.startDateText}">2026年8月3日(月)</p>
+
+                    <img th:src="@{/images/calender.png}"
+                         alt="カレンダー画像">
+
+                    <p class="description"
+                       th:text="${t.startDateText}">
+                        2026年8月3日(月)
+                    </p>
+
                 </div>
+
             </div>
 
-            <!-- 公開済み:詳細へのリンク / 未公開:押せない表示(リンクにしない) -->
-            <a class="detail-button" th:if="${t.resultPublished}"
-               th:href="@{/history/{url}(url=${t.url})}">詳細を見る &gt;</a>
-            <span class="detail-button detail-button--disabled" th:unless="${t.resultPublished}"
-                  aria-disabled="true">詳細を見る &gt;</span>
 
-            <div class="profile-card__overlay" th:unless="${t.resultPublished}">
+            <!-- 結果公開済み -->
+            <a class="detail-button"
+               th:if="${t.resultPublished}"
+               th:href="@{/history/{url}(url=${t.url})}">
+                詳細を見る &gt;
+            </a>
+
+            <!-- 結果未公開 -->
+            <span class="detail-button detail-button--disabled"
+                  th:unless="${t.resultPublished}"
+                  aria-disabled="true">
+                詳細を見る &gt;
+            </span>
+
+
+            <!-- 未公開時のオーバーレイ -->
+            <div class="profile-card__overlay"
+                 th:unless="${t.resultPublished}">
                 結果が確定するまでお待ちください
             </div>
+
         </div>
 
-        <p th:if="${#lists.isEmpty(tournaments)}">該当する大会はありません</p>
+
+        <!-- 大会が存在しない場合 -->
+        <p th:if="${#lists.isEmpty(tournaments)}">
+            該当する大会はありません
+        </p>
+
     </div>
-</div>
+
+</main>
 
 </body>
 </html>

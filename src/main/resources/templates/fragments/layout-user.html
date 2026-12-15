@@ -32,6 +32,9 @@
 <!-- 共通ヘッダー(左サイドバー) -->
 <aside th:replace="~{fragments/header-user :: header(${active})}"></aside>
 
+<!-- 上部ヘッダー -->
+<header th:replace="~{fragments/header-side-user :: header('大会詳細', '大会一覧')}"></header>
+
 <!-- ページの中身(サイドバーの幅の分だけ右にずらして表示) -->
 <div class="layout-user__main">
     <th:block th:replace="${content}"></th:block>

@@ -1,0 +1,40 @@
+
+/* ==============================
+   上部共通ヘッダー
+============================== */
+
+/* ブラウザ標準の余白をリセット */
+html,
+body {
+    margin: 0;
+    padding: 0;
+}
+
+/* ヘッダー */
+.header-side-user {
+    width: 100%;
+    height: 68px;
+    box-sizing: border-box;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 0 35px;
+    margin: 0;
+
+    background-color: #1769A6;
+    color: #ffffff;
+}
+
+/* 左側 */
+.header-side-user__left {
+    font-size: 22px;
+    font-weight: normal;
+}
+
+/* 右側 */
+.header-side-user__right {
+    font-size: 22px;
+    font-weight: normal;
+}
