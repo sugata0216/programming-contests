@@ -1,0 +1,24 @@
+
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>上部共通ヘッダー</title>
+</head>
+<body>
+
+<header class="header-side-user"
+        th:fragment="header(leftText, rightText)">
+
+    <div class="header-side-user__left">
+        <span th:text="${leftText}">大会名</span>
+    </div>
+
+    <div class="header-side-user__right">
+        <span th:text="${rightText}">残り時間</span>
+    </div>
+
+</header>
+
+</body>
+</html>

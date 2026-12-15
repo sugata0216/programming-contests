@@ -7,6 +7,8 @@
     <meta name="_csrf" th:content="${_csrf.token}">
     <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <link rel="stylesheet" th:href="@{/css/user/question-solve.css}">
+    <link rel="stylesheet" href="../../static/css/fragments/header-side-user.css" th:href="@{/css/fragments/header-side-user.css}">
+    <link rel="stylesheet" href="../../static/css/fragments/layout-user.css" th:href="@{/css/fragments/layout-user.css}">
 
     <title>問題詳細・コード入力</title>
 </head>
@@ -16,6 +18,8 @@
 <!-- ==========================
      画面① 問題詳細・コード入力
 ========================== -->
+
+<header th:replace="~{fragments/header-side-user :: header('第〇回校内プログラミング大会', '残り 12：34')}"></header>
 
 <div class="screen active" id="codingScreen"
      th:data-run-url="@{/api/programmingContests/{url}/problems/{questionId}/run(
@@ -36,7 +40,7 @@
             大会名 / 問題名
         </span>
 
-        <span th:text="${solve.remainingTimeText}">残り時間</span>
+        <span th:text="${solve.remainingTimeText}" class="remaining-time">残り時間</span>
 
         <div class="top-actions">
             <select id="language1" class="language-select" th:disabled="${solve.submitted}">

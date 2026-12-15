@@ -1,10 +1,15 @@
+
 @charset "utf-8";
 
 body {
     background-color: #E9F1FE;
-    display: flex;
-    margin: 0 11rem;
+    margin: 0;
 }
+
+
+/* =========================
+   ページタイトル
+========================= */
 
 .page-title {
     font-size: 38px;
@@ -28,6 +33,11 @@ body {
     background-color: #4285ff;
     border-radius: 8px;
 }
+
+
+/* =========================
+   検索・年度絞り込み
+========================= */
 
 .search-area {
     display: flex;
@@ -63,13 +73,24 @@ body {
     cursor: pointer;
 }
 
+
+/* =========================
+   大会履歴一覧
+========================= */
+
 .profile-list {
     display: flex;
     flex-direction: column;
     gap: 20px;
     width: 90%;
     margin: 0 auto;
+    padding-bottom: 25px; /* 追加：一番下に余白を作る */
 }
+
+
+/* =========================
+   大会カード
+========================= */
 
 .profile-card {
     display: flex;
@@ -82,14 +103,60 @@ body {
     position: relative;
 }
 
-.profile-card img {
+
+/* トロフィー画像 */
+.profile-card > img {
     width: 200px;
     height: 180px;
+    object-fit: contain;
+    flex-shrink: 0;
 }
 
-.profile-info h3 {
+
+/* 大会情報 */
+.profile-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.profile-info h2 {
     margin: 0;
-    font-size: 20px;
+    font-size: 32px;
+    color: #000000;
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================
+   開催終了ラベル
+========================= */
+
+.role {
+    display: inline-block;
+    background-color: #DD0000;
+    color: #ffffff;
+    font-size: 14px;
+    line-height: 1;
+    padding: 8px 24px;
+    border-radius: 999px;
+    margin: 0 8px 5px 0;
+    white-space: nowrap;
+}
+
+
+/* =========================
+   開催日
+========================= */
+
+.date {
+    display: flex;
+    align-items: center;
+}
+
+.date img {
+    width: 40px;
+    height: 40px;
+    margin-right: 8px;
 }
 
 .description {
@@ -100,41 +167,24 @@ body {
     margin-bottom: 0;
 }
 
-.profile-info h2 {
-    margin: 0;
-    font-size: 32px;
-    color: #000000;
-}
 
-.role {
-    display: inline-block;
-    background-color: #DD0000;
-    color: #ffffff;
-    font-size: 14px;
-    line-height: 1;
-    padding: 8px 24px;
-    border-radius: 999px;
-    margin: 0;
-    margin-bottom: 5px;
-}
-
-.date {
-    display: flex;
-    align-items: center;
-}
-
-.date img {
-    width: 60px;
-    height: 55px;
-    margin-right: 8px;
-}
+/* =========================
+   詳細ボタン
+========================= */
 
 .detail-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+
     width: 180px;
     height: 60px;
     margin-left: auto;
     flex-shrink: 0;
     align-self: center;
+
     border: 2px solid #2563EB;
     border-radius: 8px;
     background: #fff;
@@ -149,21 +199,106 @@ body {
     color: #fff;
 }
 
+
+/* 未公開時のボタン */
+.detail-button--disabled {
+    background-color: #EEEEEE;
+    color: #888888;
+    border-color: #CCCCCC;
+    cursor: not-allowed;
+}
+
+.detail-button--disabled:hover {
+    background-color: #EEEEEE;
+    color: #888888;
+}
+
+
+/* =========================
+   結果未公開オーバーレイ
+========================= */
+
 .profile-card__overlay {
     position: absolute;
-    inset: 0;                    /* カード全体をおおう */
+    inset: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 0 24px;
-    background: rgba(0, 0, 0, 0.63);   /* 白いカードの上で #5f5f5f になる(画像と同じ色) */
+
+    background: rgba(0, 0, 0, 0.63);
     color: #ffffff;
+
     font-size: clamp(20px, 2.6vw, 36px);
     font-weight: 700;
     text-align: center;
-    border-radius: inherit;      /* カードの角丸に合わせる */
+
+    border-radius: inherit;
 }
 
-.detail-button--disabled {
-    cursor: not-allowed;
+
+/* =========================
+   画面サイズ対応
+========================= */
+
+@media screen and (max-width: 1000px) {
+
+    .page-title {
+        font-size: 30px;
+    }
+
+    .profile-card {
+        gap: 15px;
+        padding: 15px;
+    }
+
+    .profile-card > img {
+        width: 140px;
+        height: 130px;
+    }
+
+    .profile-info h2 {
+        font-size: 24px;
+    }
+
+    .description {
+        font-size: 18px;
+    }
+
+    .detail-button {
+        width: 140px;
+        height: 50px;
+        font-size: 16px;
+    }
+
+}
+
+@media screen and (max-width: 600px) {
+
+    .search-area {
+        flex-wrap: wrap;
+    }
+
+    .search-input,
+    .year-select {
+        width: 100%;
+    }
+
+    .profile-card {
+        flex-wrap: wrap;
+    }
+
+    .profile-card > img {
+        width: 100px;
+        height: 100px;
+    }
+
+    .profile-info h2 {
+        font-size: 18px;
+    }
+
+    .detail-button {
+        width: 100%;
+    }
+
 }
