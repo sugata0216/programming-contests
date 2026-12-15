@@ -1,15 +1,14 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout-user :: layout(~{::title}, ~{::link}, ~{::main}, null, 'top')}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
     <link rel="stylesheet" th:href="@{/css/user/top.css}">
     <title>TOPページ(大会一覧)</title>
 </head>
 <body>
-<aside th:replace="~{fragments/header-user :: header('top')}"></aside>
-<div>
+<main>
     <h1 class="page-title">大会一覧</h1>
 
     <div class="profile-list">
@@ -31,7 +30,7 @@
 
         <p th:if="${#lists.isEmpty(tournaments)}">現在、開催予定・開催中の大会はありません</p>
     </div>
-</div>
+</main>
 
 </body>
 </html>

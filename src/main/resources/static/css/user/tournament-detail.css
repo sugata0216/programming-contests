@@ -1,4 +1,3 @@
-
 @charset "utf-8";
 
 * {
@@ -7,11 +6,25 @@
 
 body {
     background-color: #E9F1FE;
-    height: calc(100vh - 16px);
+    height: 100vh; /* 変更: 下の16pxのすき間をなくして、詳細の欄を広げた */
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    margin: 0 11rem;
+    /* 変更: 左右の余白 11rem をなくした。
+       共通レイアウト(layout-user.css)がサイドバーの幅の分だけ左に余白を取るので、
+       ここでも余白を取ると二重になり、中身が狭く・右にずれてしまう。 */
+    margin: 0;
+}
+
+/* 追加: 共通レイアウトの枠(<main> を包む div)を、body の高さの中に収める。
+   この枠が高さを受け渡さないと、下の .tournament-detail-page の flex: 1 が効かず、
+   画面の高さを超えた分が body の overflow: hidden で切れてしまう
+   (「詳細」の欄の中だけをスクロールさせる作りが壊れる)。 */
+.layout-user__main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .tournament-detail-page {
@@ -24,10 +37,10 @@ body {
 .page-title {
     font-size: 38px;
     border-bottom: 2px solid #D5D5D5;
-    width: 90%;
+    width: 96%; /* 変更: 90% → 96%(下のカードと線の幅をそろえている) */
     margin: 0 auto;
-    margin-top: 30px;
-    margin-bottom: 30px;
+    margin-top: 20px;    /* 変更: 30px → 20px */
+    margin-bottom: 20px; /* 変更: 30px → 20px */
     position: relative;
     padding-left: 15px;
     padding-bottom: 10px;
@@ -49,8 +62,8 @@ body {
 .profile-list {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    width: 90%;
+    gap: 16px;   /* 変更: 24px → 16px */
+    width: 96%;  /* 変更: 90% → 96% */
     margin: 0 auto;
     flex: 1;
     min-height: 0;
@@ -121,8 +134,8 @@ body {
 
 /* 詳細内容：スクロール可能 */
 .detail-content {
-    width: 84%;
-    margin: 10px auto;
+    width: 94%;           /* 変更: 84% → 94% */
+    margin: 16px auto;    /* 変更: 10px → 16px */
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -147,15 +160,15 @@ body {
 .detail-row {
     display: flex;
     align-items: center;
-    min-height: 67px;
+    min-height: 80px;     /* 変更: 67px → 80px */
     border-bottom: 2px solid #D5D5D5;
-    font-size: 23px;
+    font-size: 26px;      /* 変更: 23px → 26px */
 }
 
 /* 左側ラベル */
 .detail-label {
-    width: 145px;
-    min-width: 145px;
+    width: 170px;         /* 変更: 145px → 170px */
+    min-width: 170px;
     text-align: center;
     font-weight: bold;
     border-right: 2px solid #D5D5D5;
@@ -191,6 +204,13 @@ body {
     padding: 10px 14px 14px;
     flex-shrink: 0;
     background-color: white;
+    gap: 12px;        /* 追加: 並んだ部品(バッジ・ボタン)の間隔 */
+    flex-wrap: wrap;  /* 追加: 狭いときは折り返す */
+}
+
+/* 追加: 欄の中の文章(p)の余白をなくして、ボタンと高さをそろえる */
+.entry-area p {
+    margin: 0;
 }
 
 .entry-button {
@@ -206,6 +226,33 @@ body {
 
 .entry-button:hover {
     background-color: #20B966;
+}
+
+/* 追加: 「問題を見る」(リンク)をボタンの見た目にする。大きさは .entry-button とそろえている */
+.problem-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #2563EB;
+    color: white;
+    border-radius: 15px;
+    padding: 14px 25px;
+    font-size: 20px;
+    font-weight: bold;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: 0.2s;
+}
+
+.problem-button:hover {
+    background-color: #1D4ED8;
+}
+
+/* 追加: キーボード操作のときの枠(ボタン共通) */
+.entry-button:focus-visible,
+.problem-button:focus-visible {
+    outline: 3px solid #FFB300;
+    outline-offset: 2px;
 }
 
 /* 画面が狭い場合 */

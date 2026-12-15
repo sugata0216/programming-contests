@@ -2,7 +2,10 @@
 
 body {
     background-color: #E9F1FE;
-    margin: 0 11rem;
+    /* 変更: 左右の余白 11rem をなくした。
+       共通レイアウト(layout-user.css)がサイドバーの幅の分だけ左に余白を取るので、
+       ここでも余白を取ると二重になり、カードが狭く・右にずれてしまう。 */
+    margin: 0;
 }
 
 .page-title {
@@ -49,6 +52,16 @@ body {
 .profile-card img {
     width: 200px;
     height: 180px;
+    /* 追加: 画像が縦横に引き伸ばされないようにする / 狭くなっても縮まない */
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+/* 追加: 大会情報の欄が、画像とボタンの間の余白いっぱいに広がるようにする。
+   min-width: 0 は、長い大会名でボタンが押し出されないようにするための指定。 */
+.profile-info {
+    flex: 1;
+    min-width: 0;
 }
 
 .profile-info h3 {
@@ -70,6 +83,7 @@ body {
     color: #000000;
 }
 
+/* 変更: 右の余白を 8px 付けて、バッジが横に並んだときの間隔をそろえた(margin: 上 右 下 左) */
 .role-green {
     display: inline-block;
     background-color: #00AA00;
@@ -78,8 +92,8 @@ body {
     line-height: 1;
     padding: 8px 24px;
     border-radius: 999px;
-    margin: 0;
-    margin-bottom: 5px;
+    margin: 0 8px 5px 0;
+    white-space: nowrap;
 }
 
 .role-blue {
@@ -90,8 +104,8 @@ body {
     line-height: 1;
     padding: 8px 24px;
     border-radius: 999px;
-    margin: 0;
-    margin-bottom: 5px;
+    margin: 0 8px 5px 0;
+    white-space: nowrap;
 }
 
 .role-yellow {
@@ -102,8 +116,8 @@ body {
     line-height: 1;
     padding: 8px 24px;
     border-radius: 999px;
-    margin: 0;
-    margin-bottom: 5px;
+    margin: 0 8px 5px 0;
+    white-space: nowrap;
 }
 
 
@@ -112,13 +126,21 @@ body {
     align-items: center;
 }
 
+/* 変更: カレンダーの画像を、デザインに合わせて小さくした(60x55 → 40x40) */
 .date img {
-    width: 60px;
-    height: 55px;
+    width: 40px;
+    height: 40px;
     margin-right: 8px;
 }
 
 .detail-button {
+    /* 追加: <a> をボタンとして、文字を中央に置き、下線を消す */
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+
     width: 180px;
     height: 60px;
     margin-left: auto;
