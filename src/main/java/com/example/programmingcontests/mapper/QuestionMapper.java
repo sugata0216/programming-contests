@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.entity.Question;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -14,28 +15,42 @@ import java.util.List;
 //   承認済み: is_approved = true
 //   仮保存: is_draft = true かつ is_approved = false
 //   リクエスト済み: is_draft = false かつ is_approved = false（確認待ち・拒否・保留）
-// 一覧では問題文と説明を使わないので、取得しない
 @Mapper
 public interface QuestionMapper {
+    // 大会の出題の選択肢と確認用。問題文と説明は使わないので取得しない
     @Select("SELECT id, name, difficulty, notes, is_draft, is_approved, created_at, created_user_id, updated_at, updated_user_id, is_deleted"
             + " FROM questions WHERE is_approved = true AND is_deleted = false ORDER BY id")
     List<Question> getApprovedQuestions();
 
-    @Select("SELECT id, name, difficulty, notes, is_draft, is_approved, created_at, created_user_id, updated_at, updated_user_id, is_deleted"
-            + " FROM questions WHERE is_draft = true AND is_approved = false AND is_deleted = false ORDER BY id")
-    List<Question> getDraftQuestions();
+    // 問題一覧の「承認済み」。keyword は問題名の一部で、空文字なら絞り込まない（% なども文字のまま探す）。
+    // difficulty は null なら絞り込まない
+    @Select("SELECT q.id, q.name, d.name AS difficulty_name,"
+            + " CASE WHEN char_length(q.statement) > 60 THEN left(q.statement, 60) || '…' ELSE q.statement END AS statement_summary"
+            + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
+            + " WHERE q.is_approved = true AND q.is_deleted = false"
+            + " AND strpos(lower(q.name), lower(#{keyword})) > 0"
+            + " AND (CAST(#{difficulty} AS integer) IS NULL OR q.difficulty = CAST(#{difficulty} AS integer))"
+            + " ORDER BY q.id")
+    List<QuestionListItemDto> getApprovedListItems(@Param("keyword") String keyword, @Param("difficulty") Integer difficulty);
 
-    @Select("SELECT id, name, difficulty, notes, is_draft, is_approved, created_at, created_user_id, updated_at, updated_user_id, is_deleted"
-            + " FROM questions WHERE is_draft = true AND is_approved = false AND is_deleted = false AND created_user_id = #{createdUserId} ORDER BY id")
-    List<Question> getDraftQuestionsByCreatedUserId(int createdUserId);
+    // 問題一覧の「仮保存」。createdUserId が null なら全員分
+    @Select("SELECT q.id, q.name, d.name AS difficulty_name"
+            + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
+            + " WHERE q.is_draft = true AND q.is_approved = false AND q.is_deleted = false"
+            + " AND (CAST(#{createdUserId} AS integer) IS NULL OR q.created_user_id = CAST(#{createdUserId} AS integer))"
+            + " ORDER BY q.id")
+    List<QuestionListItemDto> getDraftListItems(@Param("createdUserId") Integer createdUserId);
 
-    @Select("SELECT id, name, difficulty, notes, is_draft, is_approved, created_at, created_user_id, updated_at, updated_user_id, is_deleted"
-            + " FROM questions WHERE is_draft = false AND is_approved = false AND is_deleted = false ORDER BY id")
-    List<Question> getRequestedQuestions();
-
-    @Select("SELECT id, name, difficulty, notes, is_draft, is_approved, created_at, created_user_id, updated_at, updated_user_id, is_deleted"
-            + " FROM questions WHERE is_draft = false AND is_approved = false AND is_deleted = false AND created_user_id = #{createdUserId} ORDER BY id")
-    List<Question> getRequestedQuestionsByCreatedUserId(int createdUserId);
+    // 問題一覧の「リクエスト済み」。最新のリクエスト（履歴と同じ並び）の判断も取る。createdUserId が null なら全員分
+    @Select("SELECT q.id, q.name, d.name AS difficulty_name, latest.question_status, latest.review_reason, latest.reviewed_at"
+            + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
+            + " LEFT JOIN LATERAL (SELECT rq.question_status, rq.review_reason, r.reviewed_at"
+            + " FROM request_questions rq JOIN requests r ON r.id = rq.request_id"
+            + " WHERE rq.question_id = q.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) latest ON true"
+            + " WHERE q.is_draft = false AND q.is_approved = false AND q.is_deleted = false"
+            + " AND (CAST(#{createdUserId} AS integer) IS NULL OR q.created_user_id = CAST(#{createdUserId} AS integer))"
+            + " ORDER BY q.id")
+    List<QuestionListItemDto> getRequestedListItems(@Param("createdUserId") Integer createdUserId);
 
     // 採番された id は question.id に入る
     @Insert("INSERT INTO questions (name, difficulty, notes, statement, explanation_input, explanation_output, created_user_id)"
