@@ -1,5 +1,7 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
+import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.QuestionImage;
@@ -13,6 +15,7 @@ import com.example.programmingcontests.exception.QuestionEditNotAllowedException
 import com.example.programmingcontests.exception.QuestionImageNotFoundException;
 import com.example.programmingcontests.exception.QuestionInUpcomingTournamentException;
 import com.example.programmingcontests.exception.QuestionNotFoundException;
+import com.example.programmingcontests.exception.QuestionViewNotAllowedException;
 import com.example.programmingcontests.form.ModelAnswerForm;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.SectionForm;
@@ -22,21 +25,31 @@ import com.example.programmingcontests.repository.LanguageRepository;
 import com.example.programmingcontests.repository.ModelAnswerRepository;
 import com.example.programmingcontests.repository.QuestionImageRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.repository.SectionRepository;
 import com.example.programmingcontests.repository.TestcaseRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.ImageFileStorage;
 import com.example.programmingcontests.util.ImageType;
+import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
+import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
+import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
+import com.example.programmingcontests.viewmodel.SectionViewModel;
+import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +61,11 @@ public class QuestionService {
     private static final int IMAGE_MAX_COUNT = 10;
     private static final int IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
+    /** 履歴の日時の形式。例「2026/12/16(水) 10:30」 */
+    private static final DateTimeFormatter DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd(E) HH:mm", Locale.JAPANESE);
+
     private final QuestionRepository questionRepository;
     private final SectionRepository sectionRepository;
     private final TestcaseRepository testcaseRepository;
@@ -55,6 +73,7 @@ public class QuestionService {
     private final QuestionImageRepository questionImageRepository;
     private final DifficultyRepository difficultyRepository;
     private final LanguageRepository languageRepository;
+    private final RequestRepository requestRepository;
     private final ImageFileStorage imageFileStorage;
 
     public QuestionService(QuestionRepository questionRepository,
@@ -64,6 +83,7 @@ public class QuestionService {
                            QuestionImageRepository questionImageRepository,
                            DifficultyRepository difficultyRepository,
                            LanguageRepository languageRepository,
+                           RequestRepository requestRepository,
                            ImageFileStorage imageFileStorage) {
         this.questionRepository = questionRepository;
         this.sectionRepository = sectionRepository;
@@ -72,6 +92,7 @@ public class QuestionService {
         this.questionImageRepository = questionImageRepository;
         this.difficultyRepository = difficultyRepository;
         this.languageRepository = languageRepository;
+        this.requestRepository = requestRepository;
         this.imageFileStorage = imageFileStorage;
     }
 
@@ -94,6 +115,148 @@ public class QuestionService {
             return questionRepository.getRequestedQuestions();
         }
         return questionRepository.getRequestedQuestionsByCreatedUserId(loginUser.getId());
+    }
+
+    // 問題詳細の画面に渡す、問題の内容、今の状態、チェックリクエストの履歴を返す。
+    // 見られる人は問題一覧と同じで、承認済みは大会運営と管理者の全員、それ以外は管理者と作成者だけ
+    public QuestionDetailViewModel getQuestionDetail(int id, LoginUserDetails loginUser) {
+        Question question = questionRepository.getQuestionById(id);
+        if (question == null || question.isDeleted()) {
+            throw new QuestionNotFoundException("問題が見つかりません");
+        }
+        boolean admin = isAdmin(loginUser);
+        if (!question.isApproved() && !admin && question.getCreatedUserId() != loginUser.getId()) {
+            throw new QuestionViewNotAllowedException("この問題を見る権限がありません");
+        }
+
+        Difficulty difficulty = difficultyRepository.getDifficultyById(question.getDifficulty());
+        List<QuestionRequestHistoryDto> history = requestRepository.getRequestHistory(id);
+        QuestionRequestHistoryDto latest = history.isEmpty() ? null : history.get(0);
+
+        QuestionDetailViewModel viewModel = new QuestionDetailViewModel();
+        viewModel.setId(question.getId());
+        viewModel.setName(question.getName());
+        viewModel.setDifficultyName(difficulty.getName());
+        viewModel.setEstimatedDuration(difficulty.getEstimatedDuration());
+        viewModel.setStatement(question.getStatement());
+        viewModel.setExplanationInput(question.getExplanationInput());
+        viewModel.setExplanationOutput(question.getExplanationOutput());
+        viewModel.setNotes(question.getNotes());
+        viewModel.setSections(sectionRepository.getSectionsByQuestionId(id).stream()
+                .map(this::toSectionViewModel).toList());
+        viewModel.setImages(questionImageRepository.getQuestionImagesByQuestionId(id).stream()
+                .map(this::toImageViewModel).toList());
+        viewModel.setTestcases(testcaseRepository.getTestcasesByQuestionId(id).stream()
+                .map(this::toTestcaseViewModel).toList());
+        viewModel.setModelAnswers(modelAnswerRepository.getModelAnswersByQuestionId(id).stream()
+                .map(this::toModelAnswerViewModel).toList());
+        viewModel.setRequestHistory(history.stream()
+                .map(h -> toHistoryViewModel(h, admin)).toList());
+        setStatus(viewModel, question, latest, admin);
+        if (admin && latest != null && latest.getReviewedAt() == null) {
+            viewModel.setReviewRequestId(latest.getRequestId());
+            viewModel.setReviewDecisionLabel(decisionLabel(latest.getQuestionStatus()));
+            viewModel.setReviewReason(latest.getReviewReason());
+        }
+        return viewModel;
+    }
+
+    // 今の状態を、承認済み → 下書き → 最新のリクエストの順に決める。latest は、リクエストを送ったことがなければ null。
+    // 送信前の判断は、管理者以外には「判定待ち」としか伝えない
+    private void setStatus(QuestionDetailViewModel viewModel, Question question,
+                           QuestionRequestHistoryDto latest, boolean admin) {
+        if (question.isApproved()) {
+            viewModel.setStatusLabel("承認済み");
+            viewModel.setStatusDescription("大会に出題できる問題です。");
+            return;
+        }
+        if (question.isDraft() || latest == null) {
+            viewModel.setStatusLabel("下書き");
+            viewModel.setStatusDescription("まだチェックリクエストを送っていない問題です。");
+            return;
+        }
+        boolean sent = latest.getReviewedAt() != null;
+        if (latest.getQuestionStatus().equals("pending") && (sent || admin)) {
+            viewModel.setStatusLabel("未承認（保留）");
+            viewModel.setStatusDescription("管理者が判断を保留している問題です。");
+        } else if (latest.getQuestionStatus().equals("not_approved") && sent) {
+            viewModel.setStatusLabel("未承認（拒否）");
+            viewModel.setStatusDescription("拒否の理由と修正依頼は、リクエスト履歴で確認できます。");
+        } else {
+            viewModel.setStatusLabel("未承認（判定待ち）");
+            if (!admin) {
+                viewModel.setStatusDescription("管理者の確認を待っている問題です。");
+            } else if (decisionLabel(latest.getQuestionStatus()) == null) {
+                viewModel.setStatusDescription("大会運営から確認を依頼された問題です。内容を確認して、判定してください。");
+            } else {
+                viewModel.setStatusDescription("判断を保存済みです。結果を送信するまでは変えられます。");
+            }
+        }
+    }
+
+    // 許可でも拒否でもなければ null
+    private String decisionLabel(String questionStatus) {
+        return switch (questionStatus) {
+            case "approved" -> "許可";
+            case "not_approved" -> "拒否";
+            default -> null;
+        };
+    }
+
+    private SectionViewModel toSectionViewModel(Section section) {
+        SectionViewModel viewModel = new SectionViewModel();
+        viewModel.setName(section.getName());
+        viewModel.setContent(section.getContent());
+        return viewModel;
+    }
+
+    private QuestionImageViewModel toImageViewModel(QuestionImage image) {
+        QuestionImageViewModel viewModel = new QuestionImageViewModel();
+        viewModel.setName(image.getName());
+        viewModel.setTitle(image.getTitle());
+        return viewModel;
+    }
+
+    private TestcaseViewModel toTestcaseViewModel(Testcase testcase) {
+        TestcaseViewModel viewModel = new TestcaseViewModel();
+        viewModel.setStdin(testcase.getStdin());
+        viewModel.setExpectedOutput(testcase.getExpectedOutput());
+        viewModel.setSample(testcase.isSample());
+        return viewModel;
+    }
+
+    private ModelAnswerViewModel toModelAnswerViewModel(ModelAnswer modelAnswer) {
+        ModelAnswerViewModel viewModel = new ModelAnswerViewModel();
+        viewModel.setLanguageId(modelAnswer.getLanguageId());
+        viewModel.setLanguageName(languageRepository.getLanguageById(modelAnswer.getLanguageId()).getName());
+        viewModel.setAnswer(modelAnswer.getAnswer());
+        return viewModel;
+    }
+
+    // 管理者は結果を送信するまで判断を変えられるので、送信前の判断と理由は、管理者以外には渡さない
+    private QuestionRequestHistoryViewModel toHistoryViewModel(QuestionRequestHistoryDto history, boolean admin) {
+        boolean reviewVisible = admin || history.getReviewedAt() != null;
+        QuestionRequestHistoryViewModel viewModel = new QuestionRequestHistoryViewModel();
+        viewModel.setRequestedAtText(formatDateTime(history.getRequestedAt()));
+        viewModel.setDescription(history.getDescription());
+        viewModel.setStatusLabel(reviewVisible ? statusLabel(history.getQuestionStatus()) : "確認待ち");
+        viewModel.setReviewReason(reviewVisible ? history.getReviewReason() : null);
+        viewModel.setReviewerName(history.getReviewerName());
+        viewModel.setReviewedAtText(history.getReviewedAt() == null ? null : formatDateTime(history.getReviewedAt()));
+        return viewModel;
+    }
+
+    private String statusLabel(String questionStatus) {
+        return switch (questionStatus) {
+            case "approved" -> "承認";
+            case "not_approved" -> "拒否";
+            case "pending" -> "保留";
+            default -> "確認待ち";
+        };
+    }
+
+    private String formatDateTime(OffsetDateTime dateTime) {
+        return dateTime.atZoneSameInstant(JST).format(DATE_TIME_FORMAT);
     }
 
     // 入力チェックのあと、問題・セクション・テストケース・模範解答・画像を保存し、作った問題の id を返す

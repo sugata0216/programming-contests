@@ -486,11 +486,11 @@ class AdminQuestionControllerTest {
     }
 
     @Test
-    void 判断を保存すると一覧へ戻り成功の文言を出す() throws Exception {
+    void 判断を保存すると問題詳細へ戻り成功の文言を出す() throws Exception {
         mockMvc.perform(post("/admin/questions/requests/1/questions/2/review")
                         .param("decision", "not_approved").param("reason", "直してください")
                         .with(csrf()).with(user(loginUser(1, true, false))))
-                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(redirectedUrl("/admin/questions/2"))
                 .andExpect(flash().attribute("successMessage", "判断を保存しました"));
 
         verify(requestService).reviewQuestion(eq(1), eq(2),
@@ -704,7 +704,7 @@ class AdminQuestionControllerTest {
         UserViewModel userViewModel = new UserViewModel();
         QuestionDetailViewModel detail = new QuestionDetailViewModel();
         when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(userViewModel);
-        when(requestService.getQuestionDetail(eq(3), any())).thenReturn(detail);
+        when(questionService.getQuestionDetail(eq(3), any())).thenReturn(detail);
 
         mockMvc.perform(get("/admin/questions/3").with(user(loginUser)))
                 .andExpect(status().isOk())
@@ -712,12 +712,12 @@ class AdminQuestionControllerTest {
                 .andExpect(model().attribute("loginUser", userViewModel))
                 .andExpect(model().attribute("question", detail));
 
-        verify(requestService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
+        verify(questionService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
     }
 
     @Test
     void 見る権限がない問題の詳細は一覧へ戻す() throws Exception {
-        when(requestService.getQuestionDetail(eq(3), any()))
+        when(questionService.getQuestionDetail(eq(3), any()))
                 .thenThrow(new QuestionViewNotAllowedException("この問題を見る権限がありません"));
 
         mockMvc.perform(get("/admin/questions/3").with(user(loginUser(2, false, true))))
@@ -727,7 +727,7 @@ class AdminQuestionControllerTest {
 
     @Test
     void 見つからない問題の詳細は一覧へ戻す() throws Exception {
-        when(requestService.getQuestionDetail(eq(99), any()))
+        when(questionService.getQuestionDetail(eq(99), any()))
                 .thenThrow(new QuestionNotFoundException("問題が見つかりません"));
 
         mockMvc.perform(get("/admin/questions/99").with(user(loginUser(1, true, false))))

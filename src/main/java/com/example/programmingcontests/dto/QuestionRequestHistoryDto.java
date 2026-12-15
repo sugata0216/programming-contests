@@ -6,7 +6,7 @@ import java.time.OffsetDateTime;
 
 /**
  * 問題1問についての、チェックリクエスト1件分の履歴。
- * RequestMapper.getRequestHistory の結果を受け、RequestService が ViewModel に詰め替える。
+ * RequestMapper.getRequestHistory の結果を受け、QuestionService が ViewModel に詰め替える。
  */
 @Data
 public class QuestionRequestHistoryDto {
