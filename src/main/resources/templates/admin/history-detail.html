@@ -12,6 +12,9 @@
 
 <div class="page-container">
 
+    <p role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
     <!-- 大会情報 -->
     <div class="contest-header">
 
@@ -27,19 +30,19 @@
         <span th:text="|参加者 ${detail.participantCount}人|">参加者 38人</span>
     </div>
 
-    <!-- 結果未公開のお知らせ(未公開のときだけ出す。ボタンの公開処理は #82 で作る) -->
+    <!-- 結果未公開のお知らせ(未公開のときだけ出す。結果を公開できるのは大会運営だけなので、説明とボタンは大会運営にだけ出す) -->
     <div class="notice-area" th:unless="${detail.resultPublished}">
 
         <p class="notice-title">
             この大会の結果はまだ公開されていません
         </p>
 
-        <p class="notice-description">
+        <p class="notice-description" th:if="${loginUser.role == 'ORGANIZER'}">
             ランキングと問題を確認して、問題がなければ結果を公開してください。
             公開すると、大会履歴詳細画面から最終結果を見られるようになります。
         </p>
 
-        <div class="notice-buttons">
+        <div class="notice-buttons" th:if="${loginUser.role == 'ORGANIZER'}">
             <button type="button" class="publish-button openPublishModal">
                 結果を公開する
             </button>
@@ -97,7 +100,8 @@
 </div>
 
 <!-- 結果公開確認ポップアップ -->
-<div class="modal-overlay" id="publishModal" th:unless="${detail.resultPublished}">
+<div class="modal-overlay" id="publishModal"
+     th:if="${!detail.resultPublished and loginUser.role == 'ORGANIZER'}">
 
     <div class="publish-modal">
 
@@ -107,7 +111,8 @@
             この大会の結果を公開します。公開すると、利用者が大会履歴詳細画面から結果を確認できるようになります。
         </p>
 
-        <div class="modal-buttons">
+        <form class="modal-buttons" method="post"
+              th:action="@{/admin/tournaments/{id}/results/publish(id=${detail.id})}">
 
             <button type="button"
                     class="modal-back-button"
@@ -115,13 +120,12 @@
                 キャンセル
             </button>
 
-            <button type="button"
-                    class="modal-publish-button"
-                    id="confirmPublish">
+            <button type="submit"
+                    class="modal-publish-button">
                 結果を公開する
             </button>
 
-        </div>
+        </form>
 
     </div>
 

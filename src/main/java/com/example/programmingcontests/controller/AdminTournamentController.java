@@ -95,12 +95,12 @@ public class AdminTournamentController {
         return "redirect:/admin/tournaments";
     }
 
-    // 大会運営だけが使える(SecurityConfig)
+    // 大会履歴詳細の「結果を公開する」から送られる。大会運営だけが使える(SecurityConfig)
     @PostMapping("/{id}/results/publish")
     public String publishResult(@PathVariable int id, RedirectAttributes redirectAttributes) {
-        rankingService.publishResult(id);
+        redirectAttributes.addAttribute("url", rankingService.publishResult(id));
         redirectAttributes.addFlashAttribute("successMessage", "結果を公開しました");
-        return "redirect:/admin/tournaments";
+        return "redirect:/admin/history/{url}";
     }
 
     @GetMapping("/{id}/participants")

@@ -9,6 +9,8 @@ import lombok.Data;
  */
 @Data
 public class TournamentHistoryDetailViewModel {
+    /** 大会の id。結果の公開の送信先に使う */
+    private int id;
     private String name;
     /** 整形済みの開催日時。例「2024/07/21(日) 13:00～15:30」 */
     private String dateText;

@@ -33,6 +33,7 @@ class RankingServiceTest {
     private void givenTournament10(boolean isPublished, String status) {
         Tournament tournament = new Tournament();
         tournament.setId(10);
+        tournament.setUrl("spring");
         tournament.setIsPublished(isPublished);
         tournament.setStatus(status);
         when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(tournament);
@@ -42,6 +43,7 @@ class RankingServiceTest {
         TournamentResultNotPublishableException e = assertThrows(TournamentResultNotPublishableException.class,
                 () -> rankingService.publishResult(10));
         assertEquals(message, e.getMessage());
+        assertEquals("spring", e.getTournamentUrl());
     }
 
     @Test
@@ -56,7 +58,7 @@ class RankingServiceTest {
         givenTournament10(true, "after");
         when(rankingRepository.publishRankings(10)).thenReturn(2);
 
-        rankingService.publishResult(10);
+        assertEquals("spring", rankingService.publishResult(10));
 
         InOrder order = inOrder(tournamentRepository, rankingRepository);
         order.verify(tournamentRepository).selectTournamentByIdForUpdate(10);

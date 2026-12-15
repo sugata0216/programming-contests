@@ -666,21 +666,23 @@ class AdminTournamentControllerTest {
     }
 
     @Test
-    void 結果を公開すると一覧へ戻しsuccessMessageを渡す() throws Exception {
+    void 結果を公開すると大会履歴詳細へ戻しsuccessMessageを渡す() throws Exception {
+        when(rankingService.publishResult(10)).thenReturn("spring");
+
         mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(2, false, true))).with(csrf()))
-                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(redirectedUrl("/admin/history/spring"))
                 .andExpect(flash().attribute("successMessage", "結果を公開しました"));
 
         verify(rankingService).publishResult(10);
     }
 
     @Test
-    void 結果を公開できなければ一覧へ戻しerrorMessageを渡す() throws Exception {
+    void 結果を公開できなければ大会履歴詳細へ戻しerrorMessageを渡す() throws Exception {
         String message = "結果はすでに公開されています";
-        doThrow(new TournamentResultNotPublishableException(message)).when(rankingService).publishResult(10);
+        doThrow(new TournamentResultNotPublishableException(message, "spring")).when(rankingService).publishResult(10);
 
         mockMvc.perform(post("/admin/tournaments/10/results/publish").with(user(loginUser(2, false, true))).with(csrf()))
-                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(redirectedUrl("/admin/history/spring"))
                 .andExpect(flash().attribute("errorMessage", message));
     }
 

@@ -110,6 +110,7 @@ class HistoryServiceTest {
 
         TournamentHistoryDetailViewModel detail = historyService.getDetail("spring");
 
+        assertEquals(7, detail.getId());
         assertEquals("春の大会", detail.getName());
         assertEquals("2024/07/21(日) 13:00～15:30", detail.getDateText());
         assertEquals(38, detail.getParticipantCount());
