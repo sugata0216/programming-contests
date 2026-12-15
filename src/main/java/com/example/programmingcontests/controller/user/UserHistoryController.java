@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -39,5 +40,15 @@ public class UserHistoryController {
         model.addAttribute("selectedYear", selectedYear);
         model.addAttribute("keyword", trimmed);
         return "user/history-list";
+    }
+
+    // 結果が公開済みの大会の、10位以内の順位・自分の順位・出題された問題
+    @GetMapping("/{url}")
+    public String detail(@AuthenticationPrincipal LoginUserDetails loginUser,
+                         @PathVariable String url,
+                         Model model) {
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        model.addAttribute("detail", historyService.getUserDetail(url, loginUser.getId()));
+        return "user/history-detail";
     }
 }

@@ -109,4 +109,9 @@ public class TournamentRepository {
     public List<String> selectAllLanguageNames() {
         return tournamentMapper.selectAllLanguageNames();
     }
+
+    /** 大会での、指定した利用者自身の順位。順位の行がなければ null */
+    public RankingDto findRanking(int tournamentId, int userId) {
+        return tournamentMapper.selectRanking(tournamentId, userId);
+    }
 }
