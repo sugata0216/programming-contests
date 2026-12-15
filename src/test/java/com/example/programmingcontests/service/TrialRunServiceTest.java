@@ -215,6 +215,10 @@ class TrialRunServiceTest {
         assertMemoryLimitExceeded(11, null, java);
         // Java は、少しずつ使うと時間切れになる
         assertMemoryLimitExceeded(5, null, java);
+        String javaScript = "FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed - JavaScript heap out of memory\n";
+        assertMemoryLimitExceeded(11, null, javaScript);
+        assertMemoryLimitExceeded(5, null, javaScript);
+        assertMemoryLimitExceeded(11, null, "RangeError: Array buffer allocation failed\n");
         // PHP は標準出力に出す
         assertMemoryLimitExceeded(11, "\nFatal error: Out of memory (allocated 62111744)", "mmap() failed");
         assertMemoryLimitExceeded(11, "\nFatal error: Allowed memory size of 134217728 bytes exhausted", null);

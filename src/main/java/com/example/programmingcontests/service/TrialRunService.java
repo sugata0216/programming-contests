@@ -27,9 +27,10 @@ public class TrialRunService {
     private static final Pattern TOKEN_PATTERN =
             Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
     // Judge0 にはメモリ超過の判定がないので、言語ごとに決まったエラーの文言で見分ける。
-    // 順に Python、C++、C#、Java。C と JavaScript は、見分けられる文言が出ない
+    // 順に Python、C++、C#、Java、JavaScript（2つ）。C は、見分けられる文言が出ない
     private static final List<String> MEMORY_ERRORS_IN_STDERR = List.of(
-            "MemoryError", "std::bad_alloc", "System.OutOfMemoryException", "java.lang.OutOfMemoryError");
+            "MemoryError", "std::bad_alloc", "System.OutOfMemoryException", "java.lang.OutOfMemoryError",
+            "JavaScript heap out of memory", "Array buffer allocation failed");
     // PHP はエラーを標準出力に出す
     private static final List<String> MEMORY_ERRORS_IN_STDOUT = List.of(
             "Fatal error: Out of memory", "Fatal error: Allowed memory size of");
@@ -107,7 +108,7 @@ public class TrialRunService {
         } else if (id == 4) {
             set(viewModel, "WRONG_ANSWER", "不正解", true);
         } else if (id >= 5 && id <= 12 && id != 6 && isMemoryLimitExceeded(result)) {
-            // Java はメモリを使いすぎると時間切れになることがあるので、時間切れも調べる
+            // Java と JavaScript は、メモリを使いすぎると時間切れになることがあるので、時間切れも調べる
             set(viewModel, "MEMORY_LIMIT_EXCEEDED", "メモリ超過", true);
             String stderr = orEmpty(result.stderr());
             viewModel.setMessage(stderr.isBlank() ? MEMORY_LIMIT_MESSAGE : MEMORY_LIMIT_MESSAGE + "\n" + stderr);
