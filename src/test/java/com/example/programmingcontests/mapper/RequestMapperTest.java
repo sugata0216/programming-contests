@@ -32,12 +32,9 @@ class RequestMapperTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM request_questions");
-        jdbcTemplate.update("DELETE FROM requests");
-        jdbcTemplate.update("DELETE FROM question_list");
-        jdbcTemplate.update("DELETE FROM questions");
-        jdbcTemplate.update("DELETE FROM users");
-        jdbcTemplate.update("DELETE FROM difficulty");
+        // data.sql のサンプルデータが子のテーブルから参照しているので、参照している行ごと空にする。
+        // TRUNCATE もテストの終わりにロールバックされる
+        jdbcTemplate.update("TRUNCATE request_questions, requests, question_list, questions, users, difficulty CASCADE");
         difficultyId = jdbcTemplate.queryForObject(
                 "INSERT INTO difficulty (name, estimated_duration) VALUES ('easy', 10) RETURNING id", Integer.class);
         userId = jdbcTemplate.queryForObject(

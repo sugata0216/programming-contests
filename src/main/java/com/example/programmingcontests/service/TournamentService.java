@@ -8,6 +8,7 @@ import com.example.programmingcontests.exception.InvalidTournamentInputException
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.TournamentNotPublishableException;
+import com.example.programmingcontests.exception.TournamentNotStartableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
@@ -97,6 +98,10 @@ public class TournamentService {
         return "before".equals(tournament.getStatus()) && !Boolean.TRUE.equals(tournament.getIsPublished());
     }
 
+    private boolean isPublishedBeforeStart(Tournament tournament) {
+        return "before".equals(tournament.getStatus()) && Boolean.TRUE.equals(tournament.getIsPublished());
+    }
+
     // 入力チェックのあと、大会を下書きとして登録し、出題する問題を上から順に 1, 2, 3… の番号で登録する
     @Transactional
     public void createTournament(TournamentForm form) {
@@ -179,6 +184,26 @@ public class TournamentService {
         if (tournamentRepository.publishDraftTournament(id) == 0) {
             // ロックしているので通常は起きないが、確認のあとに公開・削除された場合
             throw new TournamentNotPublishableException("公開できるのは下書きの大会だけです");
+        }
+    }
+
+    // 公開済みで開催前の大会を、開始日時を過ぎていれば開始する。確認から更新まで大会の行をロックする
+    // 制限時間を開始した時刻から数えるため、開始日時(date)は開始した時刻に書き換わる
+    @Transactional
+    public void startTournament(int id) {
+        Tournament tournament = tournamentRepository.selectTournamentByIdForUpdate(id);
+        if (tournament == null) {
+            throw new TournamentNotFoundException("大会が見つかりません");
+        }
+        if (!isPublishedBeforeStart(tournament)) {
+            throw new TournamentNotStartableException("開始できるのは公開済みで開催前の大会だけです");
+        }
+        if (tournament.getDate().isAfter(OffsetDateTime.now(ZONE))) {
+            throw new TournamentNotStartableException("開始日時より前には開始できません");
+        }
+        if (tournamentRepository.startPublishedTournament(id) == 0) {
+            // ロックしているので通常は起きないが、確認のあとに開始・削除された場合
+            throw new TournamentNotStartableException("開始できるのは公開済みで開催前の大会だけです");
         }
     }
 

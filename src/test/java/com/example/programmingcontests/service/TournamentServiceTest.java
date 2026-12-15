@@ -8,6 +8,7 @@ import com.example.programmingcontests.exception.InvalidTournamentInputException
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.TournamentNotPublishableException;
+import com.example.programmingcontests.exception.TournamentNotStartableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
@@ -715,5 +716,74 @@ class TournamentServiceTest {
         when(tournamentRepository.publishDraftTournament(10)).thenReturn(0);
 
         assertNotPublishable(NOT_PUBLISHABLE_MESSAGE);
+    }
+
+    private static final String NOT_STARTABLE_MESSAGE = "開始できるのは公開済みで開催前の大会だけです";
+
+    // 開始できる大会 10（公開済みで開催前、開始日時を1分過ぎた）を用意する
+    private void givenStartableTournament10() {
+        Tournament tournament = stored(10, true, "before");
+        tournament.setDate(OffsetDateTime.now().minusMinutes(1));
+        when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(tournament);
+        when(tournamentRepository.startPublishedTournament(10)).thenReturn(1);
+    }
+
+    private void assertNotStartable(String message) {
+        TournamentNotStartableException e = assertThrows(TournamentNotStartableException.class,
+                () -> tournamentService.startTournament(10));
+        assertEquals(message, e.getMessage());
+    }
+
+    @Test
+    void 開始すると公開済みの大会を開始する() {
+        givenStartableTournament10();
+
+        tournamentService.startTournament(10);
+
+        verify(tournamentRepository).startPublishedTournament(10);
+    }
+
+    @Test
+    void 開始で大会がなければNotFound() {
+        TournamentNotFoundException e = assertThrows(TournamentNotFoundException.class,
+                () -> tournamentService.startTournament(10));
+        assertEquals(NOT_FOUND_MESSAGE, e.getMessage());
+        verify(tournamentRepository, never()).startPublishedTournament(anyInt());
+    }
+
+    @Test
+    void 下書きや開催中や終了した大会は開始できない() {
+        givenStartableTournament10();
+        Tournament draft = stored(10, false, "before");
+        Tournament ongoing = stored(10, true, "ongoing");
+        Tournament finished = stored(10, true, "after");
+        for (Tournament t : List.of(draft, ongoing, finished)) {
+            t.setDate(OffsetDateTime.now().minusMinutes(1));
+        }
+        when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(draft, ongoing, finished);
+
+        assertNotStartable(NOT_STARTABLE_MESSAGE);
+        assertNotStartable(NOT_STARTABLE_MESSAGE);
+        assertNotStartable(NOT_STARTABLE_MESSAGE);
+        verify(tournamentRepository, never()).startPublishedTournament(anyInt());
+    }
+
+    @Test
+    void 開始日時より前なら開始できない() {
+        givenStartableTournament10();
+        Tournament early = stored(10, true, "before");
+        early.setDate(OffsetDateTime.now().plusMinutes(1));
+        when(tournamentRepository.selectTournamentByIdForUpdate(10)).thenReturn(early);
+
+        assertNotStartable("開始日時より前には開始できません");
+        verify(tournamentRepository, never()).startPublishedTournament(anyInt());
+    }
+
+    @Test
+    void 開始が0件なら開始できない() {
+        givenStartableTournament10();
+        when(tournamentRepository.startPublishedTournament(10)).thenReturn(0);
+
+        assertNotStartable(NOT_STARTABLE_MESSAGE);
     }
 }

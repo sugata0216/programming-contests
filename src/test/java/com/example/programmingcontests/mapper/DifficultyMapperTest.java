@@ -26,8 +26,9 @@ class DifficultyMapperTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.update("DELETE FROM questions");
-        jdbcTemplate.update("DELETE FROM difficulty");
+        // data.sql のサンプルデータが子のテーブルから参照しているので、参照している行ごと空にする。
+        // TRUNCATE もテストの終わりにロールバックされる
+        jdbcTemplate.update("TRUNCATE questions, difficulty CASCADE");
         jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('初級', 15)");
         jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('中級', 30)");
     }
