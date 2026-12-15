@@ -1,7 +1,9 @@
 package com.example.programmingcontests.controller.user;
 
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.service.QuestionSolveService;
 import com.example.programmingcontests.service.TournamentProblemListService;
+import com.example.programmingcontests.viewmodel.QuestionSolveViewModel;
 import com.example.programmingcontests.viewmodel.TournamentProblemListViewModel;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -14,10 +16,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/programmingContests/{url}/problems")
 public class UserTournamentProblemController {
     private final TournamentProblemListService tournamentProblemListService;
+    private final QuestionSolveService questionSolveService;
 
     public UserTournamentProblemController(
-            TournamentProblemListService tournamentProblemListService) {
+            TournamentProblemListService tournamentProblemListService,
+            QuestionSolveService questionSolveService) {
         this.tournamentProblemListService = tournamentProblemListService;
+        this.questionSolveService = questionSolveService;
     }
 
     @GetMapping
@@ -25,7 +30,6 @@ public class UserTournamentProblemController {
             @PathVariable String url,
             @AuthenticationPrincipal LoginUserDetails loginUser,
             Model model) {
-
         TournamentProblemListViewModel viewModel =
                 tournamentProblemListService.getProblemList(url, loginUser.getId());
 
@@ -38,5 +42,24 @@ public class UserTournamentProblemController {
         model.addAttribute("difficulties", viewModel.getDifficulties());
         model.addAttribute("loginUser", loginUser);
         return "user/question-list";
+    }
+
+    // 大会内の問題詳細・コード入力画面
+    @GetMapping("/{questionId}")
+    public String detail(
+            @PathVariable String url,
+            @PathVariable int questionId,
+            @AuthenticationPrincipal LoginUserDetails loginUser,
+            Model model) {
+        QuestionSolveViewModel viewModel =
+                questionSolveService.getQuestionDetail(url, questionId, loginUser.getId());
+
+        if (viewModel == null) {
+            return "redirect:/programmingContests/" + url + "/problems";
+        }
+
+        model.addAttribute("solve", viewModel);
+        model.addAttribute("loginUser", loginUser);
+        return "user/question-solve";
     }
 }
