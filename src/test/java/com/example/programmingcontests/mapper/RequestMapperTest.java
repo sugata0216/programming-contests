@@ -259,6 +259,7 @@ class RequestMapperTest {
         List<QuestionRequestHistoryDto> history = requestMapper.getRequestHistory(questionId);
 
         assertEquals(1, history.size());
+        assertEquals(requestId, history.get(0).getRequestId());
         assertEquals(OffsetDateTime.parse("2026-12-01T10:00:00+09:00").toInstant(),
                 history.get(0).getRequestedAt().toInstant());
         assertEquals("not_approved", history.get(0).getQuestionStatus());

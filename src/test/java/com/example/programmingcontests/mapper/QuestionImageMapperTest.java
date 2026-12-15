@@ -9,6 +9,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,6 +79,26 @@ class QuestionImageMapperTest {
     @Test
     void getQuestionImageByName_unknown_returnsNull() {
         assertNull(questionImageMapper.getQuestionImageByName(UUID.randomUUID().toString()));
+    }
+
+    @Test
+    void 問題の画像を登録した順に返しほかの問題の画像は含めない() {
+        int otherQuestionId = jdbcTemplate.queryForObject(
+                "INSERT INTO questions (name, difficulty, statement, explanation_input, explanation_output, created_user_id)"
+                        + " SELECT 'q2', difficulty, 's', 'i', 'o', created_user_id FROM questions RETURNING id",
+                Integer.class);
+        String first = UUID.randomUUID().toString();
+        String second = UUID.randomUUID().toString();
+        questionImageMapper.insertQuestionImage(newImage(first));
+        questionImageMapper.insertQuestionImage(newImage(second));
+        QuestionImage other = newImage(UUID.randomUUID().toString());
+        other.setQuestionId(otherQuestionId);
+        questionImageMapper.insertQuestionImage(other);
+
+        List<QuestionImage> images = questionImageMapper.getQuestionImagesByQuestionId(questionId);
+
+        assertEquals(List.of(first, second), images.stream().map(QuestionImage::getName).toList());
+        assertEquals("figure.png", images.get(0).getTitle());
     }
 
     @Test

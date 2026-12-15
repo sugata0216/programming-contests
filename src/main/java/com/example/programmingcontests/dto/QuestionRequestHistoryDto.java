@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
  */
 @Data
 public class QuestionRequestHistoryDto {
+    private int requestId;
     /** リクエストの送信日時 */
     private OffsetDateTime requestedAt;
     private String description;

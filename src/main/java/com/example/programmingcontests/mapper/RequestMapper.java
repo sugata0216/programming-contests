@@ -54,7 +54,7 @@ public interface RequestMapper {
     List<ReviewResultDto> getReviewResults(int requestId);
 
     // 問題1問の、チェックリクエストの履歴。新しいリクエストから順に並べる
-    @Select("SELECT r.created_at AS requested_at, r.description, rq.question_status, rq.review_reason,"
+    @Select("SELECT r.id AS request_id, r.created_at AS requested_at, r.description, rq.question_status, rq.review_reason,"
             + " u.name AS reviewer_name, r.reviewed_at"
             + " FROM request_questions rq"
             + " JOIN requests r ON r.id = rq.request_id"
