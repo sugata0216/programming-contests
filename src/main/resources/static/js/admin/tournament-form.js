@@ -3,6 +3,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const problemList = document.getElementById("problemList");
     const addButton = document.getElementById("addProblemButton");
+    const orderedProblemIds = document.getElementById("orderedProblemIds");
 
     // 登録済みの問題一覧
     const problems = [
@@ -19,24 +20,52 @@ document.addEventListener("DOMContentLoaded", function () {
     ];
 
     let draggedRow = null;
+    let draggedButton = null;
 
-    // 現在選択されている問題IDを取得
-    function getSelectedProblems() {
-        return [...problemList.querySelectorAll(".select-button")]
+    // ==========================
+    // 問題IDの取得・保存
+    // ==========================
+
+    function updateOrderedProblems() {
+
+        const selectedIds = [...problemList.querySelectorAll(".select-button")]
             .map(button => button.dataset.value)
             .filter(value => value !== "");
+
+        // 現在の画面上の順番で保存
+        orderedProblemIds.value = JSON.stringify(selectedIds);
     }
 
-    // 問題番号を振り直す
+    // ==========================
+    // 問題番号の更新
+    // ==========================
+
     function updateQuestionNumbers() {
+
         const rows = problemList.querySelectorAll(".problem-row");
 
         rows.forEach((row, index) => {
             row.querySelector(".question-number").textContent = "問" + (index + 1);
         });
+
+        updateOrderedProblems();
     }
 
-    // プルダウンを更新
+    // ==========================
+    // 選択済み問題の取得
+    // ==========================
+
+    function getSelectedProblems() {
+
+        return [...problemList.querySelectorAll(".select-button")]
+            .map(button => button.dataset.value)
+            .filter(value => value !== "");
+    }
+
+    // ==========================
+    // プルダウンの更新
+    // ==========================
+
     function updateDropdowns() {
 
         const selectedProblems = getSelectedProblems();
@@ -60,34 +89,42 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 const name = document.createElement("span");
                 name.textContent = problem.name + "（" + problem.level + "）";
+
                 option.appendChild(name);
 
                 if (isSelected && !isCurrent) {
+
                     option.disabled = true;
 
                     const selectedLabel = document.createElement("span");
                     selectedLabel.className = "selected-label";
                     selectedLabel.textContent = "選択済み";
+
                     option.appendChild(selectedLabel);
                 }
 
                 option.addEventListener("click", function () {
 
                     button.dataset.value = problem.id;
+
                     button.querySelector(".selected-text").textContent =
                         problem.name + "（" + problem.level + "）";
 
                     select.classList.remove("open");
+
                     updateDropdowns();
+                    updateOrderedProblems();
                 });
 
                 optionsArea.appendChild(option);
             });
-
         });
     }
 
-    // プルダウンを開閉
+    // ==========================
+    // プルダウンの開閉
+    // ==========================
+
     problemList.addEventListener("click", function (event) {
 
         const selectButton = event.target.closest(".select-button");
@@ -97,9 +134,11 @@ document.addEventListener("DOMContentLoaded", function () {
             const currentSelect = selectButton.closest(".custom-select");
 
             problemList.querySelectorAll(".custom-select").forEach(select => {
+
                 if (select !== currentSelect) {
                     select.classList.remove("open");
                 }
+
             });
 
             currentSelect.classList.toggle("open");
@@ -107,19 +146,22 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         if (!event.target.closest(".custom-select")) {
+
             problemList.querySelectorAll(".custom-select").forEach(select => {
                 select.classList.remove("open");
             });
         }
-
     });
 
-    // 問題行を作成
+    // ==========================
+    // 問題行の作成
+    // ==========================
+
     function createProblemRow() {
 
         const row = document.createElement("div");
+
         row.className = "problem-row";
-        row.draggable = true;
 
         row.innerHTML = `
             <span class="question-number"></span>
@@ -139,102 +181,41 @@ document.addEventListener("DOMContentLoaded", function () {
         return row;
     }
 
+    // ==========================
     // 問題追加
+    // ==========================
+
     addButton.addEventListener("click", function () {
 
         const row = createProblemRow();
+
         problemList.appendChild(row);
 
         updateQuestionNumbers();
         updateDropdowns();
     });
 
+    // ==========================
     // 問題削除
+    // ==========================
+
     problemList.addEventListener("click", function (event) {
 
         if (event.target.classList.contains("remove-button")) {
 
             const row = event.target.closest(".problem-row");
+
             row.remove();
 
             updateQuestionNumbers();
             updateDropdowns();
         }
-
     });
 
-    // ドラッグ開始
-    problemList.addEventListener("dragstart", function (event) {
+    // ==========================
+    // 三本線での並べ替え
+    // ==========================
 
-        const row = event.target.closest(".problem-row");
-
-        if (!row || !event.target.closest(".drag-button")) {
-            event.preventDefault();
-            return;
-        }
-
-        draggedRow = row;
-        row.classList.add("dragging");
-        event.dataTransfer.effectAllowed = "move";
-    });
-
-    // ドラッグ中
-    problemList.addEventListener("dragover", function (event) {
-
-        event.preventDefault();
-
-        const targetRow = event.target.closest(".problem-row");
-
-        if (!draggedRow || !targetRow || draggedRow === targetRow) {
-            return;
-        }
-
-        const rect = targetRow.getBoundingClientRect();
-        const middle = rect.top + rect.height / 2;
-
-        if (event.clientY < middle) {
-            problemList.insertBefore(draggedRow, targetRow);
-        } else {
-            problemList.insertBefore(draggedRow, targetRow.nextSibling);
-        }
-    });
-
-    // ドラッグ終了
-    problemList.addEventListener("dragend", function () {
-
-        if (draggedRow) {
-            draggedRow.classList.remove("dragging");
-        }
-
-        draggedRow = null;
-        updateQuestionNumbers();
-    });
-
-    // スコアボード停止
-    const toggle = document.getElementById("scoreboardToggle");
-    const freezeMinutes = document.getElementById("freezeMinutes");
-
-    toggle.addEventListener("change", function () {
-        freezeMinutes.disabled = !toggle.checked;
-    });
-
-    // 初期化
-    updateQuestionNumbers();
-    updateDropdowns();
-
-});
-
-// ==========================
-// 問題のドラッグ並べ替え
-// ==========================
-
-const problemList = document.querySelector(".problem-list");
-
-if (problemList) {
-
-    let draggedRow = null;
-
-    // 三本線を押したとき
     problemList.addEventListener("pointerdown", function (event) {
 
         const dragButton = event.target.closest(".drag-button");
@@ -242,6 +223,7 @@ if (problemList) {
         if (!dragButton) return;
 
         draggedRow = dragButton.closest(".problem-row");
+        draggedButton = dragButton;
 
         if (!draggedRow) return;
 
@@ -252,12 +234,13 @@ if (problemList) {
         dragButton.setPointerCapture(event.pointerId);
     });
 
-    // ドラッグ中
     problemList.addEventListener("pointermove", function (event) {
 
         if (!draggedRow) return;
 
-        const rows = [...problemList.querySelectorAll(".problem-row:not(.dragging)")];
+        const rows = [
+            ...problemList.querySelectorAll(".problem-row:not(.dragging)")
+        ];
 
         let targetRow = null;
 
@@ -272,20 +255,33 @@ if (problemList) {
             }
         }
 
-        // 入れ替え位置を判定
         problemList.querySelectorAll(".problem-row").forEach(row => {
             row.classList.remove("drag-over");
         });
 
         if (targetRow) {
+
             targetRow.classList.add("drag-over");
-            problemList.insertBefore(draggedRow, targetRow);
+
+            const rect = targetRow.getBoundingClientRect();
+            const middle = rect.top + rect.height / 2;
+
+            if (event.clientY < middle) {
+                problemList.insertBefore(draggedRow, targetRow);
+            } else {
+                problemList.insertBefore(draggedRow, targetRow.nextElementSibling);
+            }
+
         } else {
+
             problemList.appendChild(draggedRow);
         }
     });
 
+    // ==========================
     // ドラッグ終了
+    // ==========================
+
     function finishDrag() {
 
         if (!draggedRow) return;
@@ -297,8 +293,70 @@ if (problemList) {
         });
 
         draggedRow = null;
+        draggedButton = null;
+
+        // 問題番号は画面上の順番で振り直す
+        // 問題IDも新しい順番で保存する
+        updateQuestionNumbers();
     }
 
     problemList.addEventListener("pointerup", finishDrag);
     problemList.addEventListener("pointercancel", finishDrag);
-}
+
+    // ==========================
+    // 開催日の曜日表示
+    // ==========================
+
+    const eventDate = document.getElementById("eventDate");
+    const dateWeekday = document.getElementById("dateWeekday");
+
+    function updateWeekday() {
+
+        if (!eventDate.value) {
+            dateWeekday.textContent = "";
+            return;
+        }
+
+        const parts = eventDate.value.split("-");
+
+        const date = new Date(
+            Number(parts[0]),
+            Number(parts[1]) - 1,
+            Number(parts[2])
+        );
+
+        const weekdays = [
+            "日曜日",
+            "月曜日",
+            "火曜日",
+            "水曜日",
+            "木曜日",
+            "金曜日",
+            "土曜日"
+        ];
+
+        dateWeekday.textContent = weekdays[date.getDay()];
+    }
+
+    eventDate.addEventListener("change", updateWeekday);
+
+    // ==========================
+    // スコアボード停止
+    // ==========================
+
+    const toggle = document.getElementById("scoreboardToggle");
+    const freezeMinutes = document.getElementById("freezeMinutes");
+
+    toggle.addEventListener("change", function () {
+        freezeMinutes.disabled = !toggle.checked;
+    });
+
+    // ==========================
+    // 初期化
+    // ==========================
+
+    updateQuestionNumbers();
+    updateDropdowns();
+    updateWeekday();
+
+});
