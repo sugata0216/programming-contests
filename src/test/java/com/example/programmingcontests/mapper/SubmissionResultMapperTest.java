@@ -185,6 +185,19 @@ class SubmissionResultMapperTest {
     }
 
     @Test
+    void 送ってから決まった分数がたつと判定が止まったとみなす() {
+        // 提出は20分前でも、送ったばかりなら止まったとみなさない
+        int submitted = insertAnswer(userId, 20);
+        submissionResultMapper.insertSubmissionResults(List.of(
+                result(submitted, firstTestcaseId, "t1"), result(submitted, secondTestcaseId, "t2")));
+        jdbcTemplate.update("UPDATE submission_results SET created_at = current_timestamp - interval '10 minutes'"
+                + " WHERE judge0_token = 't2'");
+
+        assertEquals(List.of(false, true), submissionResultMapper.selectPendingResults(10, 100).stream()
+                .map(PendingSubmissionResultDto::isStalled).toList());
+    }
+
+    @Test
     void 自分の解答の判定済みと正解の数を数える() {
         int mine = insertAnswer(userId, 1);
         int other = insertAnswer(otherUserId, 1);

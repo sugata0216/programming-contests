@@ -161,6 +161,22 @@ class AnswerGradingServiceTest {
     }
 
     @Test
+    void 判定が止まっていたら行を消して送り直す() {
+        PendingSubmissionResultDto pending = new PendingSubmissionResultDto();
+        pending.setId(5);
+        pending.setJudge0Token("t1");
+        pending.setRetryExpired(true);
+        pending.setStalled(true);
+        when(submissionResultRepository.selectPendingResults(10, 100)).thenReturn(List.of(pending));
+        when(judge0Client.getBatch(List.of("t1"))).thenReturn(List.of(judge0Result(2, null)));
+
+        answerGradingService.receiveResults();
+
+        verify(submissionResultRepository).deletePendingResult(5);
+        verify(submissionResultRepository, never()).updateJudgedResult(any());
+    }
+
+    @Test
     void Judge0の都合で実行できなければ行を消して送り直す() {
         receive(judge0Result(13, null), false);
 

@@ -9,4 +9,6 @@ public class PendingSubmissionResultDto {
     private String judge0Token;
     // Judge0 の都合で実行できなかったときに、送り直してよい期間を過ぎたか
     private boolean retryExpired;
+    // 送ってから同じ分数がたっても、判定が済んでいないか
+    private boolean stalled;
 }

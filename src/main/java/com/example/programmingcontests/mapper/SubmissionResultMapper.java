@@ -37,9 +37,10 @@ public interface SubmissionResultMapper {
     @Select("SELECT COUNT(*) FROM submission_results WHERE judged_at IS NULL")
     int countPendingResults();
 
-    // 送り直してよい期間は、提出からの分数で渡す
+    // retryMinutes は、送り直してよい期間（提出からの分数）と、判定を待つ期間（送ってからの分数）の両方に使う
     @Select("SELECT sr.id, sr.judge0_token,"
-            + " uq.submitted_at + make_interval(mins => #{retryMinutes}) <= current_timestamp AS retry_expired"
+            + " uq.submitted_at + make_interval(mins => #{retryMinutes}) <= current_timestamp AS retry_expired,"
+            + " sr.created_at + make_interval(mins => #{retryMinutes}) <= current_timestamp AS stalled"
             + " FROM submission_results sr JOIN users_questions uq ON uq.id = sr.users_question_id"
             + " WHERE sr.judged_at IS NULL ORDER BY sr.id LIMIT #{limit}")
     List<PendingSubmissionResultDto> selectPendingResults(@Param("retryMinutes") int retryMinutes, @Param("limit") int limit);

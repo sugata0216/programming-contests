@@ -32,7 +32,7 @@ public class AnswerGradingService {
     private static final int PENDING_MAX_COUNT = 60;
     private static final int SEND_MAX_COUNT = 20;
     private static final int RECEIVE_MAX_COUNT = 100;
-    // Judge0 の都合で実行できなかったときに送り直す期間（提出からの分数）
+    // Judge0 の都合で実行できなかったときに送り直す期間（提出からの分数）。送ってからこの分数がたっても判定されないときも送り直す
     private static final int RETRY_MINUTES = 10;
     private static final int OUTPUT_MAX_LENGTH = 65536;
     // Judge0 の status.id。3以上は判定が済んでいる
@@ -117,6 +117,10 @@ public class AnswerGradingService {
     private void receive(PendingSubmissionResultDto pending, Judge0Result judge0Result) {
         int statusId = judge0Result.statusId();
         if (statusId == STATUS_IN_QUEUE || statusId == STATUS_PROCESSING) {
+            if (pending.isStalled()) {
+                // 実行中に Judge0 のワーカーが落ちると、判定が済まないままになる。行を消して送り直す
+                submissionResultRepository.deletePendingResult(pending.getId());
+            }
             return;
         }
         // 0 は、Judge0 にトークンがない（Judge0 のデータが消えたなど）
