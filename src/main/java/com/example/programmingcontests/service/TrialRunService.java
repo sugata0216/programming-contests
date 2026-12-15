@@ -6,12 +6,12 @@ import com.example.programmingcontests.form.TrialRunForm;
 import com.example.programmingcontests.form.TrialRunTestcaseForm;
 import com.example.programmingcontests.repository.LanguageRepository;
 import com.example.programmingcontests.util.Judge0Client;
+import com.example.programmingcontests.util.Judge0MemoryLimits;
 import com.example.programmingcontests.util.Judge0Result;
 import com.example.programmingcontests.util.Judge0Testcase;
 import com.example.programmingcontests.viewmodel.TrialRunResultViewModel;
 import com.example.programmingcontests.viewmodel.TrialRunResultsViewModel;
 import com.example.programmingcontests.viewmodel.TrialRunTokensViewModel;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -29,19 +29,13 @@ public class TrialRunService {
 
     private final LanguageRepository languageRepository;
     private final Judge0Client judge0Client;
-    private final int defaultMemoryLimit;
-    private final int javaMemoryLimit;
-    private final int javascriptMemoryLimit;
+    private final Judge0MemoryLimits judge0MemoryLimits;
 
     public TrialRunService(LanguageRepository languageRepository, Judge0Client judge0Client,
-                           @Value("${judge0.memory-limit.default}") int defaultMemoryLimit,
-                           @Value("${judge0.memory-limit.java}") int javaMemoryLimit,
-                           @Value("${judge0.memory-limit.javascript}") int javascriptMemoryLimit) {
+                           Judge0MemoryLimits judge0MemoryLimits) {
         this.languageRepository = languageRepository;
         this.judge0Client = judge0Client;
-        this.defaultMemoryLimit = defaultMemoryLimit;
-        this.javaMemoryLimit = javaMemoryLimit;
-        this.javascriptMemoryLimit = javascriptMemoryLimit;
+        this.judge0MemoryLimits = judge0MemoryLimits;
     }
 
     // 入力を確かめて Judge0 に送り、トークンをテストケースの順に返す
@@ -71,7 +65,7 @@ public class TrialRunService {
             judge0Testcases.add(new Judge0Testcase(orEmpty(testcase.getStdin()), orEmpty(testcase.getExpectedOutput())));
         }
         return new TrialRunTokensViewModel(judge0Client.submitBatch(
-                language.getJudge0LanguageId(), memoryLimit(language), sourceCode, judge0Testcases));
+                language.getJudge0LanguageId(), judge0MemoryLimits.limitFor(language.getName()), sourceCode, judge0Testcases));
     }
 
     // トークンの結果を、画面に出す値に詰め替えてトークンの順に返す
@@ -89,15 +83,6 @@ public class TrialRunService {
             results.add(toViewModel(result));
         }
         return new TrialRunResultsViewModel(results);
-    }
-
-    // Java と JavaScript は default の上限では起動できないので、大きい値を使う
-    private int memoryLimit(Language language) {
-        return switch (language.getName()) {
-            case "Java" -> javaMemoryLimit;
-            case "JavaScript" -> javascriptMemoryLimit;
-            default -> defaultMemoryLimit;
-        };
     }
 
     // Judge0 の status.id: 1 順番待ち、2 実行中、3 正解、4 不正解、5 時間切れ、6 コンパイルエラー、
