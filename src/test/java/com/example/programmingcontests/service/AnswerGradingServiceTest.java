@@ -15,7 +15,9 @@ import com.example.programmingcontests.viewmodel.GradingResultViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -137,6 +140,8 @@ class AnswerGradingServiceTest {
         answerGradingService.receiveResults();
 
         verifyNoInteractions(judge0Client);
+        // 前の回で判定が済んだ解答が残っていることがあるので、得点は計算する
+        verify(submissionResultRepository).updateScores();
     }
 
     @Test
@@ -149,6 +154,15 @@ class AnswerGradingServiceTest {
         assertEquals("out", saved.getStdout());
         assertEquals("err", saved.getStderr());
         assertEquals("compile", saved.getCompileOutput());
+    }
+
+    @Test
+    void 判定を保存したあとに得点を計算する() {
+        receive(judge0Result(3, "out"), false);
+
+        InOrder order = inOrder(submissionResultRepository);
+        order.verify(submissionResultRepository).updateJudgedResult(any());
+        order.verify(submissionResultRepository).updateScores();
     }
 
     @Test
@@ -196,7 +210,7 @@ class AnswerGradingServiceTest {
     }
 
     @Test
-    void 結果を受け取れなければ何も変えない() {
+    void 結果を受け取れなければ判定は変えずに得点の計算だけをする() {
         PendingSubmissionResultDto pending = new PendingSubmissionResultDto();
         pending.setJudge0Token("t1");
         when(submissionResultRepository.selectPendingResults(10, 100)).thenReturn(List.of(pending));
@@ -206,6 +220,7 @@ class AnswerGradingServiceTest {
 
         verify(submissionResultRepository, never()).updateJudgedResult(any());
         verify(submissionResultRepository, never()).deletePendingResult(anyInt());
+        verify(submissionResultRepository).updateScores();
     }
 
     @Test
@@ -216,7 +231,7 @@ class AnswerGradingServiceTest {
     }
 
     @Test
-    void 全件の判定が済んだら採点は終わり() {
+    void 全件の判定が済んで得点が決まったら採点は終わり() {
         GradingResultDto result = new GradingResultDto();
         result.setTestcaseCount(3);
         result.setJudgedCount(2);
@@ -225,7 +240,10 @@ class AnswerGradingServiceTest {
 
         assertFalse(answerGradingService.getGradingResult("spring", 3, 7).isFinished());
         result.setJudgedCount(3);
-        assertEquals(new GradingResultViewModel(true, 1, 3), answerGradingService.getGradingResult("spring", 3, 7));
+        assertFalse(answerGradingService.getGradingResult("spring", 3, 7).isFinished());
+        result.setScore(new BigDecimal("33.0"));
+        assertEquals(new GradingResultViewModel(true, 1, 3, new BigDecimal("33.0")),
+                answerGradingService.getGradingResult("spring", 3, 7));
     }
 
     @Test

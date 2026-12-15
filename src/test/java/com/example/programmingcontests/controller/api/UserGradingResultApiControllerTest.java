@@ -16,6 +16,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
+
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -49,13 +51,15 @@ class UserGradingResultApiControllerTest {
 
     @Test
     void 自分の採点結果を返す() throws Exception {
-        when(answerGradingService.getGradingResult("spring", 3, 7)).thenReturn(new GradingResultViewModel(true, 2, 5));
+        when(answerGradingService.getGradingResult("spring", 3, 7)).thenReturn(
+                new GradingResultViewModel(true, 2, 5, new BigDecimal("49.5")));
 
         mockMvc.perform(get(URL).with(user(loginUser(false))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.finished").value(true))
                 .andExpect(jsonPath("$.correctCount").value(2))
-                .andExpect(jsonPath("$.testcaseCount").value(5));
+                .andExpect(jsonPath("$.testcaseCount").value(5))
+                .andExpect(jsonPath("$.score").value(49.5));
     }
 
     @Test

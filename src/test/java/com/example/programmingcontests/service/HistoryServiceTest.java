@@ -14,6 +14,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -81,11 +82,11 @@ class HistoryServiceTest {
         return dto;
     }
 
-    private static RankingDto ranking(int rank, String userName, int score) {
+    private static RankingDto ranking(int rank, String userName, String score) {
         RankingDto dto = new RankingDto();
         dto.setRank(rank);
         dto.setUserName(userName);
-        dto.setScore(score);
+        dto.setScore(new BigDecimal(score));
         return dto;
     }
 
@@ -102,7 +103,7 @@ class HistoryServiceTest {
         // UTC の 04:00 は日本時間の 13:00
         when(tournamentRepository.findHistoryDetail("spring")).thenReturn(detailDto("2024-07-21T04:00Z", 150));
         when(tournamentRepository.findTopRankings(7)).thenReturn(List.of(
-                ranking(1, "太郎", 1400), ranking(1, "花子", 1400), ranking(3, "次郎", 990), ranking(4, "三郎", 3)));
+                ranking(1, "太郎", "1400.0"), ranking(1, "花子", "1400.0"), ranking(3, "次郎", "990.5"), ranking(4, "三郎", "0.0")));
         when(tournamentRepository.findTournamentQuestions(7)).thenReturn(List.of(
                 question(1, "FizzBuzz", "初級"), question(2, "素数判定", "中級"),
                 question(5, "迷路", "上級"), question(6, "難問", "超級"), question(9, "謎", "特級")));
@@ -116,7 +117,7 @@ class HistoryServiceTest {
 
         List<RankingViewModel> rankings = detail.getRankings();
         assertEquals(List.of(1, 1, 3, 4), rankings.stream().map(RankingViewModel::getRank).toList());
-        assertEquals(List.of("1,400", "1,400", "990", "3"), rankings.stream().map(RankingViewModel::getScoreText).toList());
+        assertEquals(List.of("1,400", "1,400", "990.5", "0"), rankings.stream().map(RankingViewModel::getScoreText).toList());
         assertEquals(List.of("rank-first", "rank-first", "rank-third", ""),
                 rankings.stream().map(RankingViewModel::getItemClass).toList());
         assertEquals(List.of("first", "first", "third", ""),
@@ -134,7 +135,7 @@ class HistoryServiceTest {
     @Test
     void 二位のクラスを付ける() {
         when(tournamentRepository.findHistoryDetail("spring")).thenReturn(detailDto("2024-07-21T04:00Z", 60));
-        when(tournamentRepository.findTopRankings(7)).thenReturn(List.of(ranking(1, "太郎", 10), ranking(2, "花子", 5)));
+        when(tournamentRepository.findTopRankings(7)).thenReturn(List.of(ranking(1, "太郎", "10"), ranking(2, "花子", "5")));
         when(tournamentRepository.findTournamentQuestions(7)).thenReturn(List.of());
 
         RankingViewModel second = historyService.getDetail("spring").getRankings().get(1);

@@ -11,6 +11,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -380,8 +381,8 @@ class TournamentMapperTest {
                 rankings.stream().map(RankingDto::getRank).toList());
         assertEquals(List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "あ", "い"),
                 rankings.stream().map(RankingDto::getUserName).toList());
-        assertEquals(900, rankings.get(0).getScore());
-        assertEquals(100, rankings.get(10).getScore());
+        assertEquals(new BigDecimal("900.0"), rankings.get(0).getScore());
+        assertEquals(new BigDecimal("100.0"), rankings.get(10).getScore());
     }
 
     @Test

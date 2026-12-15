@@ -19,6 +19,11 @@ INSERT INTO difficulty (name, estimated_duration)
 SELECT '超級', 90
     WHERE NOT EXISTS (SELECT 1 FROM difficulty WHERE name = '超級');
 
+-- 難易度ごとの配点。初級は列の既定値の 100 のまま
+UPDATE difficulty SET points = 300 WHERE name = '中級' AND points <> 300;
+UPDATE difficulty SET points = 600 WHERE name = '上級' AND points <> 600;
+UPDATE difficulty SET points = 1000 WHERE name = '超級' AND points <> 1000;
+
 -- 対応言語
 INSERT INTO languages (name, version, judge0_language_id)
 SELECT 'Java', 'OpenJDK 13.0.1', 62
@@ -302,7 +307,7 @@ FROM (VALUES
 INSERT INTO users_questions (user_id, question_id, tournament_id, answer, language_id, score, opened_at, submitted_at)
 SELECT u.id, q.id, t.id,
        COALESCE(v.answer, (SELECT m.answer FROM model_answers m WHERE m.question_id = q.id AND m.language_id = l.id)),
-       l.id, v.score,
+       l.id, CASE WHEN v.submitted IS NOT NULL THEN v.score END, -- 未提出なら NULL（未計算）
        t.date + v.opened * interval '1 minute',
     t.date + v.submitted * interval '1 minute'
 FROM (VALUES
@@ -736,7 +741,7 @@ FROM (VALUES
 INSERT INTO users_questions (user_id, question_id, tournament_id, answer, language_id, score, opened_at, submitted_at)
 SELECT u.id, q.id, t.id,
        COALESCE(v.answer, (SELECT m.answer FROM model_answers m WHERE m.question_id = q.id AND m.language_id = l.id)),
-       l.id, v.score,
+       l.id, CASE WHEN v.submitted IS NOT NULL THEN v.score END, -- 未提出なら NULL（未計算）
        t.date + v.opened * interval '1 minute',
     t.date + v.submitted * interval '1 minute'
 FROM (VALUES
@@ -952,7 +957,7 @@ FROM (VALUES
 INSERT INTO users_questions (user_id, question_id, tournament_id, answer, language_id, score, opened_at, submitted_at)
 SELECT u.id, q.id, t.id,
        COALESCE(v.answer, (SELECT m.answer FROM model_answers m WHERE m.question_id = q.id AND m.language_id = l.id)),
-       l.id, v.score,
+       l.id, CASE WHEN v.submitted IS NOT NULL THEN v.score END, -- 未提出なら NULL（未計算）
        t.date + v.opened * interval '1 minute',
     t.date + v.submitted * interval '1 minute'
 FROM (VALUES

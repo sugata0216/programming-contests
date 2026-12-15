@@ -10,6 +10,8 @@ import com.example.programmingcontests.viewmodel.RankingViewModel;
 import com.example.programmingcontests.viewmodel.TournamentHistoryDetailViewModel;
 import com.example.programmingcontests.viewmodel.TournamentHistoryViewModel;
 import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -127,13 +129,18 @@ public class HistoryService {
         return start.format(DATE_TIME_FORMAT) + "～" + endText;
     }
 
+    /** 3桁区切りにし、小数があるときだけ小数第1位まで出す。例「1,400」「49.5」 */
+    private static String scoreText(BigDecimal score) {
+        return new DecimalFormat("#,##0.#").format(score);
+    }
+
     static RankingViewModel toViewModel(RankingDto dto) {
         int rank = dto.getRank();
         boolean top = rank <= TOP_ITEM_CLASSES.size();
         RankingViewModel viewModel = new RankingViewModel();
         viewModel.setRank(rank);
         viewModel.setUserName(dto.getUserName());
-        viewModel.setScoreText(String.format("%,d", dto.getScore()));
+        viewModel.setScoreText(scoreText(dto.getScore()));
         viewModel.setItemClass(top ? TOP_ITEM_CLASSES.get(rank - 1) : "");
         viewModel.setNumberClass(top ? TOP_NUMBER_CLASSES.get(rank - 1) : "");
         viewModel.setCrown(rank == 1);

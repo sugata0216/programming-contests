@@ -92,10 +92,16 @@ public class AnswerGradingService {
         submissionResultRepository.insertSubmissionResults(results);
     }
 
-    // 送ったテストケースの判定を受け取って保存する。
-    // 1件ずつ独立した更新で、Judge0 の応答を待つ間に DB の接続をふさがないように、@Transactional は付けない
+    // 送ったテストケースの判定を受け取って保存し、全件の判定が済んだ解答の得点を計算する。
+    // Judge0 から受け取れなくても、判定が済んでいる解答の得点は計算する。
+    // どれも独立した更新で、Judge0 の応答を待つ間に DB の接続をふさがないように、@Transactional は付けない
     @Scheduled(cron = "${answer-grading.cron}")
     public void receiveResults() {
+        receivePendingResults();
+        submissionResultRepository.updateScores();
+    }
+
+    private void receivePendingResults() {
         List<PendingSubmissionResultDto> pendingResults =
                 submissionResultRepository.selectPendingResults(RETRY_MINUTES, RECEIVE_MAX_COUNT);
         if (pendingResults.isEmpty()) {
@@ -152,13 +158,13 @@ public class AnswerGradingService {
         return text.substring(0, text.offsetByCodePoints(0, OUTPUT_MAX_LENGTH));
     }
 
-    // 自分が提出した解答の採点結果を返す。テストケースの中身が分からないように、数だけを返す
+    // 自分が提出した解答の採点結果を返す。テストケースの中身が分からないように、数と得点だけを返す
     public GradingResultViewModel getGradingResult(String url, int questionId, int userId) {
         GradingResultDto result = submissionResultRepository.selectGradingResult(url, questionId, userId);
         if (result == null) {
             throw new GradingResultNotFoundException("採点結果が見つかりません");
         }
-        return new GradingResultViewModel(result.getJudgedCount() == result.getTestcaseCount(),
-                result.getCorrectCount(), result.getTestcaseCount());
+        boolean finished = result.getJudgedCount() == result.getTestcaseCount() && result.getScore() != null;
+        return new GradingResultViewModel(finished, result.getCorrectCount(), result.getTestcaseCount(), result.getScore());
     }
 }
