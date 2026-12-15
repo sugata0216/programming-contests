@@ -3,6 +3,8 @@ package com.example.programmingcontests.service;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
+import com.example.programmingcontests.entity.TournamentNoticeToken;
+import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
 import com.example.programmingcontests.exception.TournamentNotEditableException;
@@ -12,7 +14,11 @@ import com.example.programmingcontests.exception.TournamentNotStartableException
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.TournamentNoticeTokenRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
+import com.example.programmingcontests.repository.UserRepository;
+import com.example.programmingcontests.util.TournamentNoticeMailSender;
+import com.example.programmingcontests.util.UrlTokenGenerator;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +30,7 @@ import org.springframework.dao.DuplicateKeyException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.doThrow;
@@ -41,6 +49,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class TournamentServiceTest {
@@ -53,6 +62,10 @@ class TournamentServiceTest {
     private TournamentRepository tournamentRepository;
     private QuestionRepository questionRepository;
     private DifficultyRepository difficultyRepository;
+    private UserRepository userRepository;
+    private TournamentNoticeTokenRepository tournamentNoticeTokenRepository;
+    private UrlTokenGenerator urlTokenGenerator;
+    private TournamentNoticeMailSender tournamentNoticeMailSender;
     private TournamentService tournamentService;
 
     @BeforeEach
@@ -60,7 +73,12 @@ class TournamentServiceTest {
         tournamentRepository = mock(TournamentRepository.class);
         questionRepository = mock(QuestionRepository.class);
         difficultyRepository = mock(DifficultyRepository.class);
-        tournamentService = new TournamentService(tournamentRepository, questionRepository, difficultyRepository);
+        userRepository = mock(UserRepository.class);
+        tournamentNoticeTokenRepository = mock(TournamentNoticeTokenRepository.class);
+        urlTokenGenerator = mock(UrlTokenGenerator.class);
+        tournamentNoticeMailSender = mock(TournamentNoticeMailSender.class);
+        tournamentService = new TournamentService(tournamentRepository, questionRepository, difficultyRepository,
+                userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender);
         when(questionRepository.getApprovedQuestions()).thenReturn(List.of(
                 question(3, "二分探索", 1), question(5, "最短経路", 2)));
         when(difficultyRepository.getAllDifficulties()).thenReturn(List.of(
@@ -139,7 +157,8 @@ class TournamentServiceTest {
     void URLが空ならUUIDを振る() {
         for (String url : new String[]{null, "   "}) {
             TournamentRepository repo = mock(TournamentRepository.class);
-            TournamentService service = new TournamentService(repo, questionRepository, difficultyRepository);
+            TournamentService service = new TournamentService(repo, questionRepository, difficultyRepository,
+                    userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender);
             TournamentForm form = validForm();
             form.setUrl(url);
 
@@ -651,6 +670,36 @@ class TournamentServiceTest {
         TournamentNotPublishableException e = assertThrows(TournamentNotPublishableException.class,
                 () -> tournamentService.publishTournament(10));
         assertEquals(message, e.getMessage());
+        // 公開できなければ、だれにも知らせない
+        verifyNoInteractions(userRepository, tournamentNoticeTokenRepository, tournamentNoticeMailSender);
+    }
+
+    private User user(int id, String mail) {
+        User user = new User();
+        user.setId(id);
+        user.setMail(mail);
+        return user;
+    }
+
+    @Test
+    void 公開すると利用者ごとのトークンを保存してメールを頼む() {
+        givenPublishableDraft10();
+        when(userRepository.getGeneralUsers()).thenReturn(List.of(user(3, "a@example.com"), user(4, "b@example.com")));
+        when(urlTokenGenerator.generate()).thenReturn("raw-a", "raw-b");
+        when(urlTokenGenerator.hash(anyString())).thenAnswer(invocation -> "hash of " + invocation.getArgument(0));
+
+        tournamentService.publishTournament(10);
+
+        ArgumentCaptor<TournamentNoticeToken> tokens = ArgumentCaptor.forClass(TournamentNoticeToken.class);
+        verify(tournamentNoticeTokenRepository, times(2)).insertToken(tokens.capture());
+        // DB にはトークンそのものではなくハッシュを保存する
+        assertEquals(List.of("3/10/hash of raw-a", "4/10/hash of raw-b"), tokens.getAllValues().stream()
+                .map(t -> t.getUserId() + "/" + t.getTournamentId() + "/" + t.getTokenHash()).toList());
+
+        ArgumentCaptor<Tournament> tournament = ArgumentCaptor.forClass(Tournament.class);
+        verify(tournamentNoticeMailSender).sendAfterCommit(tournament.capture(),
+                eq(Map.of("a@example.com", "raw-a", "b@example.com", "raw-b")));
+        assertEquals(10, tournament.getValue().getId());
     }
 
     @Test

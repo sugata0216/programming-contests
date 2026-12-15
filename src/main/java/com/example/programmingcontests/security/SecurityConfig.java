@@ -17,6 +17,8 @@ import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 @Configuration
 public class SecurityConfig {
+    /** ログインに成功した利用者の行き先を入れる、セッションの属性の名前。メールの認証 URL を開いたときに入る */
+    public static final String LOGIN_DESTINATION = "loginDestination";
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -25,8 +27,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 静的ファイル（/css/**、/js/**、/images/** など）は、未ログインでも誰でも読める
                         .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
-                        // ログイン、新規登録、パスワードリセット、エラー画面は、未ログインでも開ける
-                        .requestMatchers("/login", "/signup/**", "/password/reset/**", "/error").permitAll()
+                        // ログイン、新規登録、パスワードリセット、メールの認証 URL、エラー画面は、未ログインでも開ける
+                        .requestMatchers("/login", "/signup/**", "/password/reset/**", "/email-verification", "/error").permitAll()
                         // ユーザー管理（画面と API）は管理者だけ
                         .requestMatchers("/admin/users/**", "/api/admin/users/**").hasRole("ADMIN")
                         // 大会の結果の公開は大会運営だけ
@@ -49,11 +51,15 @@ public class SecurityConfig {
                         .loginProcessingUrl("/login")
                         // メールアドレスの入力欄の name 属性（既定の username の代わりに mail を使う）
                         .usernameParameter("mail")
-                        // ログインに成功したら、利用者は /top、大会運営と管理者は /admin/menu へ移動する
+                        // ログインに成功したら、利用者は /top、大会運営と管理者は /admin/menu へ移動する。
+                        // メールの認証 URL から来た利用者は、その大会の詳細へ1回だけ移動する
                         .successHandler((req, res, authentication) -> {
                             boolean isUser = authentication.getAuthorities().stream()
                                     .anyMatch(a -> "ROLE_USER".equals(a.getAuthority()));
-                            String path = isUser ? "/top" : "/admin/menu";
+                            Object destination = req.getSession().getAttribute(LOGIN_DESTINATION);
+                            req.getSession().removeAttribute(LOGIN_DESTINATION);
+                            String userPath = destination == null ? "/top" : (String) destination;
+                            String path = isUser ? userPath : "/admin/menu";
                             res.sendRedirect(req.getContextPath() + path);
                         })
                         // ログインに失敗したら、エラーの文言を出すために /login?error へ戻す

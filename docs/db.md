@@ -205,6 +205,18 @@
 
 画面上の大会の状態との対応: 下書き＝`is_published = false` かつ `before`、公開済み＝`is_published = true` かつ `before`、開催中＝`ongoing`、終了＝`after`。
 
+### tournament_notice_tokens（大会の通知メールのトークン）
+
+大会を公開したときに送るメールの認証 URL が、どの利用者と大会のものかを持ちます。大会が始まるまで使えます（期限の列は持たず、大会の状態と開始日時で判定します）。
+
+| カラム | 型 | 制約・既定値 | 備考 |
+| --- | --- | --- | --- |
+| id | integer | PK | |
+| user_id | integer | NN | → users.id。宛先の利用者 |
+| tournament_id | integer | NN | → tournaments.id。UNIQUE(user_id, tournament_id) |
+| token_hash | char(64) | NN, UNIQUE | URL に入れるトークンの SHA-256 |
+| created_at | timestamptz | NN | |
+
 ### question_list（大会の出題問題）
 
 | カラム | 型 | 制約・既定値 | 備考 |

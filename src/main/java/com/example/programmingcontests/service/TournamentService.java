@@ -3,6 +3,8 @@ package com.example.programmingcontests.service;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
+import com.example.programmingcontests.entity.TournamentNoticeToken;
+import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
 import com.example.programmingcontests.exception.TournamentNotEditableException;
@@ -12,7 +14,11 @@ import com.example.programmingcontests.exception.TournamentNotStartableException
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
+import com.example.programmingcontests.repository.TournamentNoticeTokenRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
+import com.example.programmingcontests.repository.UserRepository;
+import com.example.programmingcontests.util.TournamentNoticeMailSender;
+import com.example.programmingcontests.util.UrlTokenGenerator;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.springframework.dao.DuplicateKeyException;
@@ -27,6 +33,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,13 +53,25 @@ public class TournamentService {
     private final TournamentRepository tournamentRepository;
     private final QuestionRepository questionRepository;
     private final DifficultyRepository difficultyRepository;
+    private final UserRepository userRepository;
+    private final TournamentNoticeTokenRepository tournamentNoticeTokenRepository;
+    private final UrlTokenGenerator urlTokenGenerator;
+    private final TournamentNoticeMailSender tournamentNoticeMailSender;
 
     public TournamentService(TournamentRepository tournamentRepository,
                              QuestionRepository questionRepository,
-                             DifficultyRepository difficultyRepository) {
+                             DifficultyRepository difficultyRepository,
+                             UserRepository userRepository,
+                             TournamentNoticeTokenRepository tournamentNoticeTokenRepository,
+                             UrlTokenGenerator urlTokenGenerator,
+                             TournamentNoticeMailSender tournamentNoticeMailSender) {
         this.tournamentRepository = tournamentRepository;
         this.questionRepository = questionRepository;
         this.difficultyRepository = difficultyRepository;
+        this.userRepository = userRepository;
+        this.tournamentNoticeTokenRepository = tournamentNoticeTokenRepository;
+        this.urlTokenGenerator = urlTokenGenerator;
+        this.tournamentNoticeMailSender = tournamentNoticeMailSender;
     }
 
     // 大会作成画面の、出題する問題のプルダウンの選択肢。承認済みで削除されていない問題を id 順に返す
@@ -162,7 +181,8 @@ public class TournamentService {
         insertQuestionList(id, questionIds);
     }
 
-    // 下書きの大会を、開始日時と出題する問題を確かめてから公開する。確認から更新まで大会の行をロックする
+    // 下書きの大会を、開始日時と出題する問題を確かめてから公開し、利用者にメールで知らせる。
+    // 確認から更新まで大会の行をロックする
     @Transactional
     public void publishTournament(int id) {
         Tournament tournament = tournamentRepository.selectTournamentByIdForUpdate(id);
@@ -186,6 +206,22 @@ public class TournamentService {
             // ロックしているので通常は起きないが、確認のあとに公開・削除された場合
             throw new TournamentNotPublishableException("公開できるのは下書きの大会だけです");
         }
+        notifyUsers(tournament);
+    }
+
+    // 利用者ごとに認証 URL のトークンを作って保存し、コミットの後にメールで送る
+    private void notifyUsers(Tournament tournament) {
+        Map<String, String> tokensByMail = new LinkedHashMap<>();
+        for (User user : userRepository.getGeneralUsers()) {
+            String rawToken = urlTokenGenerator.generate();
+            TournamentNoticeToken token = new TournamentNoticeToken();
+            token.setUserId(user.getId());
+            token.setTournamentId(tournament.getId());
+            token.setTokenHash(urlTokenGenerator.hash(rawToken));
+            tournamentNoticeTokenRepository.insertToken(token);
+            tokensByMail.put(user.getMail(), rawToken);
+        }
+        tournamentNoticeMailSender.sendAfterCommit(tournament, tokensByMail);
     }
 
     // 公開済みで開催前の大会を、開始日時を過ぎていれば開始する。確認から更新まで大会の行をロックする

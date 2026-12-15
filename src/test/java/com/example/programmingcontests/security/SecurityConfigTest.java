@@ -158,6 +158,8 @@ class SecurityConfigTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(get("/password/reset/x"))
                 .andExpect(status().isNotFound());
+        mockMvc.perform(get("/email-verification"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
