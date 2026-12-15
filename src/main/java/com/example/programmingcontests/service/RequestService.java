@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
@@ -9,6 +10,7 @@ import com.example.programmingcontests.exception.QuestionAwaitingReviewException
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.QuestionViewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.form.QuestionRequestForm;
@@ -18,17 +20,28 @@ import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.RequestMailSender;
+import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
+import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 @Service
 public class RequestService {
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
+    /** 履歴の日時の形式。例「2026/12/16(水) 10:30」 */
+    private static final DateTimeFormatter DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd(E) HH:mm", Locale.JAPANESE);
+
     private final RequestRepository requestRepository;
     private final QuestionRepository questionRepository;
     private final RequestMailSender requestMailSender;
@@ -149,6 +162,53 @@ public class RequestService {
         for (Map.Entry<String, List<ReviewResultDto>> entry : resultsByCreator.entrySet()) {
             requestMailSender.sendReviewResult(entry.getKey(), request.getDescription(), entry.getValue());
         }
+    }
+
+    // 問題詳細の画面に渡す、問題の名前とチェックリクエストの履歴を返す。
+    // 見られる人は問題一覧と同じで、承認済みは大会運営と管理者の全員、それ以外は管理者と作成者だけ
+    public QuestionDetailViewModel getQuestionDetail(int id, LoginUserDetails loginUser) {
+        Question question = questionRepository.getQuestionById(id);
+        if (question == null || question.isDeleted()) {
+            throw new QuestionNotFoundException("問題が見つかりません");
+        }
+        boolean admin = loginUser.getRole().equals("ADMIN");
+        if (!question.isApproved() && !admin && question.getCreatedUserId() != loginUser.getId()) {
+            throw new QuestionViewNotAllowedException("この問題を見る権限がありません");
+        }
+
+        QuestionDetailViewModel viewModel = new QuestionDetailViewModel();
+        viewModel.setId(question.getId());
+        viewModel.setName(question.getName());
+        viewModel.setRequestHistory(requestRepository.getRequestHistory(id).stream()
+                .map(history -> toHistoryViewModel(history, admin))
+                .toList());
+        return viewModel;
+    }
+
+    // 管理者は結果を送信するまで判断を変えられるので、送信前の判断と理由は、管理者以外には渡さない
+    private QuestionRequestHistoryViewModel toHistoryViewModel(QuestionRequestHistoryDto history, boolean admin) {
+        boolean reviewVisible = admin || history.getReviewedAt() != null;
+        QuestionRequestHistoryViewModel viewModel = new QuestionRequestHistoryViewModel();
+        viewModel.setRequestedAtText(formatDateTime(history.getRequestedAt()));
+        viewModel.setDescription(history.getDescription());
+        viewModel.setStatusLabel(reviewVisible ? statusLabel(history.getQuestionStatus()) : "確認待ち");
+        viewModel.setReviewReason(reviewVisible ? history.getReviewReason() : null);
+        viewModel.setReviewerName(history.getReviewerName());
+        viewModel.setReviewedAtText(history.getReviewedAt() == null ? null : formatDateTime(history.getReviewedAt()));
+        return viewModel;
+    }
+
+    private String statusLabel(String questionStatus) {
+        return switch (questionStatus) {
+            case "approved" -> "承認";
+            case "not_approved" -> "拒否";
+            case "pending" -> "保留";
+            default -> "確認待ち";
+        };
+    }
+
+    private String formatDateTime(OffsetDateTime dateTime) {
+        return dateTime.atZoneSameInstant(JST).format(DATE_TIME_FORMAT);
     }
 
     // 空と重複を除く。同時に送られてもデッドロックしないように、ロックする順番を id の昇順にそろえる

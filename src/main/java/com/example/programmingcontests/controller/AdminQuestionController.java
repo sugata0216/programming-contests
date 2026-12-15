@@ -70,6 +70,16 @@ public class AdminQuestionController {
         return "redirect:/admin/questions";
     }
 
+    // 問題詳細。チェックリクエストの履歴を新しい順に渡す
+    @GetMapping("/{id}")
+    public String detail(@AuthenticationPrincipal LoginUserDetails loginUser,
+                         @PathVariable int id,
+                         Model model) {
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        model.addAttribute("question", requestService.getQuestionDetail(id, loginUser));
+        return "admin/question-detail";
+    }
+
     // 登録と同じ画面を、今の値を入れて返す
     @GetMapping("/{id}/edit")
     public String editForm(@AuthenticationPrincipal LoginUserDetails loginUser,

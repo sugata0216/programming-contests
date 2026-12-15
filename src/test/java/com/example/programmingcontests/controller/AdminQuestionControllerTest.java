@@ -19,6 +19,7 @@ import com.example.programmingcontests.exception.QuestionInUpcomingTournamentExc
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.QuestionViewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.exception.handler.InvalidQuestionEditInputExceptionHandler;
@@ -33,6 +34,7 @@ import com.example.programmingcontests.exception.handler.QuestionInUpcomingTourn
 import com.example.programmingcontests.exception.handler.QuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionRequestNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.QuestionReviewNotAllowedExceptionHandler;
+import com.example.programmingcontests.exception.handler.QuestionViewNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.RequestQuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.UnreviewedQuestionRemainingExceptionHandler;
 import com.example.programmingcontests.form.QuestionForm;
@@ -43,6 +45,7 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.QuestionService;
 import com.example.programmingcontests.service.RequestService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.mockito.ArgumentCaptor;
@@ -88,7 +91,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         QuestionRequestNotAllowedExceptionHandler.class, QuestionReviewNotAllowedExceptionHandler.class,
         InvalidQuestionReviewInputExceptionHandler.class, RequestQuestionNotFoundExceptionHandler.class,
         UnreviewedQuestionRemainingExceptionHandler.class, QuestionEditNotAllowedExceptionHandler.class,
-        InvalidQuestionEditInputExceptionHandler.class})
+        InvalidQuestionEditInputExceptionHandler.class, QuestionViewNotAllowedExceptionHandler.class})
 class AdminQuestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -693,5 +696,42 @@ class AdminQuestionControllerTest {
         mockMvc.perform(multipart("/admin/questions/5/edit").with(user(loginUser(2, false, true))))
                 .andExpect(status().isForbidden());
         verify(questionService, never()).updateQuestion(anyInt(), any(), any());
+    }
+
+    @Test
+    void 問題詳細の画面に問題とログインユーザーを渡す() throws Exception {
+        LoginUserDetails loginUser = loginUser(2, false, true);
+        UserViewModel userViewModel = new UserViewModel();
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        when(userService.toViewModel(any(LoginUserDetails.class))).thenReturn(userViewModel);
+        when(requestService.getQuestionDetail(eq(3), any())).thenReturn(detail);
+
+        mockMvc.perform(get("/admin/questions/3").with(user(loginUser)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/question-detail"))
+                .andExpect(model().attribute("loginUser", userViewModel))
+                .andExpect(model().attribute("question", detail));
+
+        verify(requestService).getQuestionDetail(eq(3), argThat(u -> u.getId() == 2));
+    }
+
+    @Test
+    void 見る権限がない問題の詳細は一覧へ戻す() throws Exception {
+        when(requestService.getQuestionDetail(eq(3), any()))
+                .thenThrow(new QuestionViewNotAllowedException("この問題を見る権限がありません"));
+
+        mockMvc.perform(get("/admin/questions/3").with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "この問題を見る権限がありません"));
+    }
+
+    @Test
+    void 見つからない問題の詳細は一覧へ戻す() throws Exception {
+        when(requestService.getQuestionDetail(eq(99), any()))
+                .thenThrow(new QuestionNotFoundException("問題が見つかりません"));
+
+        mockMvc.perform(get("/admin/questions/99").with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/questions"))
+                .andExpect(flash().attribute("errorMessage", "問題が見つかりません"));
     }
 }
