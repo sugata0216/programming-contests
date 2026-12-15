@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -49,8 +50,9 @@ public interface QuestionSolveMapper {
             @Param("questionId") int questionId,
             @Param("tournamentId") int tournamentId);
 
+    // 開いただけの行は id のほかがすべて NULL になる。MyBatis は全列が NULL の行を null で返すので、id も取得する
     @Select("""
-        SELECT answer, language_id, submitted_at
+        SELECT id, answer, language_id, submitted_at
         FROM users_questions
         WHERE user_id = #{userId}
           AND tournament_id = #{tournamentId}
@@ -88,4 +90,43 @@ public interface QuestionSolveMapper {
         """)
     List<QuestionImageDto> selectImages(
             @Param("questionId") int questionId);
+
+    // まだ提出していない問題で、大会が開催中かつ制限時間内のときだけ解答を保存する。更新した件数を返す
+    // 同時に提出されても、後の UPDATE は先の完了を待って submitted_at を見直すので、保存されるのは先の解答だけ
+    @Update("""
+        UPDATE users_questions uq
+        SET answer = #{answer}, language_id = #{languageId}, submitted_at = current_timestamp
+        FROM tournaments t
+        WHERE t.id = uq.tournament_id
+          AND uq.user_id = #{userId}
+          AND uq.tournament_id = #{tournamentId}
+          AND uq.question_id = #{questionId}
+          AND uq.submitted_at IS NULL
+          AND t.is_published = true
+          AND t.is_deleted = false
+          AND t.status = 'ongoing'
+          AND current_timestamp < t.date + make_interval(mins => t.time_limit)
+        """)
+    int submitAnswer(
+            @Param("userId") int userId,
+            @Param("tournamentId") int tournamentId,
+            @Param("questionId") int questionId,
+            @Param("languageId") int languageId,
+            @Param("answer") String answer);
+
+    // 大会の出題数と、そのうち利用者が提出した問題の数
+    @Select("""
+        SELECT COUNT(uq.submitted_at) AS submitted_count, COUNT(*) AS question_count
+        FROM question_list ql
+        JOIN questions q ON q.id = ql.question_id
+        LEFT JOIN users_questions uq
+               ON uq.tournament_id = ql.tournament_id
+              AND uq.question_id = ql.question_id
+              AND uq.user_id = #{userId}
+        WHERE ql.tournament_id = #{tournamentId}
+          AND q.is_deleted = false
+        """)
+    QuestionSubmissionCountDto selectSubmissionCount(
+            @Param("userId") int userId,
+            @Param("tournamentId") int tournamentId);
 }
