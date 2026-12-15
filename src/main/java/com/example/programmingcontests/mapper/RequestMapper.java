@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import org.apache.ibatis.annotations.Insert;
@@ -51,4 +52,14 @@ public interface RequestMapper {
             + " WHERE rq.request_id = #{requestId}"
             + " ORDER BY rq.id")
     List<ReviewResultDto> getReviewResults(int requestId);
+
+    // 問題1問の、チェックリクエストの履歴。新しいリクエストから順に並べる
+    @Select("SELECT r.created_at AS requested_at, r.description, rq.question_status, rq.review_reason,"
+            + " u.name AS reviewer_name, r.reviewed_at"
+            + " FROM request_questions rq"
+            + " JOIN requests r ON r.id = rq.request_id"
+            + " LEFT JOIN users u ON u.id = r.reviewed_user_id"
+            + " WHERE rq.question_id = #{questionId}"
+            + " ORDER BY r.created_at DESC, r.id DESC")
+    List<QuestionRequestHistoryDto> getRequestHistory(int questionId);
 }

@@ -1,5 +1,6 @@
 package com.example.programmingcontests.repository;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Request;
 import com.example.programmingcontests.mapper.RequestMapper;
@@ -41,5 +42,9 @@ public class RequestRepository {
 
     public List<ReviewResultDto> getReviewResults(int requestId) {
         return requestMapper.getReviewResults(requestId);
+    }
+
+    public List<QuestionRequestHistoryDto> getRequestHistory(int questionId) {
+        return requestMapper.getRequestHistory(questionId);
     }
 }

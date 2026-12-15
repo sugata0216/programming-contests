@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
 import com.example.programmingcontests.dto.ReviewResultDto;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Request;
@@ -10,6 +11,7 @@ import com.example.programmingcontests.exception.QuestionAwaitingReviewException
 import com.example.programmingcontests.exception.QuestionNotFoundException;
 import com.example.programmingcontests.exception.QuestionRequestNotAllowedException;
 import com.example.programmingcontests.exception.QuestionReviewNotAllowedException;
+import com.example.programmingcontests.exception.QuestionViewNotAllowedException;
 import com.example.programmingcontests.exception.RequestQuestionNotFoundException;
 import com.example.programmingcontests.exception.UnreviewedQuestionRemainingException;
 import com.example.programmingcontests.form.QuestionRequestForm;
@@ -19,6 +21,8 @@ import com.example.programmingcontests.repository.RequestRepository;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.util.RequestMailSender;
+import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
+import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -526,5 +530,117 @@ class RequestServiceTest {
         MailSendException e = assertThrows(MailSendException.class, () -> requestService.sendReviewResult(1, admin()));
 
         assertSame(failure, e);
+    }
+
+    // 問題詳細を開く問題を用意する。organizer() と admin() の id は 2
+    private Question questionForDetail(int createdUserId, boolean approved) {
+        Question question = new Question();
+        question.setId(3);
+        question.setName("問題3");
+        question.setCreatedUserId(createdUserId);
+        question.setApproved(approved);
+        when(questionRepository.getQuestionById(3)).thenReturn(question);
+        return question;
+    }
+
+    private QuestionRequestHistoryDto history(String status, String reason, boolean sent) {
+        QuestionRequestHistoryDto history = new QuestionRequestHistoryDto();
+        // 日本時間では 2026/12/16 10:30
+        history.setRequestedAt(OffsetDateTime.parse("2026-12-16T01:30:00Z"));
+        history.setDescription("確認お願いします");
+        history.setQuestionStatus(status);
+        history.setReviewReason(reason);
+        if (sent) {
+            history.setReviewerName("管理花子");
+            history.setReviewedAt(OffsetDateTime.parse("2026-12-16T15:05:00Z"));
+        }
+        return history;
+    }
+
+    @Test
+    void 問題詳細に名前と送信済みの履歴を渡す() {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", true)));
+
+        QuestionDetailViewModel detail = requestService.getQuestionDetail(3, organizer());
+
+        assertEquals(3, detail.getId());
+        assertEquals("問題3", detail.getName());
+        assertEquals(1, detail.getRequestHistory().size());
+        QuestionRequestHistoryViewModel history = detail.getRequestHistory().get(0);
+        assertEquals("2026/12/16(水) 10:30", history.getRequestedAtText());
+        assertEquals("確認お願いします", history.getDescription());
+        assertEquals("拒否", history.getStatusLabel());
+        assertEquals("直してください", history.getReviewReason());
+        assertEquals("管理花子", history.getReviewerName());
+        assertEquals("2026/12/17(木) 00:05", history.getReviewedAtText());
+    }
+
+    @Test
+    void 送信前の判断と理由は大会運営に渡さない() {
+        questionForDetail(2, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", false)));
+
+        QuestionRequestHistoryViewModel history =
+                requestService.getQuestionDetail(3, organizer()).getRequestHistory().get(0);
+
+        assertEquals("確認待ち", history.getStatusLabel());
+        assertNull(history.getReviewReason());
+        assertNull(history.getReviewerName());
+        assertNull(history.getReviewedAtText());
+    }
+
+    @Test
+    void 送信前の判断と理由を管理者に渡す() {
+        questionForDetail(9, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(history("not_approved", "直してください", false)));
+
+        QuestionRequestHistoryViewModel history =
+                requestService.getQuestionDetail(3, admin()).getRequestHistory().get(0);
+
+        assertEquals("拒否", history.getStatusLabel());
+        assertEquals("直してください", history.getReviewReason());
+        assertNull(history.getReviewedAtText());
+    }
+
+    @Test
+    void 履歴の状態を画面の言葉にする() {
+        questionForDetail(9, false);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of(
+                history("not_reviewed", null, false), history("pending", null, false),
+                history("approved", null, true), history("not_approved", "直してください", true)));
+
+        List<String> labels = requestService.getQuestionDetail(3, admin()).getRequestHistory().stream()
+                .map(QuestionRequestHistoryViewModel::getStatusLabel).toList();
+
+        assertEquals(List.of("確認待ち", "保留", "承認", "拒否"), labels);
+    }
+
+    @Test
+    void 承認済みの問題はほかの大会運営も見られてリクエストがなければ履歴は空() {
+        questionForDetail(9, true);
+        when(requestRepository.getRequestHistory(3)).thenReturn(List.of());
+
+        assertTrue(requestService.getQuestionDetail(3, organizer()).getRequestHistory().isEmpty());
+    }
+
+    @Test
+    void 承認済みでないほかの人の問題は大会運営には見せない() {
+        questionForDetail(9, false);
+
+        QuestionViewNotAllowedException e = assertThrows(QuestionViewNotAllowedException.class,
+                () -> requestService.getQuestionDetail(3, organizer()));
+
+        assertEquals("この問題を見る権限がありません", e.getMessage());
+        verifyNoInteractions(requestRepository);
+    }
+
+    @Test
+    void ないか削除済みの問題の詳細は見つからない() {
+        assertThrows(QuestionNotFoundException.class, () -> requestService.getQuestionDetail(99, admin()));
+
+        questionForDetail(2, true).setDeleted(true);
+        assertThrows(QuestionNotFoundException.class, () -> requestService.getQuestionDetail(3, admin()));
+        verifyNoInteractions(requestRepository);
     }
 }
