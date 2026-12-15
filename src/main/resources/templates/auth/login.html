@@ -14,6 +14,8 @@
     <h2 class="login__subtitle">ログイン</h2>
 
     <p role="status" th:if="${param.logout}">ログアウトしました</p>
+    <p role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
+    <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
 
     <!-- フォームは /login（Spring Security）に POST する。メールアドレス入力欄の name は mail -->
     <form class="login__form" action="#" th:action="@{/login}" method="post">
