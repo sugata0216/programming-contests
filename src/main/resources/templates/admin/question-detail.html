@@ -16,11 +16,9 @@
     </div>
 
     <div class="detail-header">
-        <h1 class="detail-title" th:text="${question != null ? question.title : '偶数の合計値の計算'}">偶数の合計値の計算</h1>
-        <span class="difficulty-badge difficulty-badge--beginner"
-              th:text="${question != null ? question.difficultyLabel : '初級'}">初級</span>
-        <span class="estimated-time"
-              th:text="${question != null ? '目安 ' + question.estimatedMinutes + '分' : '目安 5分'}">目安 5分</span>
+        <h1 class="detail-title" th:text="${question.name}">偶数の合計値の計算</h1>
+        <span class="difficulty-badge difficulty-badge--beginner">初級</span>
+        <span class="estimated-time">目安 5分</span>
         <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
     </div>
 
@@ -33,8 +31,7 @@
     <section class="detail-card" aria-labelledby="section-statement">
         <h2 id="section-statement" class="detail-card-header">問題名</h2>
         <div class="detail-card-body">
-            <p class="detail-text"
-               th:text="${question != null ? question.statement : '整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。'}">整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</p>
+            <p class="detail-text">整数 N が与えられます。1 から N までの範囲にある「偶数」の合計値を計算して出力するプログラムを作成してください。</p>
         </div>
     </section>
 
@@ -42,7 +39,7 @@
     <section class="detail-card" aria-labelledby="section-notes">
         <h2 id="section-notes" class="detail-card-header">備考</h2>
         <div class="detail-card-body">
-            <p class="detail-text" th:text="${question != null ? question.notes : '1 <= N <= 1000'}">1 &lt;= N &lt;= 1000</p>
+            <p class="detail-text">1 &lt;= N &lt;= 1000</p>
         </div>
     </section>
 
