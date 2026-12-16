@@ -165,12 +165,38 @@ class QuestionMapperTest {
         List<QuestionListItemDto> items = questionMapper.getRequestedListItems(null);
 
         assertEquals(List.of("requested-owner", "requested-other"), itemNames(items));
+        assertEquals(jdbcTemplate.queryForObject("SELECT max(request_id) FROM request_questions WHERE question_id = ?",
+                Integer.class, idOf("requested-owner")), items.get(0).getRequestId());
+        assertEquals("d", items.get(0).getRequestDescription());
+        assertNotNull(items.get(0).getRequestedAt());
         assertEquals("not_reviewed", items.get(0).getQuestionStatus());
         assertNull(items.get(0).getReviewReason());
         assertNull(items.get(0).getReviewedAt());
         assertEquals("not_approved", items.get(1).getQuestionStatus());
         assertEquals("直してください", items.get(1).getReviewReason());
         assertNotNull(items.get(1).getReviewedAt());
+    }
+
+    @Test
+    void 一覧のリクエスト済みは未送信のリクエストを古い順に並べ送信済みと記録なしを後にする() {
+        insert("unsent-new", false, false, false, ownerId);
+        insert("unsent-old-1", false, false, false, ownerId);
+        insert("unsent-old-2", false, false, false, otherId);
+        addToRequest("requested-other", "not_approved", true);
+        addToRequest("unsent-new", "approved", false);
+        addToRequest("unsent-old-2", "not_reviewed", false);
+        jdbcTemplate.update("UPDATE requests SET created_at = created_at - interval '1 day'"
+                + " WHERE id = (SELECT request_id FROM request_questions WHERE question_id = ?)", idOf("unsent-old-2"));
+        jdbcTemplate.update("INSERT INTO request_questions (question_id, request_id, question_status)"
+                + " SELECT ?, request_id, 'approved' FROM request_questions WHERE question_id = ?",
+                idOf("unsent-old-1"), idOf("unsent-old-2"));
+
+        List<QuestionListItemDto> items = questionMapper.getRequestedListItems(null);
+
+        assertEquals(List.of("unsent-old-1", "unsent-old-2", "unsent-new", "requested-other", "requested-owner"),
+                itemNames(items));
+        assertEquals(items.get(0).getRequestId(), items.get(1).getRequestId());
+        assertNull(items.get(4).getRequestId());
     }
 
     @Test

@@ -37,6 +37,7 @@ import com.example.programmingcontests.util.ImageType;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
+import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,34 +164,74 @@ class QuestionServiceTest {
         verify(questionRepository, only()).getDraftListItems(2);
     }
 
+    private QuestionListItemDto requestedItem(Integer requestId, String questionStatus, String reason, boolean sent) {
+        QuestionListItemDto item = listItem(questionStatus, reason, sent);
+        item.setRequestId(requestId);
+        if (requestId != null) {
+            item.setRequestedAt(OffsetDateTime.parse("2026-12-10T00:00:00Z"));
+            item.setRequestDescription("説明" + requestId);
+        }
+        return item;
+    }
+
+    private List<String> statusLabels(RequestedQuestionGroupViewModel group) {
+        return group.getQuestions().stream().map(QuestionListItemViewModel::getStatusLabel).toList();
+    }
+
     @Test
-    void 管理者のリクエスト済みは全員分で送信前の判断と理由も渡す() {
+    void 管理者のリクエスト済みは未送信をリクエストごとに分け送信前の判断と残りの数も渡す() {
         when(questionRepository.getRequestedListItems(null)).thenReturn(List.of(
-                listItem("not_reviewed", null, false), listItem("approved", null, false),
-                listItem("not_approved", "直してください", false), listItem("pending", null, true),
-                listItem(null, null, false)));
+                requestedItem(20, "approved", null, false), requestedItem(20, "not_approved", "直してください", false),
+                requestedItem(10, "not_reviewed", null, false), requestedItem(10, "pending", null, false),
+                requestedItem(10, "approved", null, false),
+                requestedItem(5, "not_approved", "前の理由", true), requestedItem(6, "pending", null, true),
+                requestedItem(null, null, null, false)));
 
-        List<QuestionListItemViewModel> items = questionService.getRequestedQuestions(admin());
+        List<RequestedQuestionGroupViewModel> groups = questionService.getRequestedQuestionGroups(admin());
 
-        assertEquals(List.of("判定待ち", "許可", "拒否", "保留", "判定待ち"),
-                items.stream().map(QuestionListItemViewModel::getStatusLabel).toList());
-        assertEquals("直してください", items.get(2).getReviewReason());
+        assertEquals(List.of("2026/12/10(木) 09:00 のリクエスト（2問）", "2026/12/10(木) 09:00 のリクエスト（3問）",
+                        "結果を送信済みの問題", "リクエストの記録がない問題"),
+                groups.stream().map(RequestedQuestionGroupViewModel::getTitle).toList());
+        assertEquals(20, groups.get(0).getSendRequestId());
+        assertEquals("説明20", groups.get(0).getDescription());
+        assertEquals(0, groups.get(0).getRemainingCount());
+        assertEquals(List.of("許可", "拒否"), statusLabels(groups.get(0)));
+        assertEquals("直してください", groups.get(0).getQuestions().get(1).getReviewReason());
+        assertEquals(10, groups.get(1).getSendRequestId());
+        assertEquals(2, groups.get(1).getRemainingCount());
+        assertEquals(List.of("判定待ち", "保留", "許可"), statusLabels(groups.get(1)));
+        assertNull(groups.get(2).getSendRequestId());
+        assertNull(groups.get(2).getDescription());
+        assertEquals(List.of("拒否", "保留"), statusLabels(groups.get(2)));
+        assertNull(groups.get(3).getSendRequestId());
+        assertEquals(List.of("判定待ち"), statusLabels(groups.get(3)));
         verify(questionRepository, only()).getRequestedListItems(null);
     }
 
     @Test
-    void 大会運営のリクエスト済みは自分の分だけで送信前の判断と理由を渡さない() {
+    void 大会運営のリクエスト済みは自分の分だけで送信前の判断と送信に使う値を渡さない() {
         when(questionRepository.getRequestedListItems(2)).thenReturn(List.of(
-                listItem("approved", null, false), listItem("not_approved", "直してください", false),
-                listItem("pending", null, false), listItem("not_approved", "直してください", true)));
+                requestedItem(20, "approved", null, false), requestedItem(20, "not_approved", "直してください", false),
+                requestedItem(20, "pending", null, false), requestedItem(5, "not_approved", "直してください", true)));
 
-        List<QuestionListItemViewModel> items = questionService.getRequestedQuestions(organizer());
+        List<RequestedQuestionGroupViewModel> groups = questionService.getRequestedQuestionGroups(organizer());
 
-        assertEquals(List.of("判定待ち", "判定待ち", "判定待ち", "拒否"),
-                items.stream().map(QuestionListItemViewModel::getStatusLabel).toList());
-        assertNull(items.get(1).getReviewReason());
-        assertEquals("直してください", items.get(3).getReviewReason());
+        assertEquals(2, groups.size());
+        assertEquals("説明20", groups.get(0).getDescription());
+        assertNull(groups.get(0).getSendRequestId());
+        assertEquals(0, groups.get(0).getRemainingCount());
+        assertEquals(List.of("判定待ち", "判定待ち", "判定待ち"), statusLabels(groups.get(0)));
+        assertNull(groups.get(0).getQuestions().get(1).getReviewReason());
+        assertEquals(List.of("拒否"), statusLabels(groups.get(1)));
+        assertEquals("直してください", groups.get(1).getQuestions().get(0).getReviewReason());
         verify(questionRepository, only()).getRequestedListItems(2);
+    }
+
+    @Test
+    void リクエスト済みの問題がなければ区切りもない() {
+        when(questionRepository.getRequestedListItems(null)).thenReturn(List.of());
+
+        assertTrue(questionService.getRequestedQuestionGroups(admin()).isEmpty());
     }
 
     private QuestionForm validForm() {
