@@ -11,4 +11,6 @@ public class TournamentQuestionViewModel {
     private String difficultyName;
     /** 難易度のクラス(beginner など)。当てはまらなければ空 */
     private String difficultyClass;
+    /** 問題文。利用者側のポップアップに出す */
+    private String statement;
 }

@@ -89,7 +89,7 @@ public interface TournamentMapper {
 
     /** 大会で出題した問題を、出題順に難易度の名前付きで返す */
     @Select("""
-            SELECT ql.question_order, q.name, d.name AS difficulty_name
+            SELECT ql.question_order, q.name, q.statement, d.name AS difficulty_name
             FROM question_list ql
             JOIN questions q ON q.id = ql.question_id
             JOIN difficulty d ON d.id = q.difficulty
@@ -190,4 +190,22 @@ public interface TournamentMapper {
 
     @Select("SELECT name FROM languages ORDER BY name")
     List<String> selectAllLanguageNames();
+
+    /**
+     * 大会での、指定した利用者自身の順位。順位の付け方は selectTopRankings と同じ(RANK)。
+     * 順位の行がない(エントリーしていない、または順位が未作成)なら null。
+     */
+    @Select("""
+        SELECT ranked.rank, ranked.user_name, ranked.score
+        FROM (SELECT RANK() OVER (ORDER BY r.score DESC) AS rank,
+                     u.name AS user_name,
+                     r.score,
+                     r.user_id
+              FROM rankings r
+              JOIN users u ON u.id = r.user_id
+              WHERE r.tournament_id = #{tournamentId}) ranked
+        WHERE ranked.user_id = #{userId}
+        """)
+    RankingDto selectRanking(@Param("tournamentId") int tournamentId,
+                             @Param("userId") int userId);
 }

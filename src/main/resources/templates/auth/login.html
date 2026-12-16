@@ -34,6 +34,9 @@
       </div>
 
       <button class="login__submit" type="submit">ログイン(Login)</button>
+
+      <p class="login__error" id="login-error" role="alert"
+         th:if="${param.error}">メールアドレスまたはパスワードが違います</p>
     </form>
 
     <p class="login__signup">

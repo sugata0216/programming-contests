@@ -152,6 +152,7 @@ public class HistoryService {
         TournamentQuestionViewModel viewModel = new TournamentQuestionViewModel();
         viewModel.setNumber(number);
         viewModel.setName(dto.getName());
+        viewModel.setStatement(dto.getStatement());
         viewModel.setDifficultyName(dto.getDifficultyName());
         viewModel.setDifficultyClass(DIFFICULTY_CLASSES.getOrDefault(dto.getDifficultyName(), ""));
         return viewModel;
@@ -181,5 +182,44 @@ public class HistoryService {
     /** その年度の始まり(1月1日 0時・日本時間) */
     static OffsetDateTime yearStart(int year) {
         return LocalDate.of(year, 1, 1).atStartOfDay(JST).toOffsetDateTime();
+    }
+
+    /**
+     * 大会履歴詳細(利用者側)。結果が公開済みの大会だけ見せる。
+     * 未公開の大会は、存在を知らせないよう「見つからない」と同じ扱いにする。
+     */
+    public TournamentHistoryDetailViewModel getUserDetail(String url, int userId) {
+        TournamentHistoryDetailDto dto = findDetailOrThrow(url);
+        if (!dto.isResultPublished()) {
+            throw new TournamentHistoryNotFoundException("大会が見つかりません。");
+        }
+        TournamentHistoryDetailViewModel viewModel = createDetail(dto);
+        RankingDto mine = tournamentRepository.findRanking(dto.getId(), userId);
+        viewModel.setMyRanking(mine == null ? null : toViewModel(mine));
+        return viewModel;
+    }
+
+    private TournamentHistoryDetailDto findDetailOrThrow(String url) {
+        TournamentHistoryDetailDto dto = tournamentRepository.findHistoryDetail(url);
+        if (dto == null) {
+            throw new TournamentHistoryNotFoundException("大会が見つかりません。");
+        }
+        return dto;
+    }
+
+    private TournamentHistoryDetailViewModel createDetail(TournamentHistoryDetailDto dto) {
+        List<RankingDto> rankings = tournamentRepository.findTopRankings(dto.getId());
+        List<TournamentQuestionDto> questions = tournamentRepository.findTournamentQuestions(dto.getId());
+
+        TournamentHistoryDetailViewModel viewModel = new TournamentHistoryDetailViewModel();
+        viewModel.setName(dto.getName());
+        viewModel.setDateText(dateText(dto.getStartAt(), dto.getTimeLimit()));
+        viewModel.setParticipantCount(dto.getParticipantCount());
+        viewModel.setResultPublished(dto.isResultPublished());
+        viewModel.setRankings(rankings.stream().map(HistoryService::toViewModel).toList());
+        viewModel.setQuestions(IntStream.range(0, questions.size())
+                .mapToObj(i -> toViewModel(i + 1, questions.get(i)))
+                .toList());
+        return viewModel;
     }
 }

@@ -11,4 +11,6 @@ public class TournamentQuestionDto {
     private String name;
     /** 難易度の名前(difficulty.name) */
     private String difficultyName;
+    /** 問題文(questions.statement)。利用者側の詳細のポップアップに出す */
+    private String statement;
 }

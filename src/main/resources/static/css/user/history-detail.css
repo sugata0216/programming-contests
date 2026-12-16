@@ -6,7 +6,7 @@
 
 body {
     background-color: #E9F1FE;
-    margin: 0;
+    margin: 0 11rem;
     padding: 20px;
     height: 100vh;
     overflow: hidden;
@@ -295,6 +295,10 @@ body {
 
 .modal-footer button:hover {
     background-color: #005A99;
+}
+
+#modalDescription {
+    white-space: pre-wrap;
 }
 
 @media screen and (max-width: 768px) {

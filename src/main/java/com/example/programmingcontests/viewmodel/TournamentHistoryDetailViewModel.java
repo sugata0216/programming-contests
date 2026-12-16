@@ -20,4 +20,7 @@ public class TournamentHistoryDetailViewModel {
     private List<RankingViewModel> rankings;
     /** 出題した問題(出題順) */
     private List<TournamentQuestionViewModel> questions;
+    // TournamentHistoryDetailViewModel に追加（運営側では null のまま）
+    /** ログイン中の利用者自身の順位。エントリーしていない、または順位がなければ null */
+    private RankingViewModel myRanking;
 }
