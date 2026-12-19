@@ -52,6 +52,14 @@ public class SignupService {
         // 既存アカウントの有無で応答を変えないようにする。
         if (userAccountService.emailExists(normalizedEmail)) return;
 
+        String rawToken = issueToken(normalizedEmail);
+        String link = baseUrl + "/signup/complete?token=" + rawToken;
+        emailService.sendVerificationMail(normalizedEmail, link);
+    }
+
+    /** 認証用のトークンを作って保存し、メールのリンクに入れる元の文字列を返す。同じアドレスの古いトークンは消す */
+    @Transactional
+    public String issueToken(String normalizedEmail) {
         byte[] randomBytes = new byte[32];
         secureRandom.nextBytes(randomBytes);
         String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
@@ -62,9 +70,7 @@ public class SignupService {
         token.setExpiresAt(OffsetDateTime.now().plus(tokenTtlMinutes, ChronoUnit.MINUTES));
         token.setCreatedAt(OffsetDateTime.now());
         tokenRepository.insert(token);
-
-        String link = baseUrl + "/signup/complete?token=" + rawToken;
-        emailService.sendVerificationMail(normalizedEmail, link);
+        return rawToken;
     }
 
     private String normalizeAndValidateEmail(String email) {

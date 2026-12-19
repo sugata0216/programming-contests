@@ -10,10 +10,12 @@ import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.viewmodel.UserViewModel;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
@@ -111,5 +113,17 @@ public class UserService {
             case "ORGANIZER" -> "大会運営";
             default -> "利用者";
         };
+    }
+
+    /** 今年度分のメール認証が済んでいるか（is_active が true なら済み）。ログイン時の情報は古いので、DB から読み直す */
+    public boolean isMailVerified(LoginUserDetails loginUser) {
+        User user = userRepository.getUserByMail(loginUser.getMail());
+        return user != null && user.isActive();
+    }
+
+    /** 利用者のメール認証を、全員やり直しにする(年度の始まりに呼ぶ)。戻した人数を返す */
+    @Transactional
+    public int resetMailVerification() {
+        return userRepository.deactivateGeneralUsers();
     }
 }

@@ -20,4 +20,12 @@ public class TournamentNoticeTokenRepository {
     public VerificationTargetDto getVerificationTarget(String tokenHash) {
         return tournamentNoticeTokenMapper.getVerificationTarget(tokenHash);
     }
+
+    public void deleteToken(int userId, int tournamentId) {
+        tournamentNoticeTokenMapper.deleteToken(userId, tournamentId);
+    }
+
+    public boolean existsRecentToken(int userId, int tournamentId) {
+        return tournamentNoticeTokenMapper.existsRecentToken(userId, tournamentId);
+    }
 }
