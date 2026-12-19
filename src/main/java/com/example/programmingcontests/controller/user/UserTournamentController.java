@@ -2,6 +2,7 @@ package com.example.programmingcontests.controller.user;
 
 import com.example.programmingcontests.security.LoginUserDetails;
 import com.example.programmingcontests.service.TournamentEntryService;
+import com.example.programmingcontests.service.UserService;
 import com.example.programmingcontests.viewmodel.TournamentDetailViewModel;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -16,9 +17,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/programmingContests")
 public class UserTournamentController {
     private final TournamentEntryService tournamentEntryService;
+    private final UserService userService;
 
-    public UserTournamentController(TournamentEntryService tournamentEntryService) {
+    public UserTournamentController(TournamentEntryService tournamentEntryService, UserService userService) {
         this.tournamentEntryService = tournamentEntryService;
+        this.userService = userService;
     }
 
     @GetMapping("/{url}")
@@ -36,6 +39,10 @@ public class UserTournamentController {
     public String enter(@PathVariable String url,
                         @AuthenticationPrincipal LoginUserDetails loginUser,
                         RedirectAttributes redirectAttributes) {
+        // メール認証がまだ、または有効期間が切れている利用者は、認証画面へ移す
+        if (!userService.isMailVerified(loginUser)) {
+            return "redirect:/programmingContests/" + url + "/email-verification";
+        }
         if (tournamentEntryService.enterTournament(url, loginUser.getId())) {
             redirectAttributes.addFlashAttribute("successMessage", "大会にエントリーしました。");
         } else {

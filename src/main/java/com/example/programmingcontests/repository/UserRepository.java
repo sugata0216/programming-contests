@@ -45,4 +45,12 @@ public class UserRepository {
     public int insertUser(User user) {
         return userMapper.insertUser(user);
     }
+
+    public int markMailVerified(int id) {
+        return userMapper.markMailVerified(id);
+    }
+
+    public int deactivateGeneralUsers() {
+        return userMapper.deactivateGeneralUsers();
+    }
 }
