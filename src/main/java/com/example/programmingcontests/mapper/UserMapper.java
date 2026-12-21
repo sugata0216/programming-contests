@@ -37,4 +37,13 @@ public interface UserMapper {
             + "VALUES (#{mail}, #{name}, #{password}, #{admin}, #{organizer}, #{active}, #{authenticatedAt}, #{createdAt})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertUser(User user);
+
+    // メール認証が済んだことにする。認証日時を今にして、有効ユーザにする
+    @Update("UPDATE users SET authenticated_at = current_timestamp, is_active = true WHERE id = #{id}")
+    int markMailVerified(int id);
+
+    // 年度の始まりに、利用者(管理者・大会運営を除く)を未認証に戻す。戻した人数を返す
+    @Update("UPDATE users SET is_active = false"
+            + " WHERE is_admin = false AND is_organizer = false AND is_active = true")
+    int deactivateGeneralUsers();
 }
