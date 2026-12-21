@@ -12,11 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doThrow;
@@ -24,6 +27,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -75,6 +80,12 @@ class PasswordChangeControllerTest {
     }
 
     @Test
+    void 変更するとログアウトされることを変更画面に出す() throws Exception {
+        mockMvc.perform(get("/password/change").with(user(loginUser(false, false))))
+                .andExpect(content().string(containsString("パスワードを変更すると自動的にログアウトされます</p>")));
+    }
+
+    @Test
     void 成功と失敗の文言を画面に出す() throws Exception {
         mockMvc.perform(get("/password/change").with(user(loginUser(false, false)))
                         .flashAttr("successMessage", "成功の文言")
@@ -84,10 +95,15 @@ class PasswordChangeControllerTest {
     }
 
     @Test
-    void 変更すると同じ画面へ戻り成功の文言を渡す() throws Exception {
-        mockMvc.perform(postForm().with(csrf()))
-                .andExpect(redirectedUrl("/password/change"))
-                .andExpect(flash().attribute("successMessage", "パスワードを変更しました"));
+    void 変更するとログアウトしてログイン画面へ移り成功の文言を渡す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+
+        mockMvc.perform(postForm().session(session).with(csrf()))
+                .andExpect(redirectedUrl("/login"))
+                .andExpect(flash().attribute("successMessage",
+                        "パスワードを変更しました。新しいパスワードでログインしてください。"))
+                .andExpect(unauthenticated());
+        assertTrue(session.isInvalid());
 
         PasswordChangeForm expected = new PasswordChangeForm();
         expected.setCurrentPassword("password1");
@@ -97,14 +113,17 @@ class PasswordChangeControllerTest {
     }
 
     @Test
-    void 入力エラーなら同じ画面へ戻りエラーだけを渡す() throws Exception {
+    void 入力エラーならログインしたまま同じ画面へ戻りエラーだけを渡す() throws Exception {
+        MockHttpSession session = new MockHttpSession();
         doThrow(new InvalidPasswordChangeInputException("現在のパスワードが正しくありません。"))
                 .when(userService).changePassword(any(), any());
 
-        mockMvc.perform(postForm().with(csrf()))
+        mockMvc.perform(postForm().session(session).with(csrf()))
                 .andExpect(redirectedUrl("/password/change"))
                 .andExpect(flash().attribute("errorMessage", "現在のパスワードが正しくありません。"))
-                .andExpect(flash().attributeCount(1));
+                .andExpect(flash().attributeCount(1))
+                .andExpect(authenticated());
+        assertFalse(session.isInvalid());
     }
 
     @Test
