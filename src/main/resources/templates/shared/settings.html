@@ -1,153 +1,70 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout-user :: layout(~{::title}, ~{::link}, ~{::main}, null, 'settings')}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <link rel="stylesheet" href="/src/main/resources/static/css/user/settings.css">
-
+    <link rel="stylesheet" th:href="@{/css/user/settings.css}">
     <title>設定</title>
 </head>
 <body>
+<main>
 
-    <!-- ページタイトル -->
     <h1 class="page-title">設定</h1>
 
-    <!-- 設定一覧 -->
     <div class="setting-container">
 
         <!-- パスワード再設定 -->
         <div class="setting-item">
-
             <div class="setting-icon password-icon">
-                <img src="/src/main/resources/static/images/key.png" alt="パスワード再設定">
+                <img th:src="@{/images/key.png}" alt="パスワード再設定">
             </div>
-
             <div class="setting-info">
                 <h2>パスワード再設定</h2>
                 <p>パスワードの再設定を行う画面へ移動します。</p>
             </div>
-
             <div class="setting-button-area">
-                <button class="setting-button password-button" type="button">
-                    再設定
-                </button>
+                <form th:action="@{/password/change}" method="get">
+                    <button class="setting-button password-button" type="submit">再設定</button>
+                </form>
             </div>
-
         </div>
 
-        <!-- 区切り線 -->
         <div class="setting-divider"></div>
 
         <!-- ログアウト -->
         <div class="setting-item">
-
             <div class="setting-icon logout-icon">
-                <img src="/src/main/resources/static/images/logout.png" alt="ログアウト">
+                <img th:src="@{/images/logout.png}" alt="ログアウト">
             </div>
-
             <div class="setting-info">
                 <h2>ログアウト</h2>
                 <p>現在のアカウントからログアウトします。</p>
             </div>
-
             <div class="setting-button-area">
-                <button class="setting-button logout-button"
-                        id="openLogoutModal"
-                        type="button">
+                <button class="setting-button logout-button" id="openLogoutModal" type="button">
                     ログアウト
                 </button>
             </div>
-
         </div>
 
     </div>
 
-
-    <!-- ==========================
-         ログアウト確認ポップアップ
-    ========================== -->
-
+    <!-- ログアウト確認ポップアップ -->
     <div class="modal-overlay" id="logoutModal">
-
-        <div class="logout-modal">
-
-            <!-- タイトル -->
-            <h2 class="modal-title">ログアウト</h2>
-
-            <!-- 確認メッセージ -->
+        <div class="logout-modal" role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
+            <h2 class="modal-title" id="logoutTitle">ログアウト</h2>
             <p class="modal-message">ログアウトしますか？</p>
 
-            <!-- ボタン -->
-            <div class="modal-buttons">
-
-                <button class="modal-back-button"
-                        id="closeLogoutModal"
-                        type="button">
-                    戻る
-                </button>
-
-                <button class="modal-logout-button"
-                        id="confirmLogout"
-                        type="button">
-                    ログアウト
-                </button>
-
-            </div>
-
+            <!-- form に modal-buttons を付けて、元のボタンの並びを変えない -->
+            <form class="modal-buttons" th:action="@{/logout}" method="post">
+                <button class="modal-back-button" id="closeLogoutModal" type="button">戻る</button>
+                <button class="modal-logout-button" type="submit">ログアウト</button>
+            </form>
         </div>
-
     </div>
 
-
-    <!-- ==========================
-         JavaScript
-    ========================== -->
-
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-
-            const modal = document.getElementById("logoutModal");
-            const openButton = document.getElementById("openLogoutModal");
-            const closeButton = document.getElementById("closeLogoutModal");
-            const confirmButton = document.getElementById("confirmLogout");
-
-            // ポップアップを開く
-            openButton.addEventListener("click", function () {
-                modal.classList.add("active");
-            });
-
-            // ポップアップを閉じる
-            function closeModal() {
-                modal.classList.remove("active");
-            }
-
-            closeButton.addEventListener("click", closeModal);
-
-            // 背景部分をクリックしても閉じる
-            modal.addEventListener("click", function (event) {
-                if (event.target === modal) {
-                    closeModal();
-                }
-            });
-
-            // Escキーで閉じる
-            document.addEventListener("keydown", function (event) {
-                if (event.key === "Escape") {
-                    closeModal();
-                }
-            });
-
-            // ログアウト確定
-            confirmButton.addEventListener("click", function () {
-
-                // ここに実際のログアウト処理を接続する
-                // 例：ログアウト用URLへのフォーム送信など
-
-            });
-
-        });
-    </script>
-
+    <script th:src="@{/js/user/settings.js}"></script>
+</main>
 </body>
 </html>
