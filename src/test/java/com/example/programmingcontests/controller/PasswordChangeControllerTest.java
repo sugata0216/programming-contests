@@ -80,6 +80,12 @@ class PasswordChangeControllerTest {
     }
 
     @Test
+    void 変更するとログアウトされることを変更画面に出す() throws Exception {
+        mockMvc.perform(get("/password/change").with(user(loginUser(false, false))))
+                .andExpect(content().string(containsString("パスワードを変更すると自動的にログアウトされます</p>")));
+    }
+
+    @Test
     void 成功と失敗の文言を画面に出す() throws Exception {
         mockMvc.perform(get("/password/change").with(user(loginUser(false, false)))
                         .flashAttr("successMessage", "成功の文言")
