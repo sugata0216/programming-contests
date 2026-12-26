@@ -1,13 +1,16 @@
 <!DOCTYPE html>
-<html lang="ja" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout-user :: layout(~{::title}, ~{::link}, ~{::main}, null, 'settings')}">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" th:href="@{/css/fragments/header-user.css}">
+    <link rel="stylesheet" th:href="@{/css/fragments/layout-user.css}">
     <link rel="stylesheet" th:href="@{/css/user/settings.css}">
     <title>設定</title>
 </head>
 <body>
+<aside th:replace="~{fragments/header-user :: header('settings')}"></aside>
+<div class="layout-user__main">
 <main>
 
     <h1 class="page-title">設定</h1>
@@ -64,7 +67,9 @@
         </div>
     </div>
 
-    <script th:src="@{/js/user/settings.js}"></script>
+
 </main>
+</div>
+<script th:src="@{/js/user/settings.js}"></script>
 </body>
 </html>

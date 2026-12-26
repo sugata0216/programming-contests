@@ -21,6 +21,6 @@ public class SettingsController {
     @GetMapping
     public String settings(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
-        return "user/settings"; // templates/user/settings.html
+        return "shared/settings";
     }
 }
