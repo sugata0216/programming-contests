@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +24,9 @@ public class PasswordChangeController {
     }
 
     @GetMapping
-    public String form() {
+    public String form(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        // 利用者は設定画面へ、大会運営・管理者は運営メニューへ戻る
+        model.addAttribute("backUrl", loginUser.getRole().equals("USER") ? "/settings" : "/admin/menu");
         return "shared/password-change";
     }
 
