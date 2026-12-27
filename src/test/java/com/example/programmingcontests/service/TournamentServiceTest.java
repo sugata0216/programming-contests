@@ -78,7 +78,8 @@ class TournamentServiceTest {
         urlTokenGenerator = mock(UrlTokenGenerator.class);
         tournamentNoticeMailSender = mock(TournamentNoticeMailSender.class);
         tournamentService = new TournamentService(tournamentRepository, questionRepository, difficultyRepository,
-                userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender);
+                userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
+                "https://contests.example.com");
         when(questionRepository.getApprovedQuestions()).thenReturn(List.of(
                 question(3, "二分探索", 1), question(5, "最短経路", 2)));
         when(difficultyRepository.getAllDifficulties()).thenReturn(List.of(
@@ -143,6 +144,11 @@ class TournamentServiceTest {
     }
 
     @Test
+    void 大会のURLの前半はアプリのURLから作る() {
+        assertEquals("https://contests.example.com/programmingContests/", tournamentService.getEntryUrlPrefix());
+    }
+
+    @Test
     void 正しい入力なら下書きとして登録する() {
         tournamentService.createTournament(validForm());
 
@@ -158,7 +164,8 @@ class TournamentServiceTest {
         for (String url : new String[]{null, "   "}) {
             TournamentRepository repo = mock(TournamentRepository.class);
             TournamentService service = new TournamentService(repo, questionRepository, difficultyRepository,
-                    userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender);
+                    userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
+                "https://contests.example.com");
             TournamentForm form = validForm();
             form.setUrl(url);
 

@@ -21,6 +21,7 @@ import com.example.programmingcontests.util.TournamentNoticeMailSender;
 import com.example.programmingcontests.util.UrlTokenGenerator;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class TournamentService {
     private final TournamentNoticeTokenRepository tournamentNoticeTokenRepository;
     private final UrlTokenGenerator urlTokenGenerator;
     private final TournamentNoticeMailSender tournamentNoticeMailSender;
+    private final String baseUrl;
 
     public TournamentService(TournamentRepository tournamentRepository,
                              QuestionRepository questionRepository,
@@ -68,7 +70,8 @@ public class TournamentService {
                              UserRepository userRepository,
                              TournamentNoticeTokenRepository tournamentNoticeTokenRepository,
                              UrlTokenGenerator urlTokenGenerator,
-                             TournamentNoticeMailSender tournamentNoticeMailSender) {
+                             TournamentNoticeMailSender tournamentNoticeMailSender,
+                             @Value("${app.base-url}") String baseUrl) {
         this.tournamentRepository = tournamentRepository;
         this.questionRepository = questionRepository;
         this.difficultyRepository = difficultyRepository;
@@ -76,6 +79,12 @@ public class TournamentService {
         this.tournamentNoticeTokenRepository = tournamentNoticeTokenRepository;
         this.urlTokenGenerator = urlTokenGenerator;
         this.tournamentNoticeMailSender = tournamentNoticeMailSender;
+        this.baseUrl = baseUrl;
+    }
+
+    // 利用者が大会詳細を開く URL の、大会ごとの部分(tournaments.url)より前。例: http://localhost:8080/programmingContests/
+    public String getEntryUrlPrefix() {
+        return baseUrl + "/programmingContests/";
     }
 
     // 大会作成画面の、出題する問題のプルダウンの選択肢。承認済みで削除されていない問題を id 順に返す

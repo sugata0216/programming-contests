@@ -211,6 +211,51 @@ class AdminTournamentControllerTest {
                 .andExpect(model().attribute("tournamentForm", form));
     }
 
+    @Test
+    void 作成画面は空の入力欄を出し作成のURLへ送る() throws Exception {
+        when(tournamentService.getEntryUrlPrefix()).thenReturn("https://contests.example.com/programmingContests/");
+
+        mockMvc.perform(get("/admin/tournaments/new").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("action=\"/admin/tournaments\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("新規作成")))
+                .andExpect(content().string(containsString("下書きを保存する")))
+                .andExpect(content().string(containsString("https://contests.example.com/programmingContests/")))
+                .andExpect(content().string(not(containsString("暴品華章"))));
+    }
+
+    @Test
+    void 編集画面は入力値と選んだ問題とエラーを出し更新のURLへ送る() throws Exception {
+        TournamentForm form = filledForm();
+        form.setName("春の大会\"<b>");
+        form.setDescription("\n1行空けた概要</textarea>");
+        form.setQuestionIds(List.of("5", "3"));
+        QuestionViewModel option = new QuestionViewModel();
+        option.setId(3);
+        option.setLabel("二分探索 (やさしい)");
+        when(tournamentService.getEditForm(7)).thenReturn(form);
+        when(tournamentService.getQuestionOptions()).thenReturn(List.of(option));
+
+        String html = mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true)))
+                        .flashAttr("errorMessage", "大会名を入力してください"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString().replace("\r\n", "\n");
+
+        assertTrue(html.contains("action=\"/admin/tournaments/7\""));
+        assertTrue(html.contains("更新する"));
+        assertTrue(html.contains("大会名を入力してください"));
+        assertTrue(html.contains("value=\"春の大会&quot;&lt;b&gt;\""));
+        // textarea の直後の改行はブラウザが捨てるので、1つ多く出す
+        assertTrue(html.contains(">\n\n1行空けた概要&lt;/textarea&gt;</textarea>"));
+        assertTrue(html.contains("value=\"2099-04-01T10:00\""));
+        assertTrue(html.contains("value=\"120\""));
+        assertTrue(html.contains("value=\"spring-2099\""));
+        assertTrue(html.contains("value=\"30\""));
+        assertTrue(html.contains("<li data-id=\"3\">二分探索 (やさしい)</li>"));
+        assertTrue(html.indexOf("<li>5</li>") < html.indexOf("<li>3</li>"));
+        assertTrue(html.contains("<li>5</li>"));
+    }
+
     private List<String> postedQuestionIds() {
         ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
         verify(tournamentService).createTournament(captor.capture());

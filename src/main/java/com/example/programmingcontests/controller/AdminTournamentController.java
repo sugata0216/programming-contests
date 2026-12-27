@@ -49,6 +49,7 @@ public class AdminTournamentController {
             model.addAttribute("tournamentForm", new TournamentForm());
         }
         model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
+        model.addAttribute("entryUrlPrefix", tournamentService.getEntryUrlPrefix());
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-form";
     }
@@ -71,6 +72,7 @@ public class AdminTournamentController {
         }
         model.addAttribute("tournamentId", id);
         model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
+        model.addAttribute("entryUrlPrefix", tournamentService.getEntryUrlPrefix());
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-form";
     }

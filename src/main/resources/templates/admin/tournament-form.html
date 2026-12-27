@@ -12,12 +12,17 @@
 <div class="page-container">
 
     <!-- 戻る・タイトル -->
-    <a href="#" class="back-link">← 大会一覧へ戻る</a>
+    <a href="tournament-list.html" th:href="@{/admin/tournaments}" class="back-link">← 大会一覧へ戻る</a>
 
     <div class="title-area">
         <h1>大会登録・編集</h1>
-        <span class="status-badge">新規作成</span>
+        <span class="status-badge" th:text="${tournamentId == null} ? '新規作成' : '下書き'">新規作成</span>
     </div>
+
+    <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
+    <form id="tournamentForm" method="post" action="#" th:object="${tournamentForm}"
+          th:action="${tournamentId == null} ? @{/admin/tournaments} : @{/admin/tournaments/{id}(id=${tournamentId})}">
 
     <!-- ==========================
          大会情報
@@ -28,31 +33,32 @@
 
         <!-- 大会名 -->
         <div class="form-group">
-            <label>大会名 <span class="required">必須</span></label>
-            <input type="text" class="text-input"
-                   value="2023年 暴品華章！プログラミング大会">
+            <label for="name">大会名 <span class="required">必須</span></label>
+            <input type="text" class="text-input" id="name" name="name" th:value="*{name}">
         </div>
 
         <!-- 開催日時・開始時刻・制限時間 -->
+        <!--/* 開催日と開始時刻は、送信するときに tournament-form.js が合わせて date に入れる(例: 2099-04-01T10:00) */-->
+        <input type="hidden" id="startAt" name="date" th:value="*{date}">
         <div class="form-grid">
 
             <div class="form-group">
-                <label>開催日 <span class="required">必須</span></label>
+                <label for="eventDate">開催日 <span class="required">必須</span></label>
 
                 <div class="date-field">
-                    <input type="date" class="text-input" id="eventDate" value="2023-12-18">
+                    <input type="date" class="text-input" id="eventDate">
                 </div>
             </div>
 
             <div class="form-group">
-                <label>開始時刻 <span class="required">必須</span></label>
-                <input type="time" class="text-input" value="11:30">
+                <label for="startTime">開始時刻 <span class="required">必須</span></label>
+                <input type="time" class="text-input" id="startTime">
             </div>
 
             <div class="form-group">
-                <label>制限時間 <span class="required">必須</span></label>
+                <label for="timeLimit">制限時間 <span class="required">必須</span></label>
                 <div class="time-input">
-                    <input type="number" class="text-input" value="60" min="1">
+                    <input type="number" class="text-input" id="timeLimit" name="timeLimit" th:value="*{timeLimit}" min="1">
                     <span>分</span>
                 </div>
             </div>
@@ -61,14 +67,15 @@
 
         <!-- 概要 -->
         <div class="form-group">
-            <label>概要 <span class="required">必須</span></label>
-            <textarea class="text-input overview-input">学内で開催される第4回のプログラミング大会です。
-2コマ目の時間を使って行います。</textarea>
+            <label for="description">概要 <span class="required">必須</span></label>
+            <!--/* textarea の直後の改行はブラウザが捨てるので、値の前に改行を1つ置く */-->
+            <textarea class="text-input overview-input" id="description" name="description">
+[[*{description}]]</textarea>
         </div>
 
         <!-- 大会URL -->
         <div class="form-group">
-            <label>大会のURL <span class="optional">任意</span></label>
+            <label for="url">大会のURL <span class="optional">任意</span></label>
 
             <div class="url-input-area">
                 <span class="url-icon">
@@ -78,12 +85,12 @@
                         <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>
                     </svg>
                 </span>
-                <span class="url-domain">https://morijyobi.ac.jp/programmingContests/</span>
-                <input type="text" value="2026-01-19-Spring" class="url-input">
+                <span class="url-domain" th:text="${entryUrlPrefix}">https://example.com/programmingContests/</span>
+                <input type="text" id="url" name="url" th:value="*{url}" class="url-input">
             </div>
 
             <p class="help-text">
-                参加者が大会にエントリーするときに使うURLです。「https://morijyobi/programmingContests/」はあらかじめ入っているので、そのあとの部分（例：2026-01-19-Spring）だけを入力してください。公開すると、通知メールと大会詳細画面に表示されます。
+                参加者が大会にエントリーするときに使うURLです。後半の部分（例：2026-01-19-Spring）だけを、英数字・ハイフン・アンダースコアの36文字以内で入力してください。空欄にすると自動で決まります。
             </p>
         </div>
 
@@ -97,118 +104,20 @@
 
         <div class="section-heading">
             <h2 class="section-title">
-                出題問題 <span class="required">必須</span>
+                出題問題
             </h2>
-            <span class="section-note">承認済みの問題から選べます</span>
+            <span class="section-note">承認済みの問題から選べます。公開するには1問以上必要です</span>
         </div>
 
-        <div id="problemList" class="problem-list">
+        <!--/* 行は tournament-form.js が作る。1行につき questionIds を1つ、上からの順に送る */-->
+        <div id="problemList" class="problem-list"></div>
 
-            <!-- 問題1 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問1</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="even">
-                        <span class="selected-text">偶数の合計値の計算（初級）</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-            <!-- 問題2 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問2</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="fizzbuzz">
-                        <span class="selected-text">FizzBuzz（初級）</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-            <!-- 問題3 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問3</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="prime">
-                        <span class="selected-text">素数判定（中級）</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-            <!-- 問題4 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問4</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="gcd">
-                        <span class="selected-text">最大公約数（中級）</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-            <!-- 問題5 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問5</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="fibonacci">
-                        <span class="selected-text">フィボナッチ数列（上級）</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-            <!-- 問題6：未選択 -->
-            <div class="problem-row" draggable="true">
-                <span class="question-number">問6</span>
-
-                <div class="custom-select">
-                    <button type="button" class="select-button"
-                            data-value="">
-                        <span class="selected-text">問題を選択してください</span>
-                        <span class="select-arrow">⌄</span>
-                    </button>
-                    <div class="select-options"></div>
-                </div>
-
-                <button type="button" class="drag-button" title="並べ替え">☰</button>
-                <button type="button" class="remove-button" title="削除">×</button>
-            </div>
-
-        </div>
-
-        <input type="hidden" id="orderedProblemIds" name="questionIds">
+        <ul id="questionOptions" hidden>
+            <li th:each="option : ${questionOptions}" th:data-id="${option.id}" th:text="${option.label}">偶数の合計値の計算 (初級)</li>
+        </ul>
+        <ul id="selectedQuestionIds" hidden>
+            <li th:each="questionId : *{questionIds}" th:text="${questionId}">1</li>
+        </ul>
 
         <button type="button" id="addProblemButton" class="add-button">
             ＋ 問題を追加
@@ -230,16 +139,18 @@
         <div class="scoreboard-setting">
 
             <label class="switch">
-                <input type="checkbox" id="scoreboardToggle" checked>
+                <input type="checkbox" id="scoreboardToggle"
+                       aria-label="スコアボードの更新を止める" th:checked="*{!#strings.isEmpty(stopRemainingTime)}">
                 <span class="slider"></span>
             </label>
 
-            <span class="toggle-label">更新を止める（ON）</span>
+            <span class="toggle-label" id="toggleLabel">更新を止める（ON）</span>
 
             <span>終了の</span>
 
             <input type="number" class="freeze-input"
-                   id="freezeMinutes" value="10" min="1">
+                   id="freezeMinutes" name="stopRemainingTime" aria-label="終了の何分前に止めるか"
+                   th:value="*{stopRemainingTime}" min="1" required>
 
             <span>分前に止める</span>
 
@@ -247,20 +158,21 @@
 
         <p class="help-text">
             止めたあとは、終了までスコアボードの順位が動きません。
-            （終了の5分前から12:25）
+            <span id="freezeTime"></span>
         </p>
 
     </section>
 
     <!-- 登録ボタン -->
     <div class="form-submit-area">
-        <button type="submit" class="register-button">
-            登録する
-        </button>
-</div>
+        <button type="submit" class="register-button" id="submitButton"
+                th:text="${tournamentId == null} ? '下書きを保存する' : '更新する'">下書きを保存する</button>
+    </div>
+
+    </form>
 
 </div>
 
-<script type="text/javascript" src="/src/main/resources/static/js/admin/tournament-form.js"></script>
+<script th:src="@{/js/admin/tournament-form.js}" src="../../static/js/admin/tournament-form.js"></script>
 </body>
 </html>
