@@ -359,7 +359,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // ==========================
 
     document.querySelectorAll("#selectedQuestionIds li").forEach(item => {
-        problemList.appendChild(createProblemRow(item.textContent));
+        problemList.appendChild(createProblemRow(item.textContent.trim()));
     });
 
     updateQuestionNumbers();
