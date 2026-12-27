@@ -1010,3 +1010,120 @@ FROM (VALUES
          JOIN tournaments t ON t.url = v.url
          JOIN users u ON u.mail = v.mail
     ON CONFLICT (tournament_id, user_id) DO NOTHING;
+
+INSERT INTO tournaments (name, date, description, time_limit, stop_remaining_time, status, url, is_published)
+VALUES
+    ('長時間耐久大会', '2026-12-20 18:00:00+09', '開催中の大会のサンプルです。', 86400, 300, 'ongoing', 'a0000000-0000-4000-8000-100000000009', true)
+    ON CONFLICT (url) DO NOTHING;
+
+-- ============================================================
+-- 長時間耐久大会（a0000000-0000-4000-8000-100000000009）に紐づくサンプルデータ
+-- 先に tournaments の INSERT を流してから、data_additional.sql の後ろに貼り付ける
+-- （利用者・問題・模範解答を参照するため）
+-- opened / submitted は大会開始（2026-12-20 18:00）からの経過分。最大でも 600 分（12/21 4:00）
+-- ============================================================
+
+-- 出題問題
+INSERT INTO question_list (tournament_id, question_id, question_order)
+SELECT t.id, q.id, v.question_order
+FROM (VALUES
+          ('a0000000-0000-4000-8000-100000000009', '最大値',           1),
+          ('a0000000-0000-4000-8000-100000000009', '回文判定',         2),
+          ('a0000000-0000-4000-8000-100000000009', '最大公約数',       3),
+          ('a0000000-0000-4000-8000-100000000009', '約数の個数',       4),
+          ('a0000000-0000-4000-8000-100000000009', 'ナップサック問題', 5),
+          ('a0000000-0000-4000-8000-100000000009', 'Nクイーン',        6)
+     ) AS v(url, question_name, question_order)
+         JOIN tournaments t ON t.url = v.url
+         JOIN questions q ON q.name = v.question_name
+    ON CONFLICT DO NOTHING;
+
+-- エントリー
+INSERT INTO entry_users (user_id, tournament_id)
+SELECT u.id, t.id
+FROM (VALUES
+          ('a0000000-0000-4000-8000-100000000009', 'user1@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user2@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user4@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user5@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user6@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user7@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user8@morijyobi.ac.jp'),
+          ('a0000000-0000-4000-8000-100000000009', 'user9@morijyobi.ac.jp')
+     ) AS v(url, mail)
+         JOIN tournaments t ON t.url = v.url
+         JOIN users u ON u.mail = v.mail
+    ON CONFLICT (user_id, tournament_id) DO NOTHING;
+
+-- 閲覧・提出
+-- answer が NULL で言語を指定した行は、その言語の模範解答を提出した扱いにする
+-- submitted が NULL の行は未提出
+INSERT INTO users_questions (user_id, question_id, tournament_id, answer, language_id, score, opened_at, submitted_at)
+SELECT u.id, q.id, t.id,
+       COALESCE(v.answer, (SELECT m.answer FROM model_answers m WHERE m.question_id = q.id AND m.language_id = l.id)),
+       l.id, v.score,
+       t.date + v.opened * interval '1 minute',
+    t.date + v.submitted * interval '1 minute'
+FROM (VALUES
+    ('user1@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,   5,  12),
+    ('user1@morijyobi.ac.jp', '回文判定',         'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  15,  30),
+    ('user1@morijyobi.ac.jp', '最大公約数',       'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  35,  60),
+    ('user1@morijyobi.ac.jp', '約数の個数',       'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  65, 120),
+    ('user1@morijyobi.ac.jp', 'ナップサック問題', 'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100, 130, 250),
+    ('user1@morijyobi.ac.jp', 'Nクイーン',        'a0000000-0000-4000-8000-100000000009', NULL, NULL,       0, 260, NULL),
+    ('user2@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  10,  20),
+    ('user2@morijyobi.ac.jp', '回文判定',         'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  25,  45),
+    ('user2@morijyobi.ac.jp', '最大公約数',       'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  50,  90),
+    ('user2@morijyobi.ac.jp', '約数の個数',       'a0000000-0000-4000-8000-100000000009',
+    E'n = int(input())\ncount = 0\nfor i in range(1, n):\n    if n % i == 0:\n        count += 1\nprint(count)', 'Python', 50, 95, 180),
+    ('user4@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  30,  40),
+    ('user4@morijyobi.ac.jp', '回文判定',         'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  45,  70),
+    ('user4@morijyobi.ac.jp', '最大公約数',       'a0000000-0000-4000-8000-100000000009',
+    E'a, b = map(int, input().split())\nprint(min(a, b))', 'Python', 0, 75, 140),
+    ('user5@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100,  60,  80),
+    ('user5@morijyobi.ac.jp', '回文判定',         'a0000000-0000-4000-8000-100000000009',
+    E's = input().strip()\nprint(s)', 'Python', 0, 85, 100),
+    ('user6@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, 'Python', 100, 120, 140),
+    ('user6@morijyobi.ac.jp', '回文判定',         'a0000000-0000-4000-8000-100000000009', NULL, NULL,       0, 145, NULL),
+    ('user7@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009',
+    E'n = int(input())\na = list(map(int, input().split()))\nprint(a[0])', 'Python', 50, 200, 230),
+    ('user8@morijyobi.ac.jp', '最大値',           'a0000000-0000-4000-8000-100000000009', NULL, NULL,       0, 300, NULL)
+    ) AS v(mail, question_name, url, answer, language_name, score, opened, submitted)
+    JOIN users u ON u.mail = v.mail
+    JOIN questions q ON q.name = v.question_name
+    JOIN tournaments t ON t.url = v.url
+    LEFT JOIN languages l ON l.name = v.language_name
+    ON CONFLICT (user_id, question_id, tournament_id) DO NOTHING;
+
+-- テストケースごとの採点結果
+-- score に応じて、先頭から順にテストケースを正解（status_id 3）にし、残りを不正解（status_id 4）にする
+INSERT INTO submission_results (users_question_id, testcase_id, judge0_token, status_id, stdout, judged_at)
+SELECT uq.id, tc.id, gen_random_uuid()::text,
+    CASE WHEN tc.display_order * 100 <= uq.score * cnt.total THEN 3 ELSE 4 END,
+       CASE WHEN tc.display_order * 100 <= uq.score * cnt.total THEN tc.expected_output ELSE E'0\n' END,
+       uq.submitted_at + interval '3 seconds'
+FROM users_questions uq
+    JOIN tournaments t ON t.id = uq.tournament_id
+    JOIN testcases tc ON tc.question_id = uq.question_id
+    JOIN (SELECT question_id, count(*) AS total FROM testcases GROUP BY question_id) cnt
+    ON cnt.question_id = uq.question_id
+WHERE t.url = 'a0000000-0000-4000-8000-100000000009'
+  AND uq.submitted_at IS NOT NULL
+ON CONFLICT (users_question_id, testcase_id) DO NOTHING;
+
+-- 順位（開催中なので結果は非公開）。number_of_questions は満点の問題数
+INSERT INTO rankings (tournament_id, user_id, score, number_of_questions, is_published)
+SELECT t.id, u.id, v.score, v.number_of_questions, v.is_published
+FROM (VALUES
+          ('a0000000-0000-4000-8000-100000000009', 'user1@morijyobi.ac.jp', 500, 5, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user2@morijyobi.ac.jp', 350, 3, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user4@morijyobi.ac.jp', 200, 2, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user5@morijyobi.ac.jp', 100, 1, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user6@morijyobi.ac.jp', 100, 1, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user7@morijyobi.ac.jp',  50, 0, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user8@morijyobi.ac.jp',   0, 0, false),
+          ('a0000000-0000-4000-8000-100000000009', 'user9@morijyobi.ac.jp',   0, 0, false)
+     ) AS v(url, mail, score, number_of_questions, is_published)
+         JOIN tournaments t ON t.url = v.url
+         JOIN users u ON u.mail = v.mail
+    ON CONFLICT (tournament_id, user_id) DO NOTHING;
