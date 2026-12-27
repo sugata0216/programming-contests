@@ -210,6 +210,22 @@ class QuestionMapperTest {
     }
 
     @Test
+    void 一覧の承認済みと仮保存には作成者と開催中か終了した大会で出題したかが入る() {
+        addToTournament("approved", "before", false);
+        addToTournament("approved-other", "ongoing", false);
+        addToTournament("approved-draft", "after", true);
+        addToTournament("draft-other", "after", false);
+
+        List<QuestionListItemDto> approved = questionMapper.getApprovedListItems("", null);
+        List<QuestionListItemDto> drafts = questionMapper.getDraftListItems(null);
+
+        assertEquals(List.of(ownerId, otherId, ownerId), approved.stream().map(QuestionListItemDto::getCreatedUserId).toList());
+        assertEquals(List.of(false, true, true), approved.stream().map(QuestionListItemDto::isInStartedTournament).toList());
+        assertEquals(List.of(ownerId, otherId), drafts.stream().map(QuestionListItemDto::getCreatedUserId).toList());
+        assertEquals(List.of(false, true), drafts.stream().map(QuestionListItemDto::isInStartedTournament).toList());
+    }
+
+    @Test
     void 一覧の承認済みを問題名の一部と難易度で絞り込む() {
         int hardId = jdbcTemplate.queryForObject(
                 "INSERT INTO difficulty (name, estimated_duration) VALUES ('hard', 60) RETURNING id", Integer.class);

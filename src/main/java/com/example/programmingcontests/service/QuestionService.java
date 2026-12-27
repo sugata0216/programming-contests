@@ -100,15 +100,16 @@ public class QuestionService {
     }
 
     // 承認済みの問題は、大会運営も管理者もすべて見られる。keyword（問題名の一部）と difficulty は、なければ絞り込まない
-    public List<QuestionListItemViewModel> getApprovedQuestions(String keyword, Integer difficulty) {
+    public List<QuestionListItemViewModel> getApprovedQuestions(String keyword, Integer difficulty,
+                                                                LoginUserDetails loginUser) {
         return questionRepository.getApprovedListItems(keyword == null ? "" : keyword.strip(), difficulty).stream()
-                .map(this::toListItemViewModel).toList();
+                .map(item -> toEditableItemViewModel(item, true, loginUser)).toList();
     }
 
     // 仮保存の問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる
     public List<QuestionListItemViewModel> getDraftQuestions(LoginUserDetails loginUser) {
         return questionRepository.getDraftListItems(isAdmin(loginUser) ? null : loginUser.getId()).stream()
-                .map(this::toListItemViewModel).toList();
+                .map(item -> toEditableItemViewModel(item, false, loginUser)).toList();
     }
 
     // リクエスト済みの問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる。
@@ -181,6 +182,13 @@ public class QuestionService {
         return decision == null ? "判定待ち" : decision;
     }
 
+    private QuestionListItemViewModel toEditableItemViewModel(QuestionListItemDto item, boolean approved,
+                                                              LoginUserDetails loginUser) {
+        QuestionListItemViewModel viewModel = toListItemViewModel(item);
+        viewModel.setEditable(hasEditRole(approved, item.getCreatedUserId(), loginUser) && !item.isInStartedTournament());
+        return viewModel;
+    }
+
     private QuestionListItemViewModel toListItemViewModel(QuestionListItemDto item) {
         QuestionListItemViewModel viewModel = new QuestionListItemViewModel();
         viewModel.setId(item.getId());
@@ -226,6 +234,8 @@ public class QuestionService {
         viewModel.setRequestHistory(history.stream()
                 .map(h -> toHistoryViewModel(h, admin)).toList());
         setStatus(viewModel, question, latest, admin);
+        viewModel.setEditable(hasEditRole(question.isApproved(), question.getCreatedUserId(), loginUser)
+                && !questionRepository.isQuestionInStartedTournament(id));
         if (admin && latest != null && latest.getReviewedAt() == null) {
             viewModel.setReviewRequestId(latest.getRequestId());
             viewModel.setReviewDecisionLabel(decisionLabel(latest.getQuestionStatus()));
@@ -432,15 +442,17 @@ public class QuestionService {
         if (question == null || question.isDeleted()) {
             throw new QuestionNotFoundException("問題が見つかりません");
         }
-        boolean allowed = question.isApproved()
-                ? isAdmin(loginUser)
-                : question.getCreatedUserId() == loginUser.getId();
-        if (!allowed) {
+        if (!hasEditRole(question.isApproved(), question.getCreatedUserId(), loginUser)) {
             throw new QuestionEditNotAllowedException("この問題を編集する権限がありません");
         }
         if (questionRepository.isQuestionInStartedTournament(question.getId())) {
             throw new QuestionEditNotAllowedException("開催中または終了した大会で出題した問題は編集できません");
         }
+    }
+
+    // 承認済みは管理者だけ、未承認は作成者だけが編集できる
+    private boolean hasEditRole(boolean approved, int createdUserId, LoginUserDetails loginUser) {
+        return approved ? isAdmin(loginUser) : createdUserId == loginUser.getId();
     }
 
     private boolean isAdmin(LoginUserDetails loginUser) {

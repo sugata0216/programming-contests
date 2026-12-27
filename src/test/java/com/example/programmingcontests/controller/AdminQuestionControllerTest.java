@@ -179,7 +179,7 @@ class AdminQuestionControllerTest {
         List<QuestionListItemViewModel> approved = List.of(question("approved"));
         List<QuestionListItemViewModel> drafts = List.of(question("draft"));
         List<RequestedQuestionGroupViewModel> requested = List.of(group(null, 0, question("requested")));
-        when(questionService.getApprovedQuestions(any(), any())).thenReturn(approved);
+        when(questionService.getApprovedQuestions(any(), any(), any())).thenReturn(approved);
         when(questionService.getDraftQuestions(any())).thenReturn(drafts);
         when(questionService.getRequestedQuestionGroups(any())).thenReturn(requested);
 
@@ -198,7 +198,7 @@ class AdminQuestionControllerTest {
 
     @Test
     void 管理者で開くと管理者のログイン情報がserviceに渡る() throws Exception {
-        when(questionService.getApprovedQuestions(any(), any())).thenReturn(List.of());
+        when(questionService.getApprovedQuestions(any(), any(), any())).thenReturn(List.of());
         when(questionService.getDraftQuestions(any())).thenReturn(List.of());
         when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of());
 
@@ -218,7 +218,7 @@ class AdminQuestionControllerTest {
         QuestionListItemViewModel requested = question("requested");
         requested.setStatusLabel("拒否");
         requested.setReviewReason("直してください");
-        when(questionService.getApprovedQuestions("問題", 2)).thenReturn(List.of(approved));
+        when(questionService.getApprovedQuestions(eq("問題"), eq(2), any())).thenReturn(List.of(approved));
         when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of(group(null, 0, requested)));
         Difficulty difficulty = new Difficulty();
         difficulty.setId(2);
@@ -243,12 +243,39 @@ class AdminQuestionControllerTest {
     }
 
     @Test
+    void 一覧と問題詳細は編集できる問題にだけ編集のリンクを出す() throws Exception {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        QuestionListItemViewModel editable = question("approved");
+        editable.setEditable(true);
+        QuestionListItemViewModel draft = question("draft");
+        draft.setId(8);
+        draft.setEditable(true);
+        QuestionListItemViewModel locked = question("locked");
+        locked.setId(9);
+        when(questionService.getApprovedQuestions(any(), any(), any())).thenReturn(List.of(editable, locked));
+        when(questionService.getDraftQuestions(any())).thenReturn(List.of(draft));
+
+        String html = mockMvc.perform(get("/admin/questions").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(html.contains("href=\"/admin/questions/7/edit\""));
+        assertTrue(html.contains("href=\"/admin/questions/8/edit\""));
+        assertFalse(html.contains("href=\"/admin/questions/9/edit\""));
+
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setId(3);
+        assertFalse(detailHtml(detail).contains("/admin/questions/3/edit"));
+        detail.setEditable(true);
+        assertTrue(detailHtml(detail).contains("href=\"/admin/questions/3/edit\""));
+    }
+
+    @Test
     void 一覧の難易度が空なら絞り込まない() throws Exception {
         mockMvc.perform(get("/admin/questions").param("keyword", "").param("difficulty", "")
                         .with(user(loginUser(1, true, false))))
                 .andExpect(status().isOk());
 
-        verify(questionService).getApprovedQuestions("", null);
+        verify(questionService).getApprovedQuestions(eq(""), eq(null), any());
     }
 
     @Test

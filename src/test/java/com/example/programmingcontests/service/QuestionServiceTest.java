@@ -132,7 +132,7 @@ class QuestionServiceTest {
         item.setStatementSummary("問題文");
         when(questionRepository.getApprovedListItems("問題", 2)).thenReturn(List.of(item));
 
-        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(" 問題 ", 2);
+        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(" 問題 ", 2, organizer());
 
         assertEquals(1, items.size());
         assertEquals(3, items.get(0).getId());
@@ -143,9 +143,54 @@ class QuestionServiceTest {
 
     @Test
     void 検索の条件がなければ承認済みを絞り込まない() {
-        questionService.getApprovedQuestions(null, null);
+        questionService.getApprovedQuestions(null, null, admin());
 
         verify(questionRepository).getApprovedListItems("", null);
+    }
+
+    // admin() の id は 1、organizer() の id は 2
+    private QuestionListItemDto listItemOf(int createdUserId, boolean inStartedTournament) {
+        QuestionListItemDto item = listItem(null, null, false);
+        item.setCreatedUserId(createdUserId);
+        item.setInStartedTournament(inStartedTournament);
+        return item;
+    }
+
+    private List<Boolean> editables(List<QuestionListItemViewModel> items) {
+        return items.stream().map(QuestionListItemViewModel::isEditable).toList();
+    }
+
+    @Test
+    void 承認済みは管理者だけが編集でき開催中か終了した大会で出題した問題は編集できない() {
+        when(questionRepository.getApprovedListItems("", null))
+                .thenReturn(List.of(listItemOf(2, false), listItemOf(1, false), listItemOf(2, true)));
+
+        assertEquals(List.of(true, true, false), editables(questionService.getApprovedQuestions(null, null, admin())));
+        assertEquals(List.of(false, false, false), editables(questionService.getApprovedQuestions(null, null, organizer())));
+    }
+
+    @Test
+    void 仮保存は作成者だけが編集でき開催中か終了した大会で出題した問題は編集できない() {
+        List<QuestionListItemDto> items = List.of(listItemOf(1, false), listItemOf(2, false), listItemOf(2, true));
+        when(questionRepository.getDraftListItems(null)).thenReturn(items);
+        when(questionRepository.getDraftListItems(2)).thenReturn(items);
+
+        assertEquals(List.of(true, false, false), editables(questionService.getDraftQuestions(admin())));
+        assertEquals(List.of(false, true, false), editables(questionService.getDraftQuestions(organizer())));
+    }
+
+    @Test
+    void 問題詳細でも編集できる人と問題は編集の権限と同じ() {
+        questionForDetail(2, false);
+        assertTrue(questionService.getQuestionDetail(3, organizer()).isEditable());
+        assertFalse(questionService.getQuestionDetail(3, admin()).isEditable());
+
+        questionForDetail(2, true);
+        assertFalse(questionService.getQuestionDetail(3, organizer()).isEditable());
+        assertTrue(questionService.getQuestionDetail(3, admin()).isEditable());
+
+        when(questionRepository.isQuestionInStartedTournament(3)).thenReturn(true);
+        assertFalse(questionService.getQuestionDetail(3, admin()).isEditable());
     }
 
     @Test

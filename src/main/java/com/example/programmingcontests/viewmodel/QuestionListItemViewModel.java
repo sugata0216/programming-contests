@@ -10,6 +10,8 @@ public class QuestionListItemViewModel {
     private String difficultyName;
     /** 問題文の先頭。承認済みのタブだけ */
     private String statementSummary;
+    /** ログイン中の人が編集できるか。承認済みと仮保存のタブだけ */
+    private boolean editable;
     /** 「判定待ち」「許可」「拒否」「保留」のどれか。未承認のタブだけ */
     private String statusLabel;
     /** 拒否の理由と修正依頼。なければ null。未承認のタブだけ */

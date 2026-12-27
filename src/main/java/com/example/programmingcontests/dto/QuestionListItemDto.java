@@ -15,6 +15,10 @@ public class QuestionListItemDto {
     private String difficultyName;
     /** 問題文の先頭。承認済みのタブだけ */
     private String statementSummary;
+    /** 作成者の users.id。承認済みと仮保存のタブだけ */
+    private int createdUserId;
+    /** 開催中・終了した大会の出題に入っているか。承認済みと仮保存のタブだけ */
+    private boolean inStartedTournament;
     /** 最新のリクエストの request_questions.question_status。未承認のタブだけ */
     private String questionStatus;
     /** 最新のリクエストの拒否の理由(なければ null)。未承認のタブだけ */
