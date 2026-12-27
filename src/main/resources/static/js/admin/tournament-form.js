@@ -31,7 +31,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
         return [...problemList.querySelectorAll("input[name=questionIds]")]
             .map(input => input.value)
-            .filter(value => value !== "");
+            .filter(value => value.trim() !== "");
     }
 
     // ==========================
@@ -340,6 +340,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     document.getElementById("tournamentForm").addEventListener("submit", function () {
         updateStartAt();
+
+        // 未選択の行が1行だけだと、空文字ではサーバーに「0問」として届くので、空白を送ってエラーにする
+        problemList.querySelectorAll("input[name=questionIds]").forEach(input => {
+            input.value = input.value || " ";
+        });
+
         submitButton.disabled = true;
     });
 

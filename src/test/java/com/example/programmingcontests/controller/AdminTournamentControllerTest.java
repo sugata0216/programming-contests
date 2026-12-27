@@ -221,7 +221,7 @@ class AdminTournamentControllerTest {
                 .andExpect(content().string(containsString("action=\"/admin/tournaments\"")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString("新規作成")))
-                .andExpect(content().string(containsString("下書きを保存する")))
+                .andExpect(content().string(containsString("下書き保存")))
                 .andExpect(content().string(containsString("https://contests.example.com/programmingContests/")))
                 .andExpect(content().string(not(containsString("暴品華章"))));
     }
@@ -288,6 +288,13 @@ class AdminTournamentControllerTest {
         mockMvc.perform(validPost());
 
         assertEquals(List.of(), postedQuestionIds());
+    }
+
+    @Test
+    void 未選択の行が1行だけでも空の値として届く() throws Exception {
+        mockMvc.perform(validPost().param("questionIds", " "));
+
+        assertEquals(List.of(""), postedQuestionIds());
     }
 
     @Test
