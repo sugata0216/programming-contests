@@ -62,6 +62,13 @@ public class AdminTournamentController {
         return "redirect:/admin/tournaments";
     }
 
+    @GetMapping("/{id}")
+    public String detail(@PathVariable int id, @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("tournament", tournamentService.getAdminDetail(id));
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/tournament-detail";
+    }
+
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable int id, @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
         // 入力エラーのあとでも、大会が編集できるか（下書きか）は確かめる

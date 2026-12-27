@@ -24,9 +24,11 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.RankingService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.AdminTournamentDetailViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantPageViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
@@ -414,6 +416,111 @@ class AdminTournamentControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(tournamentService, never()).updateTournament(anyInt(), any());
+    }
+
+    private AdminTournamentDetailViewModel detail(String statusLabel) {
+        TournamentQuestionViewModel question = new TournamentQuestionViewModel();
+        question.setNumber(1);
+        question.setName("二分探索<b>");
+        question.setDifficultyName("中級");
+        question.setDifficultyClass("intermediate");
+        AdminTournamentDetailViewModel detail = new AdminTournamentDetailViewModel();
+        detail.setId(7);
+        detail.setName("春の大会");
+        detail.setStatusLabel(statusLabel);
+        detail.setPeriodText("2099/04/01(水) 10:00～12:00");
+        detail.setTimeLimit(120);
+        detail.setDescription("概要<script>");
+        detail.setUrl("spring-2099");
+        detail.setEntryUrl("https://contests.example.com/programmingContests/spring-2099");
+        detail.setQuestions(List.of(question));
+        detail.setStopText("しない");
+        detail.setParticipantCount(4);
+        return detail;
+    }
+
+    private String detailHtml(AdminTournamentDetailViewModel detail) throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenReturn(detail);
+        return mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/tournament-detail"))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static final String PUBLISH_ACTION = "action=\"/admin/tournaments/7/publish\"";
+    private static final String START_ACTION = "action=\"/admin/tournaments/7/start\"";
+    private static final String EDIT_ACTION = "action=\"/admin/tournaments/7/edit\"";
+    private static final String PARTICIPANTS_LINK = "href=\"/admin/tournaments/7/participants\"";
+    private static final String HISTORY_ACTION = "action=\"/admin/history/spring-2099\"";
+
+    @Test
+    void 下書きの大会詳細は内容と公開と編集を出す() throws Exception {
+        String html = detailHtml(detail("下書き"));
+
+        assertTrue(html.contains("春の大会"));
+        assertTrue(html.contains("2099/04/01(水) 10:00～12:00"));
+        assertTrue(html.contains("120分"));
+        assertTrue(html.contains("概要&lt;script&gt;"));
+        assertTrue(html.contains("https://contests.example.com/programmingContests/spring-2099"));
+        assertTrue(html.contains("二分探索&lt;b&gt;"));
+        assertTrue(html.contains("利用者全員に通知メールを送ります"));
+        assertTrue(html.contains(PUBLISH_ACTION));
+        assertTrue(html.contains(EDIT_ACTION));
+        assertFalse(html.contains(START_ACTION));
+        assertFalse(html.contains(PARTICIPANTS_LINK));
+        assertFalse(html.contains(HISTORY_ACTION));
+    }
+
+    @Test
+    void 公開済みの大会詳細は開始日時を過ぎると開始できる() throws Exception {
+        AdminTournamentDetailViewModel detail = detail("公開済み");
+        String before = detailHtml(detail);
+        assertTrue(before.contains("開始日時になると開始できます"));
+        assertTrue(before.contains("disabled"));
+        assertFalse(before.contains(START_ACTION));
+        assertFalse(before.contains(PUBLISH_ACTION));
+        assertFalse(before.contains(EDIT_ACTION));
+        assertTrue(before.contains(PARTICIPANTS_LINK));
+        assertTrue(before.contains("エントリー4人"));
+
+        detail.setStartable(true);
+        String after = detailHtml(detail);
+        assertTrue(after.contains(START_ACTION));
+        assertFalse(after.contains("開始日時になると開始できます"));
+    }
+
+    @Test
+    void 開催中の大会詳細は残り時間を出し終了なら大会履歴詳細へ進める() throws Exception {
+        AdminTournamentDetailViewModel ongoing = detail("開催中");
+        ongoing.setRemainingText("残り約45分");
+        String html = detailHtml(ongoing);
+        assertTrue(html.contains("残り約45分"));
+        assertFalse(html.contains(START_ACTION));
+        assertFalse(html.contains(HISTORY_ACTION));
+
+        String ended = detailHtml(detail("終了"));
+        assertTrue(ended.contains(HISTORY_ACTION));
+        assertTrue(ended.contains(PARTICIPANTS_LINK));
+        assertFalse(ended.contains(START_ACTION));
+    }
+
+    @Test
+    void 大会詳細で大会がなければ一覧へ戻す() throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenThrow(new TournamentNotFoundException(NOT_FOUND_MESSAGE));
+
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
+    }
+
+    @Test
+    void 管理者は大会詳細を開け利用者は403() throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenReturn(detail("下書き"));
+
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
     }
 
     @Test

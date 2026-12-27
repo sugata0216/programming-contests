@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.TournamentQuestionDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
@@ -13,12 +14,14 @@ import com.example.programmingcontests.exception.TournamentNotPublishableExcepti
 import com.example.programmingcontests.exception.TournamentNotStartableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
+import com.example.programmingcontests.repository.EntryUserRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.TournamentNoticeTokenRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.util.TournamentNoticeMailSender;
 import com.example.programmingcontests.util.UrlTokenGenerator;
+import com.example.programmingcontests.viewmodel.AdminTournamentDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,9 +37,11 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -63,6 +68,7 @@ class TournamentServiceTest {
     private QuestionRepository questionRepository;
     private DifficultyRepository difficultyRepository;
     private UserRepository userRepository;
+    private EntryUserRepository entryUserRepository;
     private TournamentNoticeTokenRepository tournamentNoticeTokenRepository;
     private UrlTokenGenerator urlTokenGenerator;
     private TournamentNoticeMailSender tournamentNoticeMailSender;
@@ -74,11 +80,12 @@ class TournamentServiceTest {
         questionRepository = mock(QuestionRepository.class);
         difficultyRepository = mock(DifficultyRepository.class);
         userRepository = mock(UserRepository.class);
+        entryUserRepository = mock(EntryUserRepository.class);
         tournamentNoticeTokenRepository = mock(TournamentNoticeTokenRepository.class);
         urlTokenGenerator = mock(UrlTokenGenerator.class);
         tournamentNoticeMailSender = mock(TournamentNoticeMailSender.class);
         tournamentService = new TournamentService(tournamentRepository, questionRepository, difficultyRepository,
-                userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
+                userRepository, entryUserRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
                 "https://contests.example.com");
         when(questionRepository.getApprovedQuestions()).thenReturn(List.of(
                 question(3, "二分探索", 1), question(5, "最短経路", 2)));
@@ -164,7 +171,7 @@ class TournamentServiceTest {
         for (String url : new String[]{null, "   "}) {
             TournamentRepository repo = mock(TournamentRepository.class);
             TournamentService service = new TournamentService(repo, questionRepository, difficultyRepository,
-                    userRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
+                    userRepository, entryUserRepository, tournamentNoticeTokenRepository, urlTokenGenerator, tournamentNoticeMailSender,
                 "https://contests.example.com");
             TournamentForm form = validForm();
             form.setUrl(url);
@@ -482,6 +489,87 @@ class TournamentServiceTest {
 
     private static final String NOT_FOUND_MESSAGE = "大会が見つかりません";
     private static final String NOT_EDITABLE_MESSAGE = "編集できるのは下書きの大会だけです";
+
+    private AdminTournamentDetailViewModel detailOf(Tournament tournament) {
+        when(tournamentRepository.selectTournamentById(tournament.getId())).thenReturn(tournament);
+        return tournamentService.getAdminDetail(tournament.getId());
+    }
+
+    @Test
+    void 大会詳細は表示する値を詰めて返す() {
+        Tournament tournament = stored(1, false, "before");
+        tournament.setDescription("概要\n2行目");
+        tournament.setStopRemainingTime(30);
+        TournamentQuestionDto question = new TournamentQuestionDto();
+        question.setQuestionOrder(1);
+        question.setName("二分探索");
+        question.setDifficultyName("中級");
+        when(tournamentRepository.findTournamentQuestions(1)).thenReturn(List.of(question));
+        when(entryUserRepository.countParticipants(1)).thenReturn(4);
+
+        AdminTournamentDetailViewModel detail = detailOf(tournament);
+
+        assertEquals(1, detail.getId());
+        assertEquals("大会1", detail.getName());
+        assertEquals("下書き", detail.getStatusLabel());
+        assertEquals("2099/04/01(水) 10:00～12:00", detail.getPeriodText());
+        assertEquals(120, detail.getTimeLimit());
+        assertEquals("概要\n2行目", detail.getDescription());
+        assertEquals("url-1", detail.getUrl());
+        assertEquals("https://contests.example.com/programmingContests/url-1", detail.getEntryUrl());
+        assertEquals("する(終了の30分前 11:30 から)", detail.getStopText());
+        assertEquals(4, detail.getParticipantCount());
+        assertEquals(1, detail.getQuestions().size());
+        assertEquals(1, detail.getQuestions().get(0).getNumber());
+        assertEquals("二分探索", detail.getQuestions().get(0).getName());
+        assertEquals("intermediate", detail.getQuestions().get(0).getDifficultyClass());
+        assertFalse(detail.isStartable());
+        assertNull(detail.getRemainingText());
+    }
+
+    @Test
+    void 日をまたいで終わる大会は終わりにも日付を出し更新停止がなければしないと出す() {
+        Tournament tournament = stored(1, false, "before");
+        tournament.setTimeLimit(15 * 60);
+
+        AdminTournamentDetailViewModel detail = detailOf(tournament);
+
+        assertEquals("2099/04/01(水) 10:00～2099/04/02(木) 01:00", detail.getPeriodText());
+        assertEquals("しない", detail.getStopText());
+    }
+
+    @Test
+    void 開始できるのは公開済みで開始日時を過ぎた大会だけ() {
+        OffsetDateTime past = OffsetDateTime.now().minusMinutes(1);
+        Tournament published = stored(1, true, "before");
+        assertFalse(detailOf(published).isStartable());
+        published.setDate(past);
+        assertTrue(detailOf(published).isStartable());
+
+        Tournament draft = stored(2, false, "before");
+        draft.setDate(past);
+        assertFalse(detailOf(draft).isStartable());
+        Tournament ongoing = stored(3, true, "ongoing");
+        ongoing.setDate(past);
+        assertFalse(detailOf(ongoing).isStartable());
+    }
+
+    @Test
+    void 開催中なら残り時間を分に切り上げて出す() {
+        Tournament ongoing = stored(1, true, "ongoing");
+        ongoing.setDate(OffsetDateTime.now().minusMinutes(20).minusSeconds(30));
+        assertEquals("残り約100分", detailOf(ongoing).getRemainingText());
+
+        ongoing.setDate(OffsetDateTime.now().minusMinutes(121));
+        assertEquals("まもなく終了します", detailOf(ongoing).getRemainingText());
+    }
+
+    @Test
+    void 大会詳細で大会がなければ例外() {
+        TournamentNotFoundException e = assertThrows(TournamentNotFoundException.class,
+                () -> tournamentService.getAdminDetail(99));
+        assertEquals(NOT_FOUND_MESSAGE, e.getMessage());
+    }
 
     // id 10 の下書きがあり、更新すると1件更新される状態にする
     private void givenDraft10() {

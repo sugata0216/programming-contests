@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.TournamentQuestionDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.entity.Tournament;
@@ -13,13 +14,16 @@ import com.example.programmingcontests.exception.TournamentNotPublishableExcepti
 import com.example.programmingcontests.exception.TournamentNotStartableException;
 import com.example.programmingcontests.form.TournamentForm;
 import com.example.programmingcontests.repository.DifficultyRepository;
+import com.example.programmingcontests.repository.EntryUserRepository;
 import com.example.programmingcontests.repository.QuestionRepository;
 import com.example.programmingcontests.repository.TournamentNoticeTokenRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.util.TournamentNoticeMailSender;
 import com.example.programmingcontests.util.UrlTokenGenerator;
+import com.example.programmingcontests.viewmodel.AdminTournamentDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
@@ -27,15 +31,18 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +55,9 @@ public class TournamentService {
     private static final Pattern URL_PATTERN = Pattern.compile("^[A-Za-z0-9_-]{1,36}$");
     private static final ZoneId ZONE = ZoneId.of("Asia/Tokyo");
     private static final DateTimeFormatter LIST_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm");
+    private static final DateTimeFormatter DETAIL_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy/MM/dd(E) HH:mm", Locale.JAPANESE);
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     // datetime-local の値の形（例: 2099-04-01T10:00）
     private static final DateTimeFormatter FORM_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
@@ -59,6 +69,7 @@ public class TournamentService {
     private final QuestionRepository questionRepository;
     private final DifficultyRepository difficultyRepository;
     private final UserRepository userRepository;
+    private final EntryUserRepository entryUserRepository;
     private final TournamentNoticeTokenRepository tournamentNoticeTokenRepository;
     private final UrlTokenGenerator urlTokenGenerator;
     private final TournamentNoticeMailSender tournamentNoticeMailSender;
@@ -68,6 +79,7 @@ public class TournamentService {
                              QuestionRepository questionRepository,
                              DifficultyRepository difficultyRepository,
                              UserRepository userRepository,
+                             EntryUserRepository entryUserRepository,
                              TournamentNoticeTokenRepository tournamentNoticeTokenRepository,
                              UrlTokenGenerator urlTokenGenerator,
                              TournamentNoticeMailSender tournamentNoticeMailSender,
@@ -76,6 +88,7 @@ public class TournamentService {
         this.questionRepository = questionRepository;
         this.difficultyRepository = difficultyRepository;
         this.userRepository = userRepository;
+        this.entryUserRepository = entryUserRepository;
         this.tournamentNoticeTokenRepository = tournamentNoticeTokenRepository;
         this.urlTokenGenerator = urlTokenGenerator;
         this.tournamentNoticeMailSender = tournamentNoticeMailSender;
@@ -138,6 +151,57 @@ public class TournamentService {
 
     private boolean isPublishedBeforeStart(Tournament tournament) {
         return "before".equals(tournament.getStatus()) && Boolean.TRUE.equals(tournament.getIsPublished());
+    }
+
+    // 大会詳細(大会運営・管理者側)。どの状態の大会でも返す。大会がなければ TournamentNotFoundException
+    public AdminTournamentDetailViewModel getAdminDetail(int id) {
+        Tournament tournament = tournamentRepository.selectTournamentById(id);
+        if (tournament == null) {
+            throw new TournamentNotFoundException("大会が見つかりません");
+        }
+        OffsetDateTime now = OffsetDateTime.now(ZONE);
+        ZonedDateTime start = tournament.getDate().atZoneSameInstant(ZONE);
+        ZonedDateTime end = start.plusMinutes(tournament.getTimeLimit());
+
+        AdminTournamentDetailViewModel detail = new AdminTournamentDetailViewModel();
+        detail.setId(tournament.getId());
+        detail.setName(tournament.getName());
+        detail.setStatusLabel(statusLabel(tournament));
+        // 日をまたいで終わるときは、終わりにも日付を付ける
+        detail.setPeriodText(start.format(DETAIL_DATE_FORMAT) + "～" + end.format(
+                start.toLocalDate().equals(end.toLocalDate()) ? TIME_FORMAT : DETAIL_DATE_FORMAT));
+        detail.setTimeLimit(tournament.getTimeLimit());
+        detail.setDescription(tournament.getDescription());
+        detail.setUrl(tournament.getUrl());
+        detail.setEntryUrl(getEntryUrlPrefix() + tournament.getUrl());
+        detail.setQuestions(questionViewModels(id));
+        detail.setStopText(stopText(tournament.getStopRemainingTime(), end));
+        detail.setParticipantCount(entryUserRepository.countParticipants(id));
+        detail.setStartable(isPublishedBeforeStart(tournament) && !tournament.getDate().isAfter(now));
+        detail.setRemainingText("ongoing".equals(tournament.getStatus()) ? remainingText(now, end) : null);
+        return detail;
+    }
+
+    private List<TournamentQuestionViewModel> questionViewModels(int tournamentId) {
+        List<TournamentQuestionViewModel> questions = new ArrayList<>();
+        for (TournamentQuestionDto dto : tournamentRepository.findTournamentQuestions(tournamentId)) {
+            questions.add(HistoryService.toViewModel(questions.size() + 1, dto));
+        }
+        return questions;
+    }
+
+    private String stopText(Integer stopRemainingTime, ZonedDateTime end) {
+        if (stopRemainingTime == null) {
+            return "しない";
+        }
+        return "する(終了の" + stopRemainingTime + "分前 "
+                + end.minusMinutes(stopRemainingTime).format(TIME_FORMAT) + " から)";
+    }
+
+    // 1分に満たない端数は切り上げる。終了の時刻を過ぎていても、自動で終了になるまでは開催中のままになる
+    private String remainingText(OffsetDateTime now, ZonedDateTime end) {
+        long seconds = Duration.between(now, end).toSeconds();
+        return seconds <= 0 ? "まもなく終了します" : "残り約" + (seconds + 59) / 60 + "分";
     }
 
     // 入力チェックのあと、大会を下書きとして登録し、出題する問題を上から順に 1, 2, 3… の番号で登録する
