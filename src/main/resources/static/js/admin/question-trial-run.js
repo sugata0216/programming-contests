@@ -13,9 +13,6 @@ document.addEventListener("DOMContentLoaded", function () {
     const area = document.querySelector(".execution-area");
     const count = area.querySelector(".execution-count");
 
-    // 見本の結果の行は消し、試し実行するまで何も出さない
-    clearResults();
-
     runButton.addEventListener("click", run);
 
     async function run() {

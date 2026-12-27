@@ -36,8 +36,11 @@ import com.example.programmingcontests.exception.handler.QuestionReviewNotAllowe
 import com.example.programmingcontests.exception.handler.QuestionViewNotAllowedExceptionHandler;
 import com.example.programmingcontests.exception.handler.RequestQuestionNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.UnreviewedQuestionRemainingExceptionHandler;
+import com.example.programmingcontests.form.ModelAnswerForm;
 import com.example.programmingcontests.form.QuestionForm;
 import com.example.programmingcontests.form.QuestionRequestForm;
+import com.example.programmingcontests.form.SectionForm;
+import com.example.programmingcontests.form.TestcaseForm;
 import com.example.programmingcontests.service.DifficultyService;
 import com.example.programmingcontests.service.LanguageService;
 import com.example.programmingcontests.service.LoginUserDetailsService;
@@ -677,6 +680,120 @@ class AdminQuestionControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(requestService, never()).sendReviewResult(anyInt(), any());
+    }
+
+    // ---- 登録・編集の画面の中身 ----
+
+    private void givenChoices() {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        Difficulty easy = new Difficulty();
+        easy.setId(1);
+        easy.setName("初級");
+        Difficulty normal = new Difficulty();
+        normal.setId(2);
+        normal.setName("中級");
+        normal.setEstimatedDuration(30);
+        normal.setPoints(300);
+        when(difficultyService.getAllDifficulties()).thenReturn(List.of(easy, normal));
+        Language java = new Language();
+        java.setId(1);
+        java.setName("Java");
+        Language python = new Language();
+        python.setId(2);
+        python.setName("Python");
+        when(languageService.getAllLanguages()).thenReturn(List.of(java, python));
+    }
+
+    private TestcaseForm testcase(String stdin, String expectedOutput, boolean sample) {
+        TestcaseForm testcase = new TestcaseForm();
+        testcase.setStdin(stdin);
+        testcase.setExpectedOutput(expectedOutput);
+        testcase.setSample(sample);
+        return testcase;
+    }
+
+    private QuestionForm filledForm() {
+        QuestionForm form = new QuestionForm();
+        form.setName("合計\"値\"");
+        form.setDifficulty(2);
+        form.setNotes("備考の値");
+        form.setStatement("</textarea><script>alert(1)</script>");
+        form.setExplanationInput("入力の値");
+        form.setExplanationOutput("出力の値");
+        SectionForm section = new SectionForm();
+        section.setName("制約");
+        section.setContent("1 <= N");
+        form.getSections().add(section);
+        form.getTestcases().add(testcase("\n5", "sample-out", true));
+        form.getTestcases().add(testcase(null, "judge-out", false));
+        ModelAnswerForm answer = new ModelAnswerForm();
+        answer.setLanguageId(2);
+        answer.setAnswer("print(1)");
+        form.getModelAnswers().add(answer);
+        return form;
+    }
+
+    private String html(org.springframework.test.web.servlet.RequestBuilder request) throws Exception {
+        return mockMvc.perform(request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8).replace("\r\n", "\n");
+    }
+
+    @Test
+    void 登録の画面は空の欄と登録の送り先を出す() throws Exception {
+        givenChoices();
+
+        String html = html(get("/admin/questions/new").with(user(loginUser(2, false, true))));
+
+        assertTrue(html.contains("action=\"/admin/questions\""));
+        assertTrue(html.contains("enctype=\"multipart/form-data\""));
+        assertTrue(html.contains("name=\"_csrf\" value="));
+        assertTrue(html.contains(">新規作成</span>"));
+        assertTrue(html.contains("目安 30分"));
+        assertTrue(html.contains("300点"));
+        assertFalse(html.contains("difficulty-option selected"));
+        assertFalse(html.contains("偶数"));
+        assertFalse(html.contains("class=\"example-item\""));
+        assertFalse(html.contains("role=\"alert\""));
+    }
+
+    @Test
+    void 編集の画面は今の値と編集の送り先を出す() throws Exception {
+        givenChoices();
+        when(questionService.getQuestionForm(eq(5), any())).thenReturn(filledForm());
+
+        String html = html(get("/admin/questions/5/edit").with(user(loginUser(2, false, true))));
+
+        assertTrue(html.contains("action=\"/admin/questions/5/edit\""));
+        assertTrue(html.contains(">編集</span>"));
+        assertTrue(html.contains("value=\"合計&quot;値&quot;\""));
+        assertTrue(html.contains("name=\"difficulty\" value=\"2\""));
+        assertTrue(html.contains("class=\"difficulty-option selected\" data-id=\"2\""));
+        assertTrue(html.contains("&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertTrue(html.contains("備考の値") && html.contains("入力の値") && html.contains("出力の値"));
+        assertTrue(html.contains("name=\"sections[0].name\" value=\"制約\""));
+        assertTrue(html.contains("name=\"sections[0].content\" value=\"1 &lt;= N\""));
+        // textarea の直後の改行はブラウザが1つ捨てるので、値の前に1つ多く出す
+        assertTrue(html.contains("\n\n5</textarea>"));
+        // サンプルは入力例・出力例、それ以外はテストケースの欄に出す
+        String examples = html.substring(html.indexOf("id=\"exampleList\""), html.indexOf("id=\"addExample\""));
+        String tests = html.substring(html.indexOf("id=\"testList\""), html.indexOf("id=\"addTest\""));
+        assertTrue(examples.contains("sample-out") && !examples.contains("judge-out"));
+        assertTrue(tests.contains("judge-out") && !tests.contains("sample-out"));
+        assertTrue(html.replaceAll("\\s+", " ").contains("<option value=\"2\" selected=\"selected\">Python</option>"));
+        assertTrue(html.contains("print(1)</textarea>"));
+    }
+
+    @Test
+    void 入力エラーのあとの登録の画面は文言と入力値と画像の案内を出す() throws Exception {
+        givenChoices();
+
+        String html = html(get("/admin/questions/new").flashAttr("questionForm", filledForm())
+                .flashAttr("errorMessage", "難易度を選択してください").with(user(loginUser(2, false, true))));
+
+        assertTrue(html.contains("action=\"/admin/questions\""));
+        assertTrue(html.contains("role=\"alert\">難易度を選択してください</p>"));
+        assertTrue(html.contains("もう一度選んでください"));
+        assertTrue(html.contains("sample-out"));
     }
 
     // ---- 編集 ----
