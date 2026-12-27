@@ -202,6 +202,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     // サーバーで受け付ける形式と同じ
     const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
     let imageUrl = null;
 
@@ -222,6 +223,12 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!IMAGE_TYPES.includes(file.type)) {
             clearImage();
             alert("画像は JPEG、PNG、GIF、WebP のいずれかを選択してください。");
+            return;
+        }
+
+        if (file.size > IMAGE_MAX_BYTES) {
+            clearImage();
+            alert("画像は5MB以内にしてください。");
             return;
         }
 
