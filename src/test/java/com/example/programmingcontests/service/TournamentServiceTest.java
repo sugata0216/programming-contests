@@ -436,7 +436,7 @@ class TournamentServiceTest {
                 stored(1, false, "before"), stored(2, true, "before"),
                 stored(3, true, "ongoing"), stored(4, true, "after")));
 
-        List<TournamentViewModel> list = tournamentService.getTournaments();
+        List<TournamentViewModel> list = tournamentService.getTournaments(null);
 
         assertEquals(List.of(1, 2, 3, 4), list.stream().map(TournamentViewModel::getId).toList());
         assertEquals(List.of("下書き", "公開済み", "開催中", "終了"),
@@ -449,10 +449,28 @@ class TournamentServiceTest {
     }
 
     @Test
+    void 一覧は状態で絞り込める() {
+        when(tournamentRepository.selectAllForAdmin()).thenReturn(List.of(
+                stored(1, false, "before"), stored(2, true, "before"),
+                stored(3, true, "ongoing"), stored(4, true, "after")));
+
+        assertEquals(List.of(1), idsOf("draft"));
+        assertEquals(List.of(2), idsOf("published"));
+        assertEquals(List.of(3), idsOf("ongoing"));
+        assertEquals(List.of(4), idsOf("ended"));
+        assertEquals(List.of(1, 2, 3, 4), idsOf(""));
+        assertEquals(List.of(1, 2, 3, 4), idsOf("unknown"));
+    }
+
+    private List<Integer> idsOf(String status) {
+        return tournamentService.getTournaments(status).stream().map(TournamentViewModel::getId).toList();
+    }
+
+    @Test
     void 開始日時は日本時間で整形する() {
         when(tournamentRepository.selectAllForAdmin()).thenReturn(List.of(stored(1, false, "before")));
 
-        assertEquals("2099/04/01 10:00", tournamentService.getTournaments().get(0).getStartAtText());
+        assertEquals("2099/04/01 10:00", tournamentService.getTournaments(null).get(0).getStartAtText());
     }
 
     private static final String NOT_FOUND_MESSAGE = "大会が見つかりません";

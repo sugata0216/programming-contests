@@ -41,6 +41,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +57,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -297,13 +300,56 @@ class AdminTournamentControllerTest {
         when(userService.toViewModel(any())).thenReturn(viewModel);
         TournamentViewModel tournament = new TournamentViewModel();
         tournament.setId(7);
-        when(tournamentService.getTournaments()).thenReturn(List.of(tournament));
+        when(tournamentService.getTournaments(null)).thenReturn(List.of(tournament));
 
         mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/tournament-list"))
                 .andExpect(model().attribute("tournaments", List.of(tournament)))
                 .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    private TournamentViewModel listItem(int id, String name, String statusLabel, boolean editable) {
+        TournamentViewModel item = new TournamentViewModel();
+        item.setId(id);
+        item.setName(name);
+        item.setStartAtText("2099/04/01 10:00");
+        item.setStatusLabel(statusLabel);
+        item.setEditable(editable);
+        return item;
+    }
+
+    @Test
+    void 一覧は下書きの大会にだけ編集を出す() throws Exception {
+        when(tournamentService.getTournaments(null)).thenReturn(List.of(
+                listItem(7, "春の大会<b>", "下書き", true), listItem(8, "夏の大会", "公開済み", false)));
+
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("春の大会&lt;b&gt;")))
+                .andExpect(content().string(containsString("2099/04/01 10:00")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/new\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/7\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/8\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/7/edit\"")))
+                .andExpect(content().string(not(containsString("href=\"/admin/tournaments/8/edit\""))));
+    }
+
+    @Test
+    void 状態で絞り込むと選んだ状態が選択されたままになる() throws Exception {
+        when(tournamentService.getTournaments("ended")).thenReturn(List.of());
+
+        mockMvc.perform(get("/admin/tournaments").param("status", "ended").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("<option value=\"ended\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("大会はありません")));
+    }
+
+    @Test
+    void 一覧は成功とエラーの文言を出す() throws Exception {
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true)))
+                        .flashAttr("successMessage", "大会を公開しました")
+                        .flashAttr("errorMessage", "大会が見つかりません"))
+                .andExpect(content().string(containsString("大会を公開しました")))
+                .andExpect(content().string(containsString("大会が見つかりません")));
     }
 
     @Test

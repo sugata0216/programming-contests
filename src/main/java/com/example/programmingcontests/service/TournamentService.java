@@ -50,6 +50,10 @@ public class TournamentService {
     // datetime-local の値の形（例: 2099-04-01T10:00）
     private static final DateTimeFormatter FORM_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
+    // 大会一覧の絞り込みの値と、状態の表示名
+    private static final Map<String, String> STATUS_LABELS = Map.of(
+            "draft", "下書き", "published", "公開済み", "ongoing", "開催中", "ended", "終了");
+
     private final TournamentRepository tournamentRepository;
     private final QuestionRepository questionRepository;
     private final DifficultyRepository difficultyRepository;
@@ -88,10 +92,15 @@ public class TournamentService {
         return options;
     }
 
-    // 大会一覧(大会運営・管理者側)。削除済みを除く全大会を、開始日時が新しい順に返す
-    public List<TournamentViewModel> getTournaments() {
+    // 大会一覧(大会運営・管理者側)。削除済みを除く大会を、開始日時が新しい順に返す。
+    // status は draft・published・ongoing・ended のどれか。それ以外の値(未指定も含む)なら絞り込まない
+    public List<TournamentViewModel> getTournaments(String status) {
+        String label = status == null ? null : STATUS_LABELS.get(status);
         List<TournamentViewModel> list = new ArrayList<>();
         for (Tournament tournament : tournamentRepository.selectAllForAdmin()) {
+            if (label != null && !label.equals(statusLabel(tournament))) {
+                continue;
+            }
             TournamentViewModel viewModel = new TournamentViewModel();
             viewModel.setId(tournament.getId());
             viewModel.setName(tournament.getName());

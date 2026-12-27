@@ -34,8 +34,10 @@ public class AdminTournamentController {
     }
 
     @GetMapping
-    public String list(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
-        model.addAttribute("tournaments", tournamentService.getTournaments());
+    public String list(@RequestParam(required = false) String status,
+                       @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("tournaments", tournamentService.getTournaments(status));
+        model.addAttribute("status", status);
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-list";
     }
