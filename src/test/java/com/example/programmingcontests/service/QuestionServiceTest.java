@@ -476,15 +476,36 @@ class QuestionServiceTest {
     @Test
     void createQuestion_unknownLanguage_throws() {
         QuestionForm form = validForm();
+        form.getModelAnswers().clear();
         form.getModelAnswers().add(modelAnswer(99, "code"));
-        assertInvalid(form);
+        assertInvalidWithMessage(form, "模範解答の言語を選択してください");
     }
 
     @Test
-    void createQuestion_duplicateLanguage_throws() {
+    void 模範解答が2つ以上なら同じ言語でも違う言語でも入力エラー() {
+        for (int languageId : new int[]{1, 2}) {
+            QuestionForm form = validForm();
+            form.getModelAnswers().add(modelAnswer(languageId, "another"));
+            assertInvalidWithMessage(form, "模範解答は1つにしてください");
+        }
+    }
+
+    // 画面のフォームは改行を CRLF で送る。試し実行と同じ LF で採点できるように直して保存する
+    @Test
+    void テストケースと模範解答の改行はLFで保存する() {
         QuestionForm form = validForm();
-        form.getModelAnswers().add(modelAnswer(1, "another"));
-        assertInvalid(form);
+        form.getTestcases().set(0, testcase("1\r\n2\r\n", "3\r\n4", true));
+        form.getModelAnswers().set(0, modelAnswer(1, "a\r\nb"));
+
+        questionService.createQuestion(form, admin());
+
+        ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
+        verify(testcaseRepository, times(3)).insertTestcase(testcase.capture());
+        assertEquals("1\n2\n", testcase.getAllValues().get(0).getStdin());
+        assertEquals("3\n4", testcase.getAllValues().get(0).getExpectedOutput());
+        ArgumentCaptor<ModelAnswer> modelAnswer = ArgumentCaptor.forClass(ModelAnswer.class);
+        verify(modelAnswerRepository).insertModelAnswer(modelAnswer.capture());
+        assertEquals("a\nb", modelAnswer.getValue().getAnswer());
     }
 
     @Test
@@ -513,7 +534,6 @@ class QuestionServiceTest {
         form.getTestcases().add(null);
         form.getTestcases().add(testcase("2 3", "5", false));
         form.getModelAnswers().add(null);
-        form.getModelAnswers().add(modelAnswer(2, "code"));
 
         assertEquals(10, questionService.createQuestion(form, admin()));
 
@@ -522,7 +542,7 @@ class QuestionServiceTest {
         verify(testcaseRepository, times(4)).insertTestcase(testcase.capture());
         assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
         assertEquals(4, testcase.getAllValues().get(3).getDisplayOrder());
-        verify(modelAnswerRepository, times(2)).insertModelAnswer(any());
+        verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
     }
 
     @Test

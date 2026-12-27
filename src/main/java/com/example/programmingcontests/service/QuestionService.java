@@ -50,12 +50,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -477,8 +475,8 @@ public class QuestionService {
             Testcase testcase = new Testcase();
             testcase.setQuestionId(questionId);
             // 標準入力がなければ NULL
-            testcase.setStdin(isBlank(testcaseForm.getStdin()) ? null : testcaseForm.getStdin());
-            testcase.setExpectedOutput(testcaseForm.getExpectedOutput());
+            testcase.setStdin(isBlank(testcaseForm.getStdin()) ? null : toLf(testcaseForm.getStdin()));
+            testcase.setExpectedOutput(toLf(testcaseForm.getExpectedOutput()));
             testcase.setSample(testcaseForm.isSample());
             testcase.setDisplayOrder(order++);
             testcaseRepository.insertTestcase(testcase);
@@ -488,7 +486,7 @@ public class QuestionService {
             ModelAnswer modelAnswer = new ModelAnswer();
             modelAnswer.setQuestionId(questionId);
             modelAnswer.setLanguageId(modelAnswerForm.getLanguageId());
-            modelAnswer.setAnswer(modelAnswerForm.getAnswer());
+            modelAnswer.setAnswer(toLf(modelAnswerForm.getAnswer()));
             modelAnswer.setCreatedUserId(loginUser.getId());
             modelAnswerRepository.insertModelAnswer(modelAnswer);
         }
@@ -654,17 +652,14 @@ public class QuestionService {
 
     private void validateModelAnswers(List<ModelAnswerForm> modelAnswers) {
         if (modelAnswers.isEmpty()) {
-            throw new InvalidQuestionInputException("模範解答を1つ以上入力してください");
+            throw new InvalidQuestionInputException("模範解答を入力してください");
         }
-        Set<Integer> languageIds = new HashSet<>();
-        for (ModelAnswerForm modelAnswer : modelAnswers) {
-            Integer languageId = modelAnswer.getLanguageId();
-            if (languageId == null || languageRepository.getLanguageById(languageId) == null) {
-                throw new InvalidQuestionInputException("模範解答の言語を選択してください");
-            }
-            if (!languageIds.add(languageId)) {
-                throw new InvalidQuestionInputException("同じ言語の模範解答が複数あります。言語ごとに1つにしてください");
-            }
+        if (modelAnswers.size() > 1) {
+            throw new InvalidQuestionInputException("模範解答は1つにしてください");
+        }
+        Integer languageId = modelAnswers.get(0).getLanguageId();
+        if (languageId == null || languageRepository.getLanguageById(languageId) == null) {
+            throw new InvalidQuestionInputException("模範解答の言語を選択してください");
         }
     }
 
@@ -719,6 +714,11 @@ public class QuestionService {
                 .filter(Objects::nonNull)
                 .filter(m -> !isBlank(m.getAnswer()))
                 .toList();
+    }
+
+    // 画面のフォームは改行を CRLF で送る。試し実行（LF で送る）と採点で結果が変わらないよう、LF にそろえる
+    private String toLf(String value) {
+        return value.replace("\r\n", "\n");
     }
 
     private boolean isBlank(String value) {
