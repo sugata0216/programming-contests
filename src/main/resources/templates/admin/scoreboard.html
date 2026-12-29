@@ -1,57 +1,36 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>リアルタイムスコアボード</title>
-  <!-- 画面確認用の相対パス。組み込み時にパスを調整する -->
-  <link rel="stylesheet" th:href="@{/css/admin/scorebord.css}" href="../../static/css/admin/scoreboard.css">
+  <link rel="stylesheet" th:href="@{/css/admin/scoreboard.css}" href="../../static/css/admin/scoreboard.css">
 </head>
 <body class="scoreboard-page">
 
   <main class="scoreboard">
-    <h1 class="scoreboard__title">第一回 校内プログラミング大会</h1>
+    <h1 class="scoreboard__title" th:text="${scoreboard.tournamentName}">第一回 校内プログラミング大会</h1>
 
     <div class="scoreboard__meta">
       <p class="scoreboard__subtitle">リアルタイムスコアボード（TOP10）</p>
       <p class="scoreboard__remaining">
         残り時間：
-        <!--
-          残り時間(値はバックエンドで入れる)。
-          残りわずかのとき(デザイン左の 00:05:00 の状態)は、
-          class に scoreboard__remaining-time--ending を足すと赤文字になる。
-        -->
-        <span class="scoreboard__remaining-time">01:12:30</span>
+        <!-- 残り5分以下は赤くする。このあとは scoreboard.js が1秒ごとに書き換える -->
+        <span class="scoreboard__remaining-time" id="remainingTime"
+              th:with="s=${scoreboard.remainingSeconds}"
+              th:classappend="${s <= 300} ? 'scoreboard__remaining-time--ending'"
+              th:data-seconds="${s}"
+              th:text="|${#numbers.formatInteger(s / 3600, 2)}:${#numbers.formatInteger(s / 60 % 60, 2)}:${#numbers.formatInteger(s % 60, 2)}|">01:12:30</span>
       </p>
     </div>
 
-    <!--
-      ★★★ 大会の時間が来てページが止まるとき、画面で切り替わるのは基本ここ(自動更新の表示)だけ ★★★
-      class の「--active」と「--stopped」、見出し・説明の文言を入れ替える。
-
-      【自動更新中】(デザイン右)
-        <div class="scoreboard__status scoreboard__status--active" role="status">
-          <strong class="scoreboard__status-label">自動更新中</strong>
-          <span class="scoreboard__status-text">提出があるたびに順位が更新されます。</span>
-        </div>
-
-      【自動更新停止中】(デザイン左)
-        <div class="scoreboard__status scoreboard__status--stopped" role="status">
-          <strong class="scoreboard__status-label">自動更新停止中</strong>
-          <span class="scoreboard__status-text">停止時点の順位を表示しています。最終順位は大会終了後のお楽しみです。</span>
-        </div> 
-    -->
-    <div class="scoreboard__status scoreboard__status--active" role="status">
-      <strong class="scoreboard__status-label">自動更新中</strong>
-      <span class="scoreboard__status-text">提出があるたびに順位が更新されます。</span>
+    <div class="scoreboard__status" id="scoreboardStatus" role="status"
+         th:classappend="'scoreboard__status--' + (${scoreboard.autoUpdating} ? 'active' : 'stopped')">
+      <strong class="scoreboard__status-label" th:text="${scoreboard.statusLabel}">自動更新中</strong>
+      <span class="scoreboard__status-text" th:text="${scoreboard.statusText}">提出があるたびに順位が更新されます。</span>
     </div>
 
-    <!--
-      順位表(10人分)。1行 = <tr class="scoreboard__row"> 1つ。
-      上位3人は class に scoreboard__row--1 / --2 / --3 を足すと、背景色と順位のメダルが付く。
-      4位以降は追加の class は不要。
-      王冠の画像は1位の行だけに置く(画像は仮置き: static/images/icon-crown.png)。
-    -->
+    <!-- 順位表。上位3人の行には、背景色と順位のメダルが付くクラスを足す -->
     <div class="scoreboard__table-wrap">
       <table class="scoreboard__table">
         <thead>
@@ -61,59 +40,18 @@
             <th class="scoreboard__th scoreboard__th--score" scope="col">スコア</th>
           </tr>
         </thead>
-        <tbody>
-          <tr class="scoreboard__row scoreboard__row--1">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">1</span></td>
+        <tbody id="rankingRows">
+          <tr class="scoreboard__row" th:each="r : ${scoreboard.rankings}"
+              th:classappend="${r.rank <= 3} ? |scoreboard__row--${r.rank}|">
+            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank" th:text="${r.rank}">1</span></td>
             <td class="scoreboard__cell scoreboard__cell--name">
-              山田 太郎
-              <img class="scoreboard__crown" src="/src/main/resources/static/images/gold_trophy.png" alt="1位の王冠">
+              <span th:text="${r.userName}">山田 太郎</span>
+              <img class="scoreboard__crown" th:if="${r.crown}" src="../../static/images/gold_trophy.png" th:src="@{/images/gold_trophy.png}" alt="1位の王冠">
             </td>
-            <td class="scoreboard__cell scoreboard__cell--score">1,400<span class="scoreboard__unit">点</span></td>
+            <td class="scoreboard__cell scoreboard__cell--score"><th:block th:text="${r.scoreText}">1,400</th:block><span class="scoreboard__unit">点</span></td>
           </tr>
-          <tr class="scoreboard__row scoreboard__row--2">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">2</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">佐藤 花子</td>
-            <td class="scoreboard__cell scoreboard__cell--score">1,000<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row scoreboard__row--3">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">3</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">鈴木 一郎</td>
-            <td class="scoreboard__cell scoreboard__cell--score">950<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">4</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">高橋 美咲</td>
-            <td class="scoreboard__cell scoreboard__cell--score">900<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">5</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">田中 健太</td>
-            <td class="scoreboard__cell scoreboard__cell--score">800<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">6</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">伊藤 さくら</td>
-            <td class="scoreboard__cell scoreboard__cell--score">770<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">7</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">渡辺 大輝</td>
-            <td class="scoreboard__cell scoreboard__cell--score">700<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">8</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">中村 優花</td>
-            <td class="scoreboard__cell scoreboard__cell--score">600<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">9</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">小林 翔</td>
-            <td class="scoreboard__cell scoreboard__cell--score">500<span class="scoreboard__unit">点</span></td>
-          </tr>
-          <tr class="scoreboard__row">
-            <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank">10</span></td>
-            <td class="scoreboard__cell scoreboard__cell--name">加藤 結衣</td>
-            <td class="scoreboard__cell scoreboard__cell--score">400<span class="scoreboard__unit">点</span></td>
+          <tr class="scoreboard__row" th:if="${#lists.isEmpty(scoreboard.rankings)}">
+            <td class="scoreboard__cell" colspan="3">まだ順位はありません。</td>
           </tr>
         </tbody>
       </table>
