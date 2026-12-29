@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>リアルタイムスコアボード</title>
   <link rel="stylesheet" th:href="@{/css/admin/scoreboard.css}" href="../../static/css/admin/scoreboard.css">
+  <script src="../../static/js/admin/scoreboard.js" th:src="@{/js/admin/scoreboard.js}" defer></script>
 </head>
 <body class="scoreboard-page">
 
-  <main class="scoreboard">
+  <main class="scoreboard" th:data-api-url="@{/api/admin/tournaments/{id}/scoreboard(id=${scoreboard.tournamentId})}"
+        th:data-result-published="${scoreboard.resultPublished}">
     <h1 class="scoreboard__title" th:text="${scoreboard.tournamentName}">第一回 校内プログラミング大会</h1>
 
     <div class="scoreboard__meta">
@@ -59,6 +61,23 @@
 
     <p class="scoreboard__note">最終結果は、大会運営の確認後に大会詳細画面で公開されます。</p>
   </main>
+
+  <!-- 自動更新のときに scoreboard.js が使う行のひな形。上の表の行と同じ形にする -->
+  <template id="rankingRow">
+    <tr class="scoreboard__row">
+      <td class="scoreboard__cell scoreboard__cell--rank"><span class="scoreboard__rank"></span></td>
+      <td class="scoreboard__cell scoreboard__cell--name">
+        <span data-user-name></span>
+        <img class="scoreboard__crown" src="../../static/images/gold_trophy.png" th:src="@{/images/gold_trophy.png}" alt="1位の王冠">
+      </td>
+      <td class="scoreboard__cell scoreboard__cell--score"><span data-score></span><span class="scoreboard__unit">点</span></td>
+    </tr>
+  </template>
+  <template id="emptyRow">
+    <tr class="scoreboard__row">
+      <td class="scoreboard__cell" colspan="3">まだ順位はありません。</td>
+    </tr>
+  </template>
 
 </body>
 </html>

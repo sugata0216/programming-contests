@@ -556,6 +556,8 @@ class AdminTournamentControllerTest {
     void スコアボードに状態と残り時間と順位を出す() throws Exception {
         String html = scoreboardHtml(true, 4350,
                 List.of(ranking(1, "太郎<b>", "1,400"), ranking(3, "花子", "950.5"), ranking(4, "次郎", "0")));
+        // 自動更新用のひな形にも同じ文言と画像があるので、表の中だけを確かめる
+        String rows = html.substring(html.indexOf("id=\"rankingRows\""), html.indexOf("</tbody>"));
 
         assertTrue(html.contains("href=\"/css/admin/scoreboard.css\""));
         assertTrue(html.contains("春の大会"));
@@ -567,11 +569,13 @@ class AdminTournamentControllerTest {
         assertTrue(html.contains("状態の説明"));
         assertTrue(html.contains("太郎&lt;b&gt;"));
         assertTrue(html.contains("950.5"));
-        assertTrue(html.contains("src=\"/images/gold_trophy.png\""));
+        assertTrue(rows.contains("src=\"/images/gold_trophy.png\""));
+        assertTrue(html.contains("data-api-url=\"/api/admin/tournaments/7/scoreboard\""));
+        assertTrue(html.contains("data-result-published=\"false\""));
         assertTrue(html.contains("scoreboard__row--1"));
         assertTrue(html.contains("scoreboard__row--3"));
         assertFalse(html.contains("scoreboard__row--4"));
-        assertFalse(html.contains("まだ順位はありません。"));
+        assertFalse(rows.contains("まだ順位はありません。"));
     }
 
     @Test
@@ -582,7 +586,7 @@ class AdminTournamentControllerTest {
         assertTrue(html.contains("scoreboard__remaining-time--ending"));
         assertTrue(html.contains("scoreboard__status--stopped"));
         assertFalse(html.contains("scoreboard__status--active"));
-        assertTrue(html.contains("まだ順位はありません。"));
+        assertTrue(html.substring(0, html.indexOf("</tbody>")).contains("まだ順位はありません。"));
         assertFalse(scoreboardHtml(true, 301, List.of()).contains("scoreboard__remaining-time--ending"));
     }
 
