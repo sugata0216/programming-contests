@@ -17,6 +17,8 @@ public class QuestionDetailViewModel {
     private String statusDescription;
     /** ログイン中の人が編集できるか */
     private boolean editable;
+    /** ログイン中の人が削除できるか */
+    private boolean deletable;
 
     private String statement;
     private String explanationInput;

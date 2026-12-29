@@ -19,6 +19,8 @@ public class QuestionListItemDto {
     private int createdUserId;
     /** 開催中・終了した大会の出題に入っているか。承認済みと仮保存のタブだけ */
     private boolean inStartedTournament;
+    /** 開催前・開催中の大会(削除済みを除く)の出題に入っているか。承認済みのタブだけ */
+    private boolean inUpcomingTournament;
     /** 最新のリクエストの request_questions.question_status。未承認のタブだけ */
     private String questionStatus;
     /** 最新のリクエストの拒否の理由(なければ null)。未承認のタブだけ */

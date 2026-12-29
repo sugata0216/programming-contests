@@ -193,6 +193,47 @@ class QuestionServiceTest {
         assertFalse(questionService.getQuestionDetail(3, admin()).isEditable());
     }
 
+    private List<Boolean> deletables(List<QuestionListItemViewModel> items) {
+        return items.stream().map(QuestionListItemViewModel::isDeletable).toList();
+    }
+
+    @Test
+    void 承認済みは管理者だけが削除でき開催前か開催中の大会で出題する問題は削除できない() {
+        QuestionListItemDto upcoming = listItemOf(1, false);
+        upcoming.setInUpcomingTournament(true);
+        // 終了した大会でだけ出題した問題は、編集できないが削除はできる
+        when(questionRepository.getApprovedListItems("", null))
+                .thenReturn(List.of(listItemOf(2, false), upcoming, listItemOf(2, true)));
+
+        assertEquals(List.of(true, false, true), deletables(questionService.getApprovedQuestions(null, null, admin())));
+        assertEquals(List.of(false, false, false), deletables(questionService.getApprovedQuestions(null, null, organizer())));
+    }
+
+    @Test
+    void 仮保存は作成者だけが削除できる() {
+        List<QuestionListItemDto> items = List.of(listItemOf(1, false), listItemOf(2, false));
+        when(questionRepository.getDraftListItems(null)).thenReturn(items);
+        when(questionRepository.getDraftListItems(2)).thenReturn(items);
+
+        assertEquals(List.of(true, false), deletables(questionService.getDraftQuestions(admin())));
+        assertEquals(List.of(false, true), deletables(questionService.getDraftQuestions(organizer())));
+    }
+
+    @Test
+    void 問題詳細でも削除できる人と問題は削除の権限と同じ() {
+        questionForDetail(2, false);
+        assertTrue(questionService.getQuestionDetail(3, organizer()).isDeletable());
+        assertFalse(questionService.getQuestionDetail(3, admin()).isDeletable());
+        when(questionRepository.isQuestionAwaitingReview(3)).thenReturn(true);
+        assertFalse(questionService.getQuestionDetail(3, organizer()).isDeletable());
+
+        questionForDetail(2, true);
+        assertFalse(questionService.getQuestionDetail(3, organizer()).isDeletable());
+        assertTrue(questionService.getQuestionDetail(3, admin()).isDeletable());
+        when(questionRepository.isQuestionInUpcomingTournament(3)).thenReturn(true);
+        assertFalse(questionService.getQuestionDetail(3, admin()).isDeletable());
+    }
+
     @Test
     void 管理者の仮保存は全員分() {
         when(questionRepository.getDraftListItems(null)).thenReturn(List.of(listItem(null, null, false)));
