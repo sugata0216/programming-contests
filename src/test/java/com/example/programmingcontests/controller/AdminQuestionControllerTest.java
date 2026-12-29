@@ -289,7 +289,9 @@ class AdminQuestionControllerTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertTrue(html.contains("src=\"/js/admin/question-delete.js\""));
+        assertTrue(html.contains("class=\"delete-form\" method=\"post\" id=\"delete-7\""));
         assertTrue(html.contains("action=\"/admin/questions/7/delete\""));
+        assertTrue(html.contains("name=\"_csrf\""));
         assertTrue(html.contains("data-name=\"&quot;approved&quot;&lt;b&gt;\""));
         assertTrue(html.contains("form=\"delete-7\""));
         assertTrue(html.contains("action=\"/admin/questions/8/delete\""));
@@ -304,7 +306,11 @@ class AdminQuestionControllerTest {
         assertFalse(detailHtml(detail).contains(">削除</button>"));
         detail.setDeletable(true);
         String deletable = detailHtml(detail);
-        assertTrue(deletable.contains("src=\"/js/admin/question-delete.js\""));
+        // 外部の Monaco より先に読み込まないと、確認が出ないまま削除を送れる時間ができる
+        int deleteScript = deletable.indexOf("src=\"/js/admin/question-delete.js\"");
+        assertTrue(deleteScript >= 0 && deleteScript < deletable.indexOf("monaco-editor"));
+        assertTrue(deletable.contains("class=\"delete-form\" id=\"deleteForm\" method=\"post\""));
+        assertTrue(deletable.contains("form=\"deleteForm\""));
         assertTrue(deletable.contains("action=\"/admin/questions/3/delete\""));
         assertTrue(deletable.contains("data-name=\"詳細の問題\""));
         assertTrue(deletable.contains(">削除</button>"));

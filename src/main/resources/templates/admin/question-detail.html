@@ -5,11 +5,12 @@
     <title>問題詳細(大会運営・管理者側)</title>
     <link rel="stylesheet" href="../../static/css/admin/question-detail.css"
           th:href="@{/css/admin/question-detail.css}">
+    <!-- 外部の Monaco を待たずに削除の確認が働くように、先に読み込む -->
+    <script src="../../static/js/admin/question-delete.js"
+            th:src="@{/js/admin/question-delete.js}" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" defer></script>
     <script src="../../static/js/admin/question-detail.js"
             th:src="@{/js/admin/question-detail.js}" defer></script>
-    <script src="../../static/js/admin/question-delete.js"
-            th:src="@{/js/admin/question-delete.js}" defer></script>
 </head>
 <body>
 <main class="detail-page">
