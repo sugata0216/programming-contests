@@ -273,6 +273,44 @@ class AdminQuestionControllerTest {
     }
 
     @Test
+    void 一覧と問題詳細は削除できる問題にだけ削除のボタンを出す() throws Exception {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        QuestionListItemViewModel approved = question("\"approved\"<b>");
+        approved.setDeletable(true);
+        QuestionListItemViewModel draft = question("draft");
+        draft.setId(8);
+        draft.setDeletable(true);
+        QuestionListItemViewModel locked = question("locked");
+        locked.setId(9);
+        when(questionService.getApprovedQuestions(any(), any(), any())).thenReturn(List.of(approved, locked));
+        when(questionService.getDraftQuestions(any())).thenReturn(List.of(draft));
+
+        String html = mockMvc.perform(get("/admin/questions").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertTrue(html.contains("src=\"/js/admin/question-delete.js\""));
+        assertTrue(html.contains("action=\"/admin/questions/7/delete\""));
+        assertTrue(html.contains("data-name=\"&quot;approved&quot;&lt;b&gt;\""));
+        assertTrue(html.contains("form=\"delete-7\""));
+        assertTrue(html.contains("action=\"/admin/questions/8/delete\""));
+        assertTrue(html.contains("form=\"delete-8\""));
+        assertFalse(html.contains("/admin/questions/9/delete"));
+        assertFalse(html.contains("form=\"delete-9\""));
+
+        QuestionDetailViewModel detail = new QuestionDetailViewModel();
+        detail.setId(3);
+        detail.setName("詳細の問題");
+        assertFalse(detailHtml(detail).contains("/admin/questions/3/delete"));
+        assertFalse(detailHtml(detail).contains(">削除</button>"));
+        detail.setDeletable(true);
+        String deletable = detailHtml(detail);
+        assertTrue(deletable.contains("src=\"/js/admin/question-delete.js\""));
+        assertTrue(deletable.contains("action=\"/admin/questions/3/delete\""));
+        assertTrue(deletable.contains("data-name=\"詳細の問題\""));
+        assertTrue(deletable.contains(">削除</button>"));
+    }
+
+    @Test
     void 一覧の難易度が空なら絞り込まない() throws Exception {
         mockMvc.perform(get("/admin/questions").param("keyword", "").param("difficulty", "")
                         .with(user(loginUser(1, true, false))))
