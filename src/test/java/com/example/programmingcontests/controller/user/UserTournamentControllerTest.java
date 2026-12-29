@@ -100,6 +100,7 @@ class UserTournamentControllerTest {
         detail.setFinished(true);
 
         open(detail)
+                .andExpect(content().string(entered ? containsString("参加確定") : not(containsString("参加確定"))))
                 .andExpect(content().string(containsString(WAITING)))
                 .andExpect(content().string(not(containsString(RESULT_LINK))))
                 .andExpect(content().string(not(containsString(ENTRY_CLOSED))))
