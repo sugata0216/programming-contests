@@ -49,7 +49,7 @@ public class AdminQuestionController {
                        @RequestParam(required = false) Integer difficulty,
                        Model model) {
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
-        model.addAttribute("approvedQuestions", questionService.getApprovedQuestions(keyword, difficulty));
+        model.addAttribute("approvedQuestions", questionService.getApprovedQuestions(keyword, difficulty, loginUser));
         model.addAttribute("draftQuestions", questionService.getDraftQuestions(loginUser));
         model.addAttribute("requestedGroups", questionService.getRequestedQuestionGroups(loginUser));
         model.addAttribute("difficulties", difficultyService.getAllDifficulties());

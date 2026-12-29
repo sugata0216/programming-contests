@@ -30,7 +30,7 @@ class DifficultyMapperTest {
         // TRUNCATE もテストの終わりにロールバックされる
         jdbcTemplate.update("TRUNCATE questions, difficulty CASCADE");
         jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('初級', 15)");
-        jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration) VALUES ('中級', 30)");
+        jdbcTemplate.update("INSERT INTO difficulty (name, estimated_duration, points) VALUES ('中級', 30, 300)");
     }
 
     @Test
@@ -38,6 +38,7 @@ class DifficultyMapperTest {
         List<Difficulty> list = difficultyMapper.getAllDifficulties();
         assertEquals(List.of("初級", "中級"), list.stream().map(Difficulty::getName).toList());
         assertEquals(15, list.get(0).getEstimatedDuration());
+        assertEquals(300, list.get(1).getPoints());
     }
 
     @Test

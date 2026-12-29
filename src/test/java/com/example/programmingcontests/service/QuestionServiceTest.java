@@ -132,7 +132,7 @@ class QuestionServiceTest {
         item.setStatementSummary("問題文");
         when(questionRepository.getApprovedListItems("問題", 2)).thenReturn(List.of(item));
 
-        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(" 問題 ", 2);
+        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(" 問題 ", 2, organizer());
 
         assertEquals(1, items.size());
         assertEquals(3, items.get(0).getId());
@@ -143,9 +143,54 @@ class QuestionServiceTest {
 
     @Test
     void 検索の条件がなければ承認済みを絞り込まない() {
-        questionService.getApprovedQuestions(null, null);
+        questionService.getApprovedQuestions(null, null, admin());
 
         verify(questionRepository).getApprovedListItems("", null);
+    }
+
+    // admin() の id は 1、organizer() の id は 2
+    private QuestionListItemDto listItemOf(int createdUserId, boolean inStartedTournament) {
+        QuestionListItemDto item = listItem(null, null, false);
+        item.setCreatedUserId(createdUserId);
+        item.setInStartedTournament(inStartedTournament);
+        return item;
+    }
+
+    private List<Boolean> editables(List<QuestionListItemViewModel> items) {
+        return items.stream().map(QuestionListItemViewModel::isEditable).toList();
+    }
+
+    @Test
+    void 承認済みは管理者だけが編集でき開催中か終了した大会で出題した問題は編集できない() {
+        when(questionRepository.getApprovedListItems("", null))
+                .thenReturn(List.of(listItemOf(2, false), listItemOf(1, false), listItemOf(2, true)));
+
+        assertEquals(List.of(true, true, false), editables(questionService.getApprovedQuestions(null, null, admin())));
+        assertEquals(List.of(false, false, false), editables(questionService.getApprovedQuestions(null, null, organizer())));
+    }
+
+    @Test
+    void 仮保存は作成者だけが編集でき開催中か終了した大会で出題した問題は編集できない() {
+        List<QuestionListItemDto> items = List.of(listItemOf(1, false), listItemOf(2, false), listItemOf(2, true));
+        when(questionRepository.getDraftListItems(null)).thenReturn(items);
+        when(questionRepository.getDraftListItems(2)).thenReturn(items);
+
+        assertEquals(List.of(true, false, false), editables(questionService.getDraftQuestions(admin())));
+        assertEquals(List.of(false, true, false), editables(questionService.getDraftQuestions(organizer())));
+    }
+
+    @Test
+    void 問題詳細でも編集できる人と問題は編集の権限と同じ() {
+        questionForDetail(2, false);
+        assertTrue(questionService.getQuestionDetail(3, organizer()).isEditable());
+        assertFalse(questionService.getQuestionDetail(3, admin()).isEditable());
+
+        questionForDetail(2, true);
+        assertFalse(questionService.getQuestionDetail(3, organizer()).isEditable());
+        assertTrue(questionService.getQuestionDetail(3, admin()).isEditable());
+
+        when(questionRepository.isQuestionInStartedTournament(3)).thenReturn(true);
+        assertFalse(questionService.getQuestionDetail(3, admin()).isEditable());
     }
 
     @Test
@@ -476,15 +521,36 @@ class QuestionServiceTest {
     @Test
     void createQuestion_unknownLanguage_throws() {
         QuestionForm form = validForm();
+        form.getModelAnswers().clear();
         form.getModelAnswers().add(modelAnswer(99, "code"));
-        assertInvalid(form);
+        assertInvalidWithMessage(form, "模範解答の言語を選択してください");
     }
 
     @Test
-    void createQuestion_duplicateLanguage_throws() {
+    void 模範解答が2つ以上なら同じ言語でも違う言語でも入力エラー() {
+        for (int languageId : new int[]{1, 2}) {
+            QuestionForm form = validForm();
+            form.getModelAnswers().add(modelAnswer(languageId, "another"));
+            assertInvalidWithMessage(form, "模範解答は1つにしてください");
+        }
+    }
+
+    // 画面のフォームは改行を CRLF で送る。試し実行と同じ LF で採点できるように直して保存する
+    @Test
+    void テストケースと模範解答の改行はLFで保存する() {
         QuestionForm form = validForm();
-        form.getModelAnswers().add(modelAnswer(1, "another"));
-        assertInvalid(form);
+        form.getTestcases().set(0, testcase("1\r\n2\r\n", "3\r\n4", true));
+        form.getModelAnswers().set(0, modelAnswer(1, "a\r\nb"));
+
+        questionService.createQuestion(form, admin());
+
+        ArgumentCaptor<Testcase> testcase = ArgumentCaptor.forClass(Testcase.class);
+        verify(testcaseRepository, times(3)).insertTestcase(testcase.capture());
+        assertEquals("1\n2\n", testcase.getAllValues().get(0).getStdin());
+        assertEquals("3\n4", testcase.getAllValues().get(0).getExpectedOutput());
+        ArgumentCaptor<ModelAnswer> modelAnswer = ArgumentCaptor.forClass(ModelAnswer.class);
+        verify(modelAnswerRepository).insertModelAnswer(modelAnswer.capture());
+        assertEquals("a\nb", modelAnswer.getValue().getAnswer());
     }
 
     @Test
@@ -513,7 +579,6 @@ class QuestionServiceTest {
         form.getTestcases().add(null);
         form.getTestcases().add(testcase("2 3", "5", false));
         form.getModelAnswers().add(null);
-        form.getModelAnswers().add(modelAnswer(2, "code"));
 
         assertEquals(10, questionService.createQuestion(form, admin()));
 
@@ -522,7 +587,7 @@ class QuestionServiceTest {
         verify(testcaseRepository, times(4)).insertTestcase(testcase.capture());
         assertEquals(1, testcase.getAllValues().get(0).getDisplayOrder());
         assertEquals(4, testcase.getAllValues().get(3).getDisplayOrder());
-        verify(modelAnswerRepository, times(2)).insertModelAnswer(any());
+        verify(modelAnswerRepository, times(1)).insertModelAnswer(any());
     }
 
     @Test

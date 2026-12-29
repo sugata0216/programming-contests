@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const difficultyOptions =
         document.querySelectorAll(".difficulty-option");
+    const difficultyInput = document.getElementById("difficultyInput");
 
     difficultyOptions.forEach(function (option) {
 
@@ -16,6 +17,7 @@ document.addEventListener("DOMContentLoaded", function () {
             });
 
             option.classList.add("selected");
+            difficultyInput.value = option.dataset.id;
 
         });
 
@@ -50,7 +52,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-    addExample.addEventListener("click", function () {
+    function addExampleItem() {
 
         const number = exampleList.querySelectorAll(".example-item").length + 1;
 
@@ -58,6 +60,7 @@ document.addEventListener("DOMContentLoaded", function () {
         item.className = "example-item";
 
         item.innerHTML = `
+            <input type="hidden" value="true">
             <div class="item-heading">
                 <strong>例${number}</strong>
                 <button type="button" class="delete-button">削除</button>
@@ -79,7 +82,9 @@ document.addEventListener("DOMContentLoaded", function () {
         exampleList.appendChild(item);
         updateExampleCount();
 
-    });
+    }
+
+    addExample.addEventListener("click", addExampleItem);
 
     exampleList.addEventListener("click", function (event) {
 
@@ -121,7 +126,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     }
 
-    addTest.addEventListener("click", function () {
+    function addTestItem() {
 
         const number = testList.querySelectorAll(".test-item").length + 1;
 
@@ -129,6 +134,7 @@ document.addEventListener("DOMContentLoaded", function () {
         item.className = "test-item";
 
         item.innerHTML = `
+            <input type="hidden" value="false">
             <div class="item-heading">
                 <strong>テストケース${number}</strong>
                 <button type="button" class="delete-button">削除</button>
@@ -150,7 +156,9 @@ document.addEventListener("DOMContentLoaded", function () {
         testList.appendChild(item);
         updateTestCount();
 
-    });
+    }
+
+    addTest.addEventListener("click", addTestItem);
 
     testList.addEventListener("click", function (event) {
 
@@ -158,8 +166,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const items = testList.querySelectorAll(".test-item");
 
-        if (items.length <= 2) {
-            alert("テストケースは最低2つ必要です。");
+        if (items.length <= 1) {
+            alert("テストケースは最低1つ必要です。");
             return;
         }
 
@@ -167,6 +175,17 @@ document.addEventListener("DOMContentLoaded", function () {
         updateTestCount();
 
     });
+
+
+    // 必要な件数に足りない分は、空の行を出しておく
+    while (exampleList.querySelectorAll(".example-item").length < 2) {
+        addExampleItem();
+    }
+    while (testList.querySelectorAll(".test-item").length < 1) {
+        addTestItem();
+    }
+    updateExampleCount();
+    updateTestCount();
 
 
     // ==========================
@@ -181,6 +200,10 @@ document.addEventListener("DOMContentLoaded", function () {
     const previewImage = document.getElementById("previewImage");
     const removeImage = document.getElementById("removeImage");
 
+    // サーバーで受け付ける形式と同じ
+    const IMAGE_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
     let imageUrl = null;
 
     selectImage.addEventListener("click", function () {
@@ -190,13 +213,22 @@ document.addEventListener("DOMContentLoaded", function () {
     imageInput.addEventListener("change", function () {
         if (imageInput.files.length > 0) {
             showImage(imageInput.files[0]);
+        } else {
+            clearImage();
         }
     });
 
     function showImage(file) {
 
-        if (!file.type.startsWith("image/")) {
-            alert("画像ファイルを選択してください。");
+        if (!IMAGE_TYPES.includes(file.type)) {
+            clearImage();
+            alert("画像は JPEG、PNG、GIF、WebP のいずれかを選択してください。");
+            return;
+        }
+
+        if (file.size > IMAGE_MAX_BYTES) {
+            clearImage();
+            alert("画像は5MB以内にしてください。");
             return;
         }
 
@@ -229,13 +261,18 @@ document.addEventListener("DOMContentLoaded", function () {
         const file = event.dataTransfer.files[0];
 
         if (file) {
+            // 画像は1枚なので、複数ドロップされても最初の1枚だけを選ぶ
+            const selected = new DataTransfer();
+            selected.items.add(file);
+            imageInput.files = selected.files;
             showImage(file);
-            imageInput.files = event.dataTransfer.files;
         }
 
     });
 
-    removeImage.addEventListener("click", function () {
+    removeImage.addEventListener("click", clearImage);
+
+    function clearImage() {
 
         if (imageUrl) {
             URL.revokeObjectURL(imageUrl);
@@ -248,7 +285,7 @@ document.addEventListener("DOMContentLoaded", function () {
         imagePreview.hidden = true;
         uploadMessage.hidden = false;
 
-    });
+    }
 
 
     // ==========================
@@ -257,11 +294,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const saveButton = document.getElementById("saveButton");
 
-    saveButton.addEventListener("click", function () {
+    document.getElementById("questionForm").addEventListener("submit", function () {
 
-        // ここにSpring Boot側への保存処理を接続する
-        alert("保存処理はまだ接続されていません。");
+        // 入力例・出力例、テストケースの順に、画面に並んだとおりの番号を付ける
+        document.querySelectorAll("#exampleList .example-item, #testList .test-item").forEach(function (item, index) {
 
+            const textareas = item.querySelectorAll("textarea");
+
+            item.querySelector("input[type=hidden]").name = `testcases[${index}].sample`;
+            textareas[0].name = `testcases[${index}].stdin`;
+            textareas[1].name = `testcases[${index}].expectedOutput`;
+
+        });
+
+        // 続けて押して二重に登録しないようにする
+        saveButton.disabled = true;
+
+    });
+
+    // ブラウザの「戻る」で戻ったときは、また保存できるようにする
+    window.addEventListener("pageshow", function () {
+        saveButton.disabled = false;
     });
 
 });

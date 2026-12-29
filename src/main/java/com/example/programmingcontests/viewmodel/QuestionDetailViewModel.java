@@ -15,6 +15,8 @@ public class QuestionDetailViewModel {
     /** 「下書き」「未承認（判定待ち）」「未承認（拒否）」「未承認（保留）」「承認済み」のどれか */
     private String statusLabel;
     private String statusDescription;
+    /** ログイン中の人が編集できるか */
+    private boolean editable;
 
     private String statement;
     private String explanationInput;

@@ -25,7 +25,9 @@ public interface QuestionMapper {
     // 問題一覧の「承認済み」。keyword は問題名の一部で、空文字なら絞り込まない（% なども文字のまま探す）。
     // difficulty は null なら絞り込まない
     @Select("SELECT q.id, q.name, d.name AS difficulty_name,"
-            + " CASE WHEN char_length(q.statement) > 60 THEN left(q.statement, 60) || '…' ELSE q.statement END AS statement_summary"
+            + " CASE WHEN char_length(q.statement) > 60 THEN left(q.statement, 60) || '…' ELSE q.statement END AS statement_summary,"
+            + " q.created_user_id, EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id"
+            + " WHERE ql.question_id = q.id AND t.status IN ('ongoing', 'after')) AS in_started_tournament"
             + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
             + " WHERE q.is_approved = true AND q.is_deleted = false"
             + " AND strpos(lower(q.name), lower(#{keyword})) > 0"
@@ -34,7 +36,9 @@ public interface QuestionMapper {
     List<QuestionListItemDto> getApprovedListItems(@Param("keyword") String keyword, @Param("difficulty") Integer difficulty);
 
     // 問題一覧の「仮保存」。createdUserId が null なら全員分
-    @Select("SELECT q.id, q.name, d.name AS difficulty_name"
+    @Select("SELECT q.id, q.name, d.name AS difficulty_name,"
+            + " q.created_user_id, EXISTS (SELECT 1 FROM question_list ql JOIN tournaments t ON t.id = ql.tournament_id"
+            + " WHERE ql.question_id = q.id AND t.status IN ('ongoing', 'after')) AS in_started_tournament"
             + " FROM questions q JOIN difficulty d ON d.id = q.difficulty"
             + " WHERE q.is_draft = true AND q.is_approved = false AND q.is_deleted = false"
             + " AND (CAST(#{createdUserId} AS integer) IS NULL OR q.created_user_id = CAST(#{createdUserId} AS integer))"

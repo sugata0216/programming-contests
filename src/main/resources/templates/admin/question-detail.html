@@ -25,6 +25,8 @@
               th:text="${question.difficultyName}">初級</span>
         <span class="estimated-time" th:text="|目安 ${question.estimatedDuration}分|">目安 5分</span>
         <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
+        <a class="back-list-button" th:if="${question.editable}"
+           th:href="@{/admin/questions/{id}/edit(id=${question.id})}" href="question-form.html">編集</a>
     </div>
 
     <div class="status-banner" role="status" th:if="${successMessage}">
