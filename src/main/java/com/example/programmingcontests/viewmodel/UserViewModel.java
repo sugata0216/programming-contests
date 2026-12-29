@@ -10,4 +10,6 @@ public class UserViewModel {
     private String role;
     private String roleLabel;
     private boolean self;
+    /** 今年度分のメール認証が済んでいるか */
+    private boolean mailVerified;
 }

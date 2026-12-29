@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.RoleCountDto;
 import com.example.programmingcontests.entity.User;
 import org.apache.ibatis.annotations.*;
 
@@ -7,9 +8,25 @@ import java.util.List;
 
 @Mapper
 public interface UserMapper {
+    // ユーザー管理画面の絞り込み。keyword は名前かメールアドレスの一部で、空文字なら絞り込まない（% なども文字のまま探す）。
+    // role は admin・organizer・user のどれかで、空文字なら絞り込まない。両方のフラグが立つ行は管理者として扱う
+    String SEARCH_CONDITION = " WHERE (strpos(lower(name), lower(#{keyword})) > 0 OR strpos(lower(mail), lower(#{keyword})) > 0)"
+            + " AND (#{role} = '' OR #{role} = CASE WHEN is_admin THEN 'admin' WHEN is_organizer THEN 'organizer' ELSE 'user' END)";
+
     // 一覧には password を使わないので、取得しない
-    @Select("SELECT id, mail, name, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users ORDER BY id")
-    List<User> getAllUsers();
+    @Select("SELECT id, mail, name, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users"
+            + SEARCH_CONDITION + " ORDER BY id LIMIT #{limit} OFFSET #{offset}")
+    List<User> selectUsers(@Param("keyword") String keyword, @Param("role") String role,
+                           @Param("limit") int limit, @Param("offset") int offset);
+
+    @Select("SELECT COUNT(*) FROM users" + SEARCH_CONDITION)
+    int countUsers(@Param("keyword") String keyword, @Param("role") String role);
+
+    // ロール別の人数。両方のフラグが立つ行は管理者として数える
+    @Select("SELECT COUNT(*) FILTER (WHERE NOT is_admin AND NOT is_organizer) AS user_count,"
+            + " COUNT(*) FILTER (WHERE NOT is_admin AND is_organizer) AS organizer_count,"
+            + " COUNT(*) FILTER (WHERE is_admin) AS admin_count FROM users")
+    RoleCountDto countUsersByRole();
 
     @Select("SELECT id, mail, name, password, is_admin, is_organizer, is_active, authenticated_at, created_at FROM users WHERE mail = #{mail}")
     User getUserByMail(String mail);
