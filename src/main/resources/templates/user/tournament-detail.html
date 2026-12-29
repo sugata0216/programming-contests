@@ -61,11 +61,16 @@
                       th:action="@{/programmingContests/{url}/withdraw(url=${tournament.url})}" method="post">
                     <button type="submit" class="entry-button">辞退</button>
                 </form>
-                <p th:if="${!tournament.entered and !tournament.entryOpen}">エントリー受付は終了しました。</p>
-                <p th:if="${tournament.entered and tournament.confirmed}">開始30分前を過ぎたため、辞退できません。</p>
+                <p th:if="${!tournament.finished and !tournament.entered and !tournament.entryOpen}">エントリー受付は終了しました。</p>
+                <p th:if="${!tournament.finished and tournament.entered and tournament.confirmed}">開始30分前を過ぎたため、辞退できません。</p>
+                <p th:if="${tournament.finished and !tournament.resultPublished}">大会は終了しました。結果の公開をお待ちください。</p>
                 <a class="problem-button" th:if="${tournament.ongoing and tournament.entered}"
                    th:href="@{/programmingContests/{url}/problems(url=${tournament.url})}">
                     問題を見る
+                </a>
+                <a class="problem-button" th:if="${tournament.resultPublished}"
+                   th:href="@{/history/{url}(url=${tournament.url})}">
+                    最終結果を見る
                 </a>
             </div>
         </div>
