@@ -133,6 +133,27 @@ class HistoryServiceTest {
                 questions.stream().map(TournamentQuestionViewModel::getDifficultyClass).toList());
     }
 
+    private static TournamentQuestionDto question(int id, boolean approved, boolean deleted) {
+        TournamentQuestionDto dto = question(id, "問題" + id, "初級");
+        dto.setId(id);
+        dto.setApproved(approved);
+        dto.setDeleted(deleted);
+        return dto;
+    }
+
+    @Test
+    void 承認済みで削除されていない問題だけリンクにする() {
+        when(tournamentRepository.findHistoryDetail("spring")).thenReturn(detailDto("2024-07-21T04:00Z", 60));
+        when(tournamentRepository.findTopRankings(7)).thenReturn(List.of());
+        when(tournamentRepository.findTournamentQuestions(7)).thenReturn(List.of(
+                question(11, true, false), question(12, false, false), question(13, true, true)));
+
+        List<TournamentQuestionViewModel> questions = historyService.getDetail("spring").getQuestions();
+
+        assertEquals(List.of(11, 12, 13), questions.stream().map(TournamentQuestionViewModel::getId).toList());
+        assertEquals(List.of(true, false, false), questions.stream().map(TournamentQuestionViewModel::isLinkable).toList());
+    }
+
     @Test
     void 二位のクラスを付ける() {
         when(tournamentRepository.findHistoryDetail("spring")).thenReturn(detailDto("2024-07-21T04:00Z", 60));

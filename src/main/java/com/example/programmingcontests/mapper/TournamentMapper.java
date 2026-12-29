@@ -87,9 +87,10 @@ public interface TournamentMapper {
             """)
     List<RankingDto> selectTopRankings(int tournamentId);
 
-    /** 大会で出題した問題を、出題順に難易度の名前付きで返す */
+    /** 大会で出題した問題を、出題順に難易度の名前付きで返す。出題したあとで削除された問題も含める */
     @Select("""
-            SELECT ql.question_order, q.name, q.statement, d.name AS difficulty_name
+            SELECT ql.question_order, q.id, q.name, q.statement, d.name AS difficulty_name,
+                   q.is_approved AS approved, q.is_deleted AS deleted
             FROM question_list ql
             JOIN questions q ON q.id = ql.question_id
             JOIN difficulty d ON d.id = q.difficulty

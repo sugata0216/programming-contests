@@ -151,10 +151,12 @@ public class HistoryService {
     static TournamentQuestionViewModel toViewModel(int number, TournamentQuestionDto dto) {
         TournamentQuestionViewModel viewModel = new TournamentQuestionViewModel();
         viewModel.setNumber(number);
+        viewModel.setId(dto.getId());
         viewModel.setName(dto.getName());
         viewModel.setStatement(dto.getStatement());
         viewModel.setDifficultyName(dto.getDifficultyName());
         viewModel.setDifficultyClass(DIFFICULTY_CLASSES.getOrDefault(dto.getDifficultyName(), ""));
+        viewModel.setLinkable(dto.isApproved() && !dto.isDeleted());
         return viewModel;
     }
 

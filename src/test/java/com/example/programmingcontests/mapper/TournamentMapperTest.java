@@ -402,6 +402,25 @@ class TournamentMapperTest {
     }
 
     @Test
+    void 出題した問題のidと承認と削除の状態を返す() {
+        int id = insertFinishedTournament("history-question-state-2099");
+        int approved = insertQuestion("状態の問題1");
+        int unapproved = insertQuestion("状態の問題2");
+        int deleted = insertQuestion("状態の問題3");
+        jdbcTemplate.update("UPDATE questions SET is_approved = false WHERE id = ?", unapproved);
+        jdbcTemplate.update("UPDATE questions SET is_deleted = true WHERE id = ?", deleted);
+        tournamentMapper.insertQuestionList(id, approved, 1);
+        tournamentMapper.insertQuestionList(id, unapproved, 2);
+        tournamentMapper.insertQuestionList(id, deleted, 3);
+
+        List<TournamentQuestionDto> questions = tournamentMapper.selectTournamentQuestions(id);
+
+        assertEquals(List.of(approved, unapproved, deleted), questions.stream().map(TournamentQuestionDto::getId).toList());
+        assertEquals(List.of(true, false, true), questions.stream().map(TournamentQuestionDto::isApproved).toList());
+        assertEquals(List.of(false, false, true), questions.stream().map(TournamentQuestionDto::isDeleted).toList());
+    }
+
+    @Test
     void FOR_UPDATEで読むと大会を返し削除済みならnull() {
         Tournament tournament = newTournament("for-update-2099", null);
         tournamentMapper.insertTournament(tournament);
