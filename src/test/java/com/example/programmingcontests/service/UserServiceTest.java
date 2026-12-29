@@ -198,6 +198,16 @@ class UserServiceTest {
     }
 
     @Test
+    void 八人までは1ページで九人から2ページになる() {
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(9, 0, 0));
+
+        when(userRepository.countUsers("", "")).thenReturn(8);
+        assertEquals(1, userService.getUserPage("", "", 1, 9).getTotalPages());
+        when(userRepository.countUsers("", "")).thenReturn(9);
+        assertEquals(2, userService.getUserPage("", "", 1, 9).getTotalPages());
+    }
+
+    @Test
     void 該当者がいなくても1ページとする() {
         when(userRepository.countUsersByRole()).thenReturn(roleCount(1, 0, 0));
 

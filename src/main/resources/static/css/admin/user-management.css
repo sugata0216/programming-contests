@@ -124,9 +124,14 @@ body {
 }
 
 .user-table-wrapper {
-    overflow: hidden;
+    overflow-x: auto; /* 狭い画面では表の中だけ横にスクロールさせる */
     border-radius: 12px;
     background: var(--color-surface);
+}
+
+/* ページ送りがないときの間隔 */
+.user-table-wrapper + .back-link {
+    margin-top: 24px;
 }
 
 .user-table {
