@@ -207,6 +207,18 @@ class RankingServiceTest {
         assertEquals(List.of("今の1位"), names(rankingService.getScoreboard(10, START.plusMinutes(70))));
     }
 
+    // DB とアプリの時計がずれていると、終了になった大会でも、アプリの時刻では終了時刻より前のことがある
+    @Test
+    void 終了になっていれば時刻によらず停止時点の順位と残り0秒を返す() {
+        givenScoreboardTournament("after", 10);
+
+        ScoreboardViewModel scoreboard = rankingService.getScoreboard(10, START.plusMinutes(40));
+
+        assertEquals(0, scoreboard.getRemainingSeconds());
+        assertEquals("大会終了", scoreboard.getStatusLabel());
+        assertEquals(List.of("停止時点の1位", "10位A", "10位B"), names(scoreboard));
+    }
+
     @Test
     void 結果を公開したら更新停止を設定した大会でも最終結果を返す() {
         givenScoreboardTournament("after", 10);

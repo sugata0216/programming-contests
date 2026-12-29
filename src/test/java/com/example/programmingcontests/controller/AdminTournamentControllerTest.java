@@ -591,6 +591,19 @@ class AdminTournamentControllerTest {
     }
 
     @Test
+    void 公開を待つ注記は結果を公開したら隠す() throws Exception {
+        assertFalse(scoreboardHtml(true, 600, List.of()).contains("hidden=\"hidden\""));
+
+        ScoreboardViewModel published = new ScoreboardViewModel();
+        published.setResultPublished(true);
+        published.setRankings(List.of());
+        when(rankingService.getScoreboard(7)).thenReturn(published);
+        mockMvc.perform(get("/admin/tournaments/7/scoreboard").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("id=\"resultNote\" hidden=\"hidden\"")))
+                .andExpect(content().string(containsString("data-result-published=\"true\"")));
+    }
+
+    @Test
     void スコアボードを開けなければ一覧へ戻し利用者は403() throws Exception {
         when(rankingService.getScoreboard(7))
                 .thenThrow(new ScoreboardNotAvailableException("スコアボードは大会の開始後に開けます"));

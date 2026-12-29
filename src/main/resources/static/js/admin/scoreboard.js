@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const rows = document.getElementById("rankingRows");
     const rowTemplate = document.getElementById("rankingRow");
     const emptyTemplate = document.getElementById("emptyRow");
+    const note = document.getElementById("resultNote");
 
     let endsAt;
     let shownRankings = null;
@@ -30,7 +31,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const response = await fetch(board.dataset.apiUrl, {signal: AbortSignal.timeout(TIMEOUT_MS)});
             // ログインが切れたか、大会を見られなくなった。続けても成功しない
             if ([401, 403, 404].includes(response.status)) {
-                setText(statusText, "画面を再読み込みしてください。");
+                showStatus(false, "自動更新停止中", "画面を再読み込みしてください。");
                 return;
             }
             if (!response.ok) {
@@ -49,10 +50,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function show(scoreboard) {
         setRemaining(scoreboard.remainingSeconds);
-        statusArea.classList.toggle("scoreboard__status--active", scoreboard.autoUpdating);
-        statusArea.classList.toggle("scoreboard__status--stopped", !scoreboard.autoUpdating);
-        setText(statusLabel, scoreboard.statusLabel);
-        setText(statusText, scoreboard.statusText);
+        showStatus(scoreboard.autoUpdating, scoreboard.statusLabel, scoreboard.statusText);
+        note.hidden = scoreboard.resultPublished;
 
         const rankings = JSON.stringify(scoreboard.rankings);
         if (rankings !== shownRankings) {
@@ -61,6 +60,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 ? [emptyTemplate.content.cloneNode(true)]
                 : scoreboard.rankings.map(createRow)));
         }
+    }
+
+    function showStatus(active, label, text) {
+        statusArea.classList.toggle("scoreboard__status--active", active);
+        statusArea.classList.toggle("scoreboard__status--stopped", !active);
+        setText(statusLabel, label);
+        setText(statusText, text);
     }
 
     function createRow(ranking) {

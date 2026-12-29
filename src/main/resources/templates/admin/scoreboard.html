@@ -59,7 +59,7 @@
       </table>
     </div>
 
-    <p class="scoreboard__note">最終結果は、大会運営の確認後に大会詳細画面で公開されます。</p>
+    <p class="scoreboard__note" id="resultNote" th:hidden="${scoreboard.resultPublished}">最終結果は、大会運営の確認後に大会詳細画面で公開されます。</p>
   </main>
 
   <!-- 自動更新のときに scoreboard.js が使う行のひな形。上の表の行と同じ形にする -->
