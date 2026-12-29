@@ -4,21 +4,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" th:href="@{/css/admin/tournament-detail.css}" href="/src/main/resources/static/css/admin/tournament-detail.css">
+    <link rel="stylesheet" th:href="@{/css/admin/tournament-detail.css}" href="../../static/css/admin/tournament-detail.css">
 
     <title>大会詳細</title>
 </head>
-<body>
+<body th:with="draft=${tournament.statusLabel == '下書き'}, published=${tournament.statusLabel == '公開済み'}">
 
 <div class="page-container">
 
     <!-- 戻るボタン -->
-    <a href="#" class="back-link">← 問題一覧へ戻る</a>
+    <a href="tournament-list.html" th:href="@{/admin/tournaments}" class="back-link">← 大会一覧へ戻る</a>
 
     <!-- 大会タイトル -->
     <div class="title-area">
-        <h1>2024年 新入生歓迎プログラミング大会</h1>
-        <span class="published-badge">公開済み</span>
+        <h1 th:text="${tournament.name}">2024年 新入生歓迎プログラミング大会</h1>
+        <span class="published-badge" th:text="${tournament.statusLabel}">公開済み</span>
     </div>
 
     <!-- メインコンテンツ -->
@@ -27,22 +27,22 @@
         <!-- 左側：大会情報 -->
         <section class="detail-card">
 
-            <div class="card-header">
+            <div class="card-header" th:text="${draft} ? '下書き内容の確認' : '大会の情報'">
                 下書き内容の確認
             </div>
 
             <!-- 開始日時 -->
             <div class="detail-row">
                 <div class="detail-label">開始日時</div>
-                <div class="detail-value">
-                    2026/12/18（金）11:30～12:30
+                <div class="detail-value" th:text="${tournament.periodText}">
+                    2026/12/18(金) 11:30～12:30
                 </div>
             </div>
 
             <!-- 制限時間 -->
             <div class="detail-row">
                 <div class="detail-label">制限時間</div>
-                <div class="detail-value">
+                <div class="detail-value" th:text="|${tournament.timeLimit}分|">
                     60分
                 </div>
             </div>
@@ -50,10 +50,7 @@
             <!-- 概要 -->
             <div class="detail-row overview-row">
                 <div class="detail-label">概要</div>
-                <div class="detail-value">
-                    学内で開催される第4回のプログラミング大会です。<br>
-                    2コマ目の時間を使って行います。
-                </div>
+                <div class="detail-value" style="white-space: pre-line" th:text="${tournament.description}">学内で開催される第4回のプログラミング大会です。</div>
             </div>
 
             <!-- 大会URL -->
@@ -61,17 +58,13 @@
                 <div class="detail-label">大会のURL</div>
 
                 <div class="detail-value url-value">
-                    <a href="https://himehina.jp/"
-                       target="_blank"
-                       id="contestUrl">
-                        https://himehina.jp/
-                    </a>
+                    <!--/* 開けるのは利用者だけなので、リンクにはしない */-->
+                    <span id="contestUrl" th:text="${tournament.entryUrl}">https://example.com/programmingContests/spring</span>
 
-                    <button class="copy-button"
-                            type="button"
-                            onclick="copyContestUrl()">
+                    <button class="copy-button" id="copyUrlButton" type="button" aria-label="大会のURLをコピー">
                         <span>▢</span>
                     </button>
+                    <span id="copyResult" role="status"></span>
                 </div>
             </div>
 
@@ -84,67 +77,14 @@
 
                     <div class="problem-list">
 
-                        <div class="problem-item">
-                            <span class="problem-number">問1</span>
-                            <span class="problem-name">偶数の合計値の計算</span>
-                            <span class="difficulty beginner">初級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問2</span>
-                            <span class="problem-name">FizzBuzz</span>
-                            <span class="difficulty beginner">初級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問3</span>
-                            <span class="problem-name">文字列の反転</span>
-                            <span class="difficulty beginner">初級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問4</span>
-                            <span class="problem-name">素数判定</span>
-                            <span class="difficulty intermediate">中級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問5</span>
-                            <span class="problem-name">最大公約数</span>
-                            <span class="difficulty intermediate">中級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問6</span>
-                            <span class="problem-name">回分の判定</span>
-                            <span class="difficulty intermediate">中級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問7</span>
-                            <span class="problem-name">フィボナッチ数列</span>
-                            <span class="difficulty advanced">上級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問8</span>
-                            <span class="problem-name">バブルソート</span>
-                            <span class="difficulty advanced">上級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問9</span>
-                            <span class="problem-name">ナップサック問題</span>
-                            <span class="difficulty expert">超級</span>
-                        </div>
-
-                        <div class="problem-item">
-                            <span class="problem-number">問10</span>
-                            <span class="problem-name">最短経路問題</span>
-                            <span class="difficulty expert">超級</span>
+                        <div class="problem-item" th:each="question : ${tournament.questions}">
+                            <span class="problem-number" th:text="|問${question.number}|">問1</span>
+                            <span class="problem-name" th:text="${question.name}">偶数の合計値の計算</span>
+                            <span class="difficulty" th:classappend="${question.difficultyClass}" th:text="${question.difficultyName}">初級</span>
                         </div>
 
                     </div>
+                    <span th:if="${#lists.isEmpty(tournament.questions)}">まだ選ばれていません</span>
 
                 </div>
 
@@ -153,8 +93,8 @@
             <!-- スコアボード停止 -->
             <div class="scoreboard-stop-row">
                 <span class="detail-label">スコアボード停止</span>
-                <span class="stop-value">
-                    する（終了の5分前 12:25 から）
+                <span class="stop-value" th:text="${tournament.stopText}">
+                    する(終了の5分前 12:25 から)
                 </span>
             </div>
 
@@ -173,44 +113,52 @@
 
                 <div class="operation-content">
 
-                    <div class="published-status">
-                        公開済み（通知メール送信済み）
+                    <div class="published-status" th:text="${tournament.remainingText} ?: ${tournament.statusLabel}">
+                        公開済み
                     </div>
 
-                    <button class="publish-button" id="openPublishModal" type="button">
+                    <button class="publish-button" id="openModal" type="button" th:if="${draft}">
+                        公開する
+                    </button>
+
+                    <button class="publish-button" id="openModal" type="button" th:if="${tournament.startable}">
                         開始する
                     </button>
 
-                    <button class="edit-button" type="button">
-                        編集する
-                    </button>
+                    <th:block th:if="${published and !tournament.startable}">
+                        <button class="publish-button" type="button" style="opacity: 0.5; cursor: not-allowed" disabled>開始する</button>
+                        <small>開始日時になると開始できます</small>
+                    </th:block>
+
+                    <form method="get" action="#" th:if="${draft}"
+                          th:action="@{/admin/tournaments/{id}/edit(id=${tournament.id})}">
+                        <button class="edit-button" type="submit">編集する</button>
+                    </form>
+
+                    <form method="get" action="#" th:if="${tournament.statusLabel == '終了'}"
+                          th:action="@{/admin/history/{url}(url=${tournament.url})}">
+                        <button class="edit-button" type="submit">結果の確認と公開</button>
+                    </form>
 
                 </div>
 
             </section>
 
 
-            <!-- 参加者・スコアカード -->
-            <section class="side-card participant-card">
+            <!-- 参加者カード -->
+            <section class="side-card participant-card" th:unless="${draft}">
 
                 <div class="card-header">
-                    参加者・スコア
+                    参加者
                 </div>
 
                 <div class="side-link-list">
 
-                    <a href="#" class="side-link">
+                    <a href="participant-list.html" class="side-link"
+                       th:href="@{/admin/tournaments/{id}/participants(id=${tournament.id})}">
                         <div>
                             <strong>参加者一覧</strong>
-                            <small>エントリー38人</small>
-                        </div>
-                        <span class="arrow">→</span>
-                    </a>
-
-                    <a href="#" class="side-link">
-                        <div>
-                            <strong>スコアボード</strong>
-                            <small>順位表を表示します</small>
+                            <small th:text="|エントリー${tournament.participantCount}人|">エントリー38人</small>
                         </div>
                         <span class="arrow">→</span>
                     </a>
@@ -225,109 +173,45 @@
 
 </div>
 
+<!-- 公開・開始の確認ポップアップ -->
+<div class="modal-overlay" id="confirmModal" th:if="${draft or tournament.startable}">
 
-<!-- URLコピー処理 -->
-<script>
-    function copyContestUrl() {
-
-        const url = document.getElementById("contestUrl").href;
-
-        navigator.clipboard.writeText(url)
-            .then(() => {
-                alert("大会URLをコピーしました！");
-            })
-            .catch(() => {
-                alert("URLのコピーに失敗しました。");
-            });
-
-    }
-</script>
-
-<!-- 公開確認ポップアップ -->
-<div class="modal-overlay" id="publishModal">
-
-    <div class="publish-modal">
+    <div class="publish-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
 
         <!-- タイトル -->
         <div class="modal-header">
-            <h2>この大会を公開しますか？</h2>
+            <h2 id="modalTitle" th:text="${draft} ? 'この大会を公開しますか？' : 'この大会を開始しますか？'">この大会を公開しますか？</h2>
         </div>
 
         <!-- 説明文 -->
         <div class="modal-content">
-            <p>
-                「2024年 新入生歓迎プログラミング大会」を公開します。
-                公開すると、<br>
-                メール認証が済んでいる利用者に、大会の通知メールが送信されます。
+            <p th:if="${draft}">
+                「<span th:text="${tournament.name}">2024年 新入生歓迎プログラミング大会</span>」を公開します。<br>
+                利用者全員に通知メールを送ります。公開後は編集できません。
+            </p>
+            <p th:unless="${draft}">
+                「<span th:text="${tournament.name}">2024年 新入生歓迎プログラミング大会</span>」を開始します。<br>
+                開始すると、制限時間（<span th:text="${tournament.timeLimit}">60</span>分）のカウントが始まります。
             </p>
         </div>
 
         <!-- ボタン -->
-        <div class="modal-footer">
+        <form class="modal-footer" id="confirmForm" method="post" action="#"
+              th:action="${draft} ? @{/admin/tournaments/{id}/publish(id=${tournament.id})} : @{/admin/tournaments/{id}/start(id=${tournament.id})}">
 
-            <button class="modal-cancel-button"
-                    id="closePublishModal"
-                    type="button">
+            <button class="modal-cancel-button" id="closeModal" type="button">
                 キャンセル
             </button>
 
-            <button class="modal-confirm-button"
-                    id="confirmPublish"
-                    type="button">
-                結果を公開する
-            </button>
+            <button class="modal-confirm-button" id="confirmButton" type="submit" th:text="${draft} ? '公開する' : '開始する'">公開する</button>
 
-        </div>
+        </form>
 
     </div>
 
 </div>
 
-<!-- JavaScript -->
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    const modal = document.getElementById("publishModal");
-    const openButton = document.getElementById("openPublishModal");
-    const closeButton = document.getElementById("closePublishModal");
-    const confirmButton = document.getElementById("confirmPublish");
-
-    // ポップアップを開く
-    openButton.addEventListener("click", function () {
-        modal.classList.add("active");
-    });
-
-    // ポップアップを閉じる
-    function closeModal() {
-        modal.classList.remove("active");
-    }
-
-    closeButton.addEventListener("click", closeModal);
-
-    // 背景をクリックした場合も閉じる
-    modal.addEventListener("click", function (event) {
-        if (event.target === modal) {
-            closeModal();
-        }
-    });
-
-    // Escキーで閉じる
-    document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") {
-            closeModal();
-        }
-    });
-
-    // 公開確定
-    confirmButton.addEventListener("click", function () {
-
-        // ここに実際の大会公開処理を接続する
-        // 例：公開用URLへのフォーム送信など
-
-    });
-
-});
-</script>
+<script th:src="@{/js/admin/tournament-detail.js}" src="../../static/js/admin/tournament-detail.js"></script>
 
 </body>
 </html>

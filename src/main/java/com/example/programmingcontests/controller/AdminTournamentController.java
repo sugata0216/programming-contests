@@ -34,8 +34,10 @@ public class AdminTournamentController {
     }
 
     @GetMapping
-    public String list(@AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
-        model.addAttribute("tournaments", tournamentService.getTournaments());
+    public String list(@RequestParam(required = false) String status,
+                       @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("tournaments", tournamentService.getTournaments(status));
+        model.addAttribute("status", status);
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-list";
     }
@@ -47,6 +49,7 @@ public class AdminTournamentController {
             model.addAttribute("tournamentForm", new TournamentForm());
         }
         model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
+        model.addAttribute("entryUrlPrefix", tournamentService.getEntryUrlPrefix());
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-form";
     }
@@ -59,6 +62,13 @@ public class AdminTournamentController {
         return "redirect:/admin/tournaments";
     }
 
+    @GetMapping("/{id}")
+    public String detail(@PathVariable int id, @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
+        model.addAttribute("tournament", tournamentService.getAdminDetail(id));
+        model.addAttribute("loginUser", userService.toViewModel(loginUser));
+        return "admin/tournament-detail";
+    }
+
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable int id, @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {
         // 入力エラーのあとでも、大会が編集できるか（下書きか）は確かめる
@@ -69,6 +79,7 @@ public class AdminTournamentController {
         }
         model.addAttribute("tournamentId", id);
         model.addAttribute("questionOptions", tournamentService.getQuestionOptions());
+        model.addAttribute("entryUrlPrefix", tournamentService.getEntryUrlPrefix());
         model.addAttribute("loginUser", userService.toViewModel(loginUser));
         return "admin/tournament-form";
     }

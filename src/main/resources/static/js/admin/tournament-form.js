@@ -3,38 +3,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const problemList = document.getElementById("problemList");
     const addButton = document.getElementById("addProblemButton");
-    const orderedProblemIds = document.getElementById("orderedProblemIds");
 
-    // 登録済みの問題一覧
-    const problems = [
-        { id: "even", name: "偶数の合計値の計算", level: "初級" },
-        { id: "fizzbuzz", name: "FizzBuzz", level: "初級" },
-        { id: "prime", name: "素数判定", level: "中級" },
-        { id: "gcd", name: "最大公約数", level: "中級" },
-        { id: "fibonacci", name: "フィボナッチ数列", level: "上級" },
-        { id: "reverse", name: "文字列の反転", level: "初級" },
-        { id: "palindrome", name: "回文の判定", level: "中級" },
-        { id: "bubble", name: "バブルソート", level: "上級" },
-        { id: "knapsack", name: "ナップサック", level: "超級" },
-        { id: "shortest", name: "最短経路問題", level: "超級" }
-    ];
+    // 選べる問題（承認済みの問題）。画面の隠れた一覧から読む
+    const problems = [...document.querySelectorAll("#questionOptions li")]
+        .map(item => ({ id: item.dataset.id, label: item.textContent }));
 
     let draggedRow = null;
-    let draggedButton = null;
-
-    // ==========================
-    // 問題IDの取得・保存
-    // ==========================
-
-    function updateOrderedProblems() {
-
-        const selectedIds = [...problemList.querySelectorAll(".select-button")]
-            .map(button => button.dataset.value)
-            .filter(value => value !== "");
-
-        // 現在の画面上の順番で保存
-        orderedProblemIds.value = JSON.stringify(selectedIds);
-    }
 
     // ==========================
     // 問題番号の更新
@@ -47,8 +21,6 @@ document.addEventListener("DOMContentLoaded", function () {
         rows.forEach((row, index) => {
             row.querySelector(".question-number").textContent = "問" + (index + 1);
         });
-
-        updateOrderedProblems();
     }
 
     // ==========================
@@ -57,9 +29,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function getSelectedProblems() {
 
-        return [...problemList.querySelectorAll(".select-button")]
-            .map(button => button.dataset.value)
-            .filter(value => value !== "");
+        return [...problemList.querySelectorAll("input[name=questionIds]")]
+            .map(input => input.value)
+            .filter(value => value.trim() !== "");
     }
 
     // ==========================
@@ -74,21 +46,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
             const button = select.querySelector(".select-button");
             const optionsArea = select.querySelector(".select-options");
-            const currentValue = button.dataset.value;
+            const questionId = select.querySelector("input[name=questionIds]");
 
             optionsArea.innerHTML = "";
 
             problems.forEach(problem => {
 
                 const isSelected = selectedProblems.includes(problem.id);
-                const isCurrent = currentValue === problem.id;
+                const isCurrent = questionId.value === problem.id;
 
                 const option = document.createElement("button");
                 option.type = "button";
                 option.className = "option-item";
 
                 const name = document.createElement("span");
-                name.textContent = problem.name + "（" + problem.level + "）";
+                name.textContent = problem.label;
 
                 option.appendChild(name);
 
@@ -105,15 +77,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 option.addEventListener("click", function () {
 
-                    button.dataset.value = problem.id;
-
-                    button.querySelector(".selected-text").textContent =
-                        problem.name + "（" + problem.level + "）";
+                    questionId.value = problem.id;
+                    button.querySelector(".selected-text").textContent = problem.label;
 
                     select.classList.remove("open");
 
                     updateDropdowns();
-                    updateOrderedProblems();
                 });
 
                 optionsArea.appendChild(option);
@@ -157,7 +126,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // 問題行の作成
     // ==========================
 
-    function createProblemRow() {
+    function createProblemRow(id) {
 
         const row = document.createElement("div");
 
@@ -167,7 +136,8 @@ document.addEventListener("DOMContentLoaded", function () {
             <span class="question-number"></span>
 
             <div class="custom-select">
-                <button type="button" class="select-button" data-value="">
+                <input type="hidden" name="questionIds">
+                <button type="button" class="select-button">
                     <span class="selected-text">問題を選択してください</span>
                     <span class="select-arrow">⌄</span>
                 </button>
@@ -178,6 +148,15 @@ document.addEventListener("DOMContentLoaded", function () {
             <button type="button" class="remove-button" title="削除">×</button>
         `;
 
+        row.querySelector("input[name=questionIds]").value = id;
+
+        if (id !== "") {
+            // 選んだあとで、承認を外されたか削除された問題は、選択肢にない
+            const problem = problems.find(problem => problem.id === id);
+            row.querySelector(".selected-text").textContent =
+                problem ? problem.label : "選べない問題です。選び直してください";
+        }
+
         return row;
     }
 
@@ -187,7 +166,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     addButton.addEventListener("click", function () {
 
-        const row = createProblemRow();
+        const row = createProblemRow("");
 
         problemList.appendChild(row);
 
@@ -223,18 +202,16 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!dragButton) return;
 
         draggedRow = dragButton.closest(".problem-row");
-        draggedButton = dragButton;
 
         if (!draggedRow) return;
 
         event.preventDefault();
 
         draggedRow.classList.add("dragging");
-
-        dragButton.setPointerCapture(event.pointerId);
     });
 
-    problemList.addEventListener("pointermove", function (event) {
+    // 行の外へ出ても動かせるように、document で受ける
+    document.addEventListener("pointermove", function (event) {
 
         if (!draggedRow) return;
 
@@ -293,70 +270,100 @@ document.addEventListener("DOMContentLoaded", function () {
         });
 
         draggedRow = null;
-        draggedButton = null;
 
         // 問題番号は画面上の順番で振り直す
-        // 問題IDも新しい順番で保存する
         updateQuestionNumbers();
     }
 
-    problemList.addEventListener("pointerup", finishDrag);
-    problemList.addEventListener("pointercancel", finishDrag);
+    document.addEventListener("pointerup", finishDrag);
+    document.addEventListener("pointercancel", finishDrag);
 
     // ==========================
-    // 開催日の曜日表示
+    // 開催日と開始時刻（date に合わせて送る）
     // ==========================
 
+    const startAt = document.getElementById("startAt");
     const eventDate = document.getElementById("eventDate");
-    const dateWeekday = document.getElementById("dateWeekday");
+    const startTime = document.getElementById("startTime");
+    const timeLimit = document.getElementById("timeLimit");
 
-    function updateWeekday() {
+    [eventDate.value, startTime.value = ""] = startAt.value.split("T");
 
-        if (!eventDate.value) {
-            dateWeekday.textContent = "";
-            return;
-        }
-
-        const parts = eventDate.value.split("-");
-
-        const date = new Date(
-            Number(parts[0]),
-            Number(parts[1]) - 1,
-            Number(parts[2])
-        );
-
-        const weekdays = [
-            "日曜日",
-            "月曜日",
-            "火曜日",
-            "水曜日",
-            "木曜日",
-            "金曜日",
-            "土曜日"
-        ];
-
-        dateWeekday.textContent = weekdays[date.getDay()];
+    function updateStartAt() {
+        // 片方だけの入力は、形式の誤りとしてサーバーが断る
+        startAt.value = eventDate.value || startTime.value
+            ? eventDate.value + "T" + startTime.value
+            : "";
     }
-
-    eventDate.addEventListener("change", updateWeekday);
 
     // ==========================
     // スコアボード停止
     // ==========================
 
     const toggle = document.getElementById("scoreboardToggle");
+    const toggleLabel = document.getElementById("toggleLabel");
     const freezeMinutes = document.getElementById("freezeMinutes");
+    const freezeTime = document.getElementById("freezeTime");
 
-    toggle.addEventListener("change", function () {
+    function updateFreeze() {
+
+        // 無効にした欄は送信されないので、OFF なら「止めない」になる
         freezeMinutes.disabled = !toggle.checked;
+        toggleLabel.textContent = toggle.checked ? "更新を止める（ON）" : "更新を止める（OFF）";
+        freezeTime.textContent = "";
+
+        const start = new Date(startAt.value);
+        const limit = Number(timeLimit.value);
+        const minutes = Number(freezeMinutes.value);
+
+        if (!toggle.checked || isNaN(start) || minutes < 1 || minutes >= limit) return;
+
+        const time = new Date(start.getTime() + (limit - minutes) * 60000);
+
+        freezeTime.textContent = "（終了の" + minutes + "分前 "
+            + String(time.getHours()).padStart(2, "0") + ":"
+            + String(time.getMinutes()).padStart(2, "0") + " から）";
+    }
+
+    [eventDate, startTime, timeLimit, toggle, freezeMinutes].forEach(input => {
+        input.addEventListener("input", function () {
+            updateStartAt();
+            updateFreeze();
+        });
+    });
+
+    // ==========================
+    // 送信
+    // ==========================
+
+    const submitButton = document.getElementById("submitButton");
+
+    document.getElementById("tournamentForm").addEventListener("submit", function () {
+        updateStartAt();
+
+        // 未選択の行が1行だけだと、空文字ではサーバーに「0問」として届くので、空白を送ってエラーにする
+        problemList.querySelectorAll("input[name=questionIds]").forEach(input => {
+            input.value = input.value || " ";
+        });
+
+        submitButton.disabled = true;
+    });
+
+    // ブラウザの「戻る」で戻ったときに、もう一度保存できるようにする
+    window.addEventListener("pageshow", function () {
+        submitButton.disabled = false;
     });
 
     // ==========================
     // 初期化
     // ==========================
 
+    document.querySelectorAll("#selectedQuestionIds li").forEach(item => {
+        problemList.appendChild(createProblemRow(item.textContent.trim()));
+    });
+
     updateQuestionNumbers();
     updateDropdowns();
-    updateWeekday();
+    updateFreeze();
 
 });

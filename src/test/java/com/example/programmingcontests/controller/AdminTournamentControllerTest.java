@@ -24,9 +24,11 @@ import com.example.programmingcontests.service.LoginUserDetailsService;
 import com.example.programmingcontests.service.RankingService;
 import com.example.programmingcontests.service.TournamentService;
 import com.example.programmingcontests.service.UserService;
+import com.example.programmingcontests.viewmodel.AdminTournamentDetailViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantPageViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -55,6 +59,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -208,6 +213,51 @@ class AdminTournamentControllerTest {
                 .andExpect(model().attribute("tournamentForm", form));
     }
 
+    @Test
+    void 作成画面は空の入力欄を出し作成のURLへ送る() throws Exception {
+        when(tournamentService.getEntryUrlPrefix()).thenReturn("https://contests.example.com/programmingContests/");
+
+        mockMvc.perform(get("/admin/tournaments/new").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("action=\"/admin/tournaments\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("新規作成")))
+                .andExpect(content().string(containsString("下書き保存")))
+                .andExpect(content().string(containsString("https://contests.example.com/programmingContests/")))
+                .andExpect(content().string(not(containsString("暴品華章"))));
+    }
+
+    @Test
+    void 編集画面は入力値と選んだ問題とエラーを出し更新のURLへ送る() throws Exception {
+        TournamentForm form = filledForm();
+        form.setName("春の大会\"<b>");
+        form.setDescription("\n1行空けた概要</textarea>");
+        form.setQuestionIds(List.of("5", "3"));
+        QuestionViewModel option = new QuestionViewModel();
+        option.setId(3);
+        option.setLabel("二分探索 (やさしい)");
+        when(tournamentService.getEditForm(7)).thenReturn(form);
+        when(tournamentService.getQuestionOptions()).thenReturn(List.of(option));
+
+        String html = mockMvc.perform(get("/admin/tournaments/7/edit").with(user(loginUser(2, false, true)))
+                        .flashAttr("errorMessage", "大会名を入力してください"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString().replace("\r\n", "\n");
+
+        assertTrue(html.contains("action=\"/admin/tournaments/7\""));
+        assertTrue(html.contains("更新する"));
+        assertTrue(html.contains("大会名を入力してください"));
+        assertTrue(html.contains("value=\"春の大会&quot;&lt;b&gt;\""));
+        // textarea の直後の改行はブラウザが捨てるので、1つ多く出す
+        assertTrue(html.contains(">\n\n1行空けた概要&lt;/textarea&gt;</textarea>"));
+        assertTrue(html.contains("value=\"2099-04-01T10:00\""));
+        assertTrue(html.contains("value=\"120\""));
+        assertTrue(html.contains("value=\"spring-2099\""));
+        assertTrue(html.contains("value=\"30\""));
+        assertTrue(html.contains("<li data-id=\"3\">二分探索 (やさしい)</li>"));
+        assertTrue(html.indexOf("<li>5</li>") < html.indexOf("<li>3</li>"));
+        assertTrue(html.contains("<li>5</li>"));
+    }
+
     private List<String> postedQuestionIds() {
         ArgumentCaptor<TournamentForm> captor = ArgumentCaptor.forClass(TournamentForm.class);
         verify(tournamentService).createTournament(captor.capture());
@@ -238,6 +288,13 @@ class AdminTournamentControllerTest {
         mockMvc.perform(validPost());
 
         assertEquals(List.of(), postedQuestionIds());
+    }
+
+    @Test
+    void 未選択の行が1行だけでも空の値として届く() throws Exception {
+        mockMvc.perform(validPost().param("questionIds", " "));
+
+        assertEquals(List.of(""), postedQuestionIds());
     }
 
     @Test
@@ -297,13 +354,56 @@ class AdminTournamentControllerTest {
         when(userService.toViewModel(any())).thenReturn(viewModel);
         TournamentViewModel tournament = new TournamentViewModel();
         tournament.setId(7);
-        when(tournamentService.getTournaments()).thenReturn(List.of(tournament));
+        when(tournamentService.getTournaments(null)).thenReturn(List.of(tournament));
 
         mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true))))
                 .andExpect(status().isOk())
                 .andExpect(view().name("admin/tournament-list"))
                 .andExpect(model().attribute("tournaments", List.of(tournament)))
                 .andExpect(model().attribute("loginUser", viewModel));
+    }
+
+    private TournamentViewModel listItem(int id, String name, String statusLabel, boolean editable) {
+        TournamentViewModel item = new TournamentViewModel();
+        item.setId(id);
+        item.setName(name);
+        item.setStartAtText("2099/04/01 10:00");
+        item.setStatusLabel(statusLabel);
+        item.setEditable(editable);
+        return item;
+    }
+
+    @Test
+    void 一覧は下書きの大会にだけ編集を出す() throws Exception {
+        when(tournamentService.getTournaments(null)).thenReturn(List.of(
+                listItem(7, "春の大会<b>", "下書き", true), listItem(8, "夏の大会", "公開済み", false)));
+
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("春の大会&lt;b&gt;")))
+                .andExpect(content().string(containsString("2099/04/01 10:00")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/new\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/7\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/8\"")))
+                .andExpect(content().string(containsString("href=\"/admin/tournaments/7/edit\"")))
+                .andExpect(content().string(not(containsString("href=\"/admin/tournaments/8/edit\""))));
+    }
+
+    @Test
+    void 状態で絞り込むと選んだ状態が選択されたままになる() throws Exception {
+        when(tournamentService.getTournaments("ended")).thenReturn(List.of());
+
+        mockMvc.perform(get("/admin/tournaments").param("status", "ended").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("<option value=\"ended\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("大会はありません")));
+    }
+
+    @Test
+    void 一覧は成功とエラーの文言を出す() throws Exception {
+        mockMvc.perform(get("/admin/tournaments").with(user(loginUser(2, false, true)))
+                        .flashAttr("successMessage", "大会を公開しました")
+                        .flashAttr("errorMessage", "大会が見つかりません"))
+                .andExpect(content().string(containsString("大会を公開しました")))
+                .andExpect(content().string(containsString("大会が見つかりません")));
     }
 
     @Test
@@ -323,6 +423,111 @@ class AdminTournamentControllerTest {
                 .andExpect(status().isForbidden());
 
         verify(tournamentService, never()).updateTournament(anyInt(), any());
+    }
+
+    private AdminTournamentDetailViewModel detail(String statusLabel) {
+        TournamentQuestionViewModel question = new TournamentQuestionViewModel();
+        question.setNumber(1);
+        question.setName("二分探索<b>");
+        question.setDifficultyName("中級");
+        question.setDifficultyClass("intermediate");
+        AdminTournamentDetailViewModel detail = new AdminTournamentDetailViewModel();
+        detail.setId(7);
+        detail.setName("春の大会");
+        detail.setStatusLabel(statusLabel);
+        detail.setPeriodText("2099/04/01(水) 10:00～12:00");
+        detail.setTimeLimit(120);
+        detail.setDescription("概要<script>");
+        detail.setUrl("spring-2099");
+        detail.setEntryUrl("https://contests.example.com/programmingContests/spring-2099");
+        detail.setQuestions(List.of(question));
+        detail.setStopText("しない");
+        detail.setParticipantCount(4);
+        return detail;
+    }
+
+    private String detailHtml(AdminTournamentDetailViewModel detail) throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenReturn(detail);
+        return mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/tournament-detail"))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static final String PUBLISH_ACTION = "action=\"/admin/tournaments/7/publish\"";
+    private static final String START_ACTION = "action=\"/admin/tournaments/7/start\"";
+    private static final String EDIT_ACTION = "action=\"/admin/tournaments/7/edit\"";
+    private static final String PARTICIPANTS_LINK = "href=\"/admin/tournaments/7/participants\"";
+    private static final String HISTORY_ACTION = "action=\"/admin/history/spring-2099\"";
+
+    @Test
+    void 下書きの大会詳細は内容と公開と編集を出す() throws Exception {
+        String html = detailHtml(detail("下書き"));
+
+        assertTrue(html.contains("春の大会"));
+        assertTrue(html.contains("2099/04/01(水) 10:00～12:00"));
+        assertTrue(html.contains("120分"));
+        assertTrue(html.contains("概要&lt;script&gt;"));
+        assertTrue(html.contains("https://contests.example.com/programmingContests/spring-2099"));
+        assertTrue(html.contains("二分探索&lt;b&gt;"));
+        assertTrue(html.contains("利用者全員に通知メールを送ります"));
+        assertTrue(html.contains(PUBLISH_ACTION));
+        assertTrue(html.contains(EDIT_ACTION));
+        assertFalse(html.contains(START_ACTION));
+        assertFalse(html.contains(PARTICIPANTS_LINK));
+        assertFalse(html.contains(HISTORY_ACTION));
+    }
+
+    @Test
+    void 公開済みの大会詳細は開始日時を過ぎると開始できる() throws Exception {
+        AdminTournamentDetailViewModel detail = detail("公開済み");
+        String before = detailHtml(detail);
+        assertTrue(before.contains("開始日時になると開始できます"));
+        assertTrue(before.contains("disabled"));
+        assertFalse(before.contains(START_ACTION));
+        assertFalse(before.contains(PUBLISH_ACTION));
+        assertFalse(before.contains(EDIT_ACTION));
+        assertTrue(before.contains(PARTICIPANTS_LINK));
+        assertTrue(before.contains("エントリー4人"));
+
+        detail.setStartable(true);
+        String after = detailHtml(detail);
+        assertTrue(after.contains(START_ACTION));
+        assertFalse(after.contains("開始日時になると開始できます"));
+    }
+
+    @Test
+    void 開催中の大会詳細は残り時間を出し終了なら大会履歴詳細へ進める() throws Exception {
+        AdminTournamentDetailViewModel ongoing = detail("開催中");
+        ongoing.setRemainingText("残り約45分");
+        String html = detailHtml(ongoing);
+        assertTrue(html.contains("残り約45分"));
+        assertFalse(html.contains(START_ACTION));
+        assertFalse(html.contains(HISTORY_ACTION));
+
+        String ended = detailHtml(detail("終了"));
+        assertTrue(ended.contains(HISTORY_ACTION));
+        assertTrue(ended.contains(PARTICIPANTS_LINK));
+        assertFalse(ended.contains(START_ACTION));
+    }
+
+    @Test
+    void 大会詳細で大会がなければ一覧へ戻す() throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenThrow(new TournamentNotFoundException(NOT_FOUND_MESSAGE));
+
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(2, false, true))))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", NOT_FOUND_MESSAGE));
+    }
+
+    @Test
+    void 管理者は大会詳細を開け利用者は403() throws Exception {
+        when(tournamentService.getAdminDetail(7)).thenReturn(detail("下書き"));
+
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(1, true, false))))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/admin/tournaments/7").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
     }
 
     @Test
