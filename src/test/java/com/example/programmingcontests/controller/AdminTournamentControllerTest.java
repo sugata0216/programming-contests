@@ -3,6 +3,7 @@ package com.example.programmingcontests.controller;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.DuplicateTournamentUrlException;
 import com.example.programmingcontests.exception.InvalidTournamentInputException;
+import com.example.programmingcontests.exception.ScoreboardNotAvailableException;
 import com.example.programmingcontests.exception.TournamentNotEditableException;
 import com.example.programmingcontests.exception.TournamentNotFoundException;
 import com.example.programmingcontests.exception.TournamentNotPublishableException;
@@ -10,6 +11,7 @@ import com.example.programmingcontests.exception.TournamentNotStartableException
 import com.example.programmingcontests.exception.TournamentResultNotPublishableException;
 import com.example.programmingcontests.exception.handler.DuplicateTournamentUrlExceptionHandler;
 import com.example.programmingcontests.exception.handler.InvalidTournamentInputExceptionHandler;
+import com.example.programmingcontests.exception.handler.ScoreboardNotAvailableExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotEditableExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotFoundExceptionHandler;
 import com.example.programmingcontests.exception.handler.TournamentNotPublishableExceptionHandler;
@@ -28,6 +30,8 @@ import com.example.programmingcontests.viewmodel.AdminTournamentDetailViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantPageViewModel;
 import com.example.programmingcontests.viewmodel.ParticipantViewModel;
 import com.example.programmingcontests.viewmodel.QuestionViewModel;
+import com.example.programmingcontests.viewmodel.RankingViewModel;
+import com.example.programmingcontests.viewmodel.ScoreboardViewModel;
 import com.example.programmingcontests.viewmodel.TournamentQuestionViewModel;
 import com.example.programmingcontests.viewmodel.TournamentViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
@@ -70,7 +74,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({SecurityConfig.class, LoginUserDetailsService.class, InvalidTournamentInputExceptionHandler.class,
         DuplicateTournamentUrlExceptionHandler.class, TournamentNotFoundExceptionHandler.class,
         TournamentNotEditableExceptionHandler.class, TournamentNotPublishableExceptionHandler.class,
-        TournamentNotStartableExceptionHandler.class, TournamentResultNotPublishableExceptionHandler.class})
+        TournamentNotStartableExceptionHandler.class, TournamentResultNotPublishableExceptionHandler.class,
+        ScoreboardNotAvailableExceptionHandler.class})
 class AdminTournamentControllerTest {
     private static final String DUPLICATE_MESSAGE =
             "このURLはすでにほかの大会で使われています。別のURLにするか、空欄にすると自動で決まります";
@@ -509,6 +514,105 @@ class AdminTournamentControllerTest {
         assertTrue(ended.contains(HISTORY_ACTION));
         assertTrue(ended.contains(PARTICIPANTS_LINK));
         assertFalse(ended.contains(START_ACTION));
+    }
+
+    @Test
+    void スコアボードへのリンクは開催中と終了の大会にだけ出す() throws Exception {
+        String link = "href=\"/admin/tournaments/7/scoreboard\"";
+
+        assertFalse(detailHtml(detail("下書き")).contains(link));
+        assertFalse(detailHtml(detail("公開済み")).contains(link));
+        assertTrue(detailHtml(detail("開催中")).contains(link));
+        assertTrue(detailHtml(detail("終了")).contains(link));
+    }
+
+    private static RankingViewModel ranking(int rank, String userName, String scoreText) {
+        RankingViewModel ranking = new RankingViewModel();
+        ranking.setRank(rank);
+        ranking.setUserName(userName);
+        ranking.setScoreText(scoreText);
+        ranking.setCrown(rank == 1);
+        return ranking;
+    }
+
+    private String scoreboardHtml(boolean autoUpdating, long remainingSeconds, List<RankingViewModel> rankings)
+            throws Exception {
+        ScoreboardViewModel scoreboard = new ScoreboardViewModel();
+        scoreboard.setTournamentId(7);
+        scoreboard.setTournamentName("春の大会");
+        scoreboard.setRemainingSeconds(remainingSeconds);
+        scoreboard.setAutoUpdating(autoUpdating);
+        scoreboard.setStatusLabel("状態の見出し");
+        scoreboard.setStatusText("状態の説明");
+        scoreboard.setRankings(rankings);
+        when(rankingService.getScoreboard(7)).thenReturn(scoreboard);
+        return mockMvc.perform(get("/admin/tournaments/7/scoreboard").with(user(loginUser(2, false, true))))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/scoreboard"))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void スコアボードに状態と残り時間と順位を出す() throws Exception {
+        String html = scoreboardHtml(true, 4350,
+                List.of(ranking(1, "太郎<b>", "1,400"), ranking(3, "花子", "950.5"), ranking(4, "次郎", "0")));
+        // 自動更新用のひな形にも同じ文言と画像があるので、表の中だけを確かめる
+        String rows = html.substring(html.indexOf("id=\"rankingRows\""), html.indexOf("</tbody>"));
+
+        assertTrue(html.contains("href=\"/css/admin/scoreboard.css\""));
+        assertTrue(html.contains("春の大会"));
+        assertTrue(html.contains("01:12:30"));
+        assertFalse(html.contains("scoreboard__remaining-time--ending"));
+        assertTrue(html.contains("scoreboard__status--active"));
+        assertFalse(html.contains("scoreboard__status--stopped"));
+        assertTrue(html.contains("状態の見出し"));
+        assertTrue(html.contains("状態の説明"));
+        assertTrue(html.contains("太郎&lt;b&gt;"));
+        assertTrue(html.contains("950.5"));
+        assertTrue(rows.contains("src=\"/images/gold_trophy.png\""));
+        assertTrue(html.contains("data-api-url=\"/api/admin/tournaments/7/scoreboard\""));
+        assertTrue(html.contains("data-result-published=\"false\""));
+        assertTrue(html.contains("scoreboard__row--1"));
+        assertTrue(html.contains("scoreboard__row--3"));
+        assertFalse(html.contains("scoreboard__row--4"));
+        assertFalse(rows.contains("まだ順位はありません。"));
+    }
+
+    @Test
+    void 停止中で残り5分以下のスコアボード() throws Exception {
+        String html = scoreboardHtml(false, 300, List.of());
+
+        assertTrue(html.contains("00:05:00"));
+        assertTrue(html.contains("scoreboard__remaining-time--ending"));
+        assertTrue(html.contains("scoreboard__status--stopped"));
+        assertFalse(html.contains("scoreboard__status--active"));
+        assertTrue(html.substring(0, html.indexOf("</tbody>")).contains("まだ順位はありません。"));
+        assertFalse(scoreboardHtml(true, 301, List.of()).contains("scoreboard__remaining-time--ending"));
+    }
+
+    @Test
+    void 公開を待つ注記は結果を公開したら隠す() throws Exception {
+        assertFalse(scoreboardHtml(true, 600, List.of()).contains("hidden=\"hidden\""));
+
+        ScoreboardViewModel published = new ScoreboardViewModel();
+        published.setResultPublished(true);
+        published.setRankings(List.of());
+        when(rankingService.getScoreboard(7)).thenReturn(published);
+        mockMvc.perform(get("/admin/tournaments/7/scoreboard").with(user(loginUser(2, false, true))))
+                .andExpect(content().string(containsString("id=\"resultNote\" hidden=\"hidden\"")))
+                .andExpect(content().string(containsString("data-result-published=\"true\"")));
+    }
+
+    @Test
+    void スコアボードを開けなければ一覧へ戻し利用者は403() throws Exception {
+        when(rankingService.getScoreboard(7))
+                .thenThrow(new ScoreboardNotAvailableException("スコアボードは大会の開始後に開けます"));
+
+        mockMvc.perform(get("/admin/tournaments/7/scoreboard").with(user(loginUser(1, true, false))))
+                .andExpect(redirectedUrl("/admin/tournaments"))
+                .andExpect(flash().attribute("errorMessage", "スコアボードは大会の開始後に開けます"));
+        mockMvc.perform(get("/admin/tournaments/7/scoreboard").with(user(loginUser(3, false, false))))
+                .andExpect(status().isForbidden());
     }
 
     @Test

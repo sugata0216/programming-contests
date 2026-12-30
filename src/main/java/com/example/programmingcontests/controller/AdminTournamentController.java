@@ -114,6 +114,12 @@ public class AdminTournamentController {
         return "redirect:/admin/history/{url}";
     }
 
+    @GetMapping("/{id}/scoreboard")
+    public String scoreboard(@PathVariable int id, Model model) {
+        model.addAttribute("scoreboard", rankingService.getScoreboard(id));
+        return "admin/scoreboard";
+    }
+
     @GetMapping("/{id}/participants")
     public String participants(@PathVariable int id, @RequestParam(defaultValue = "1") int page,
                                @AuthenticationPrincipal LoginUserDetails loginUser, Model model) {

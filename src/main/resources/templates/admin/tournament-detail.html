@@ -163,6 +163,16 @@
                         <span class="arrow">→</span>
                     </a>
 
+                    <a href="scoreboard.html" class="side-link"
+                       th:if="${tournament.statusLabel == '開催中' or tournament.statusLabel == '終了'}"
+                       th:href="@{/admin/tournaments/{id}/scoreboard(id=${tournament.id})}">
+                        <div>
+                            <strong>スコアボード</strong>
+                            <small>順位表を表示します</small>
+                        </div>
+                        <span class="arrow">→</span>
+                    </a>
+
                 </div>
 
             </section>
