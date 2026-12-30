@@ -1,6 +1,7 @@
 package com.example.programmingcontests.repository;
 
 import com.example.programmingcontests.dto.QuestionListItemDto;
+import com.example.programmingcontests.dto.QuestionTournamentDto;
 import com.example.programmingcontests.entity.Question;
 import com.example.programmingcontests.mapper.QuestionMapper;
 import org.springframework.stereotype.Repository;
@@ -21,6 +22,10 @@ public class QuestionRepository {
 
     public List<QuestionListItemDto> getApprovedListItems(String keyword, Integer difficulty) {
         return questionMapper.getApprovedListItems(keyword, difficulty);
+    }
+
+    public List<QuestionTournamentDto> getQuestionTournaments() {
+        return questionMapper.getQuestionTournaments();
     }
 
     public List<QuestionListItemDto> getDraftListItems(Integer createdUserId) {

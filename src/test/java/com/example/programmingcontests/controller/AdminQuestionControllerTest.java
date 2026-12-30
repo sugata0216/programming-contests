@@ -51,6 +51,7 @@ import com.example.programmingcontests.viewmodel.ModelAnswerViewModel;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
+import com.example.programmingcontests.viewmodel.QuestionTournamentViewModel;
 import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
@@ -314,6 +315,45 @@ class AdminQuestionControllerTest {
         assertTrue(deletable.contains("action=\"/admin/questions/3/delete\""));
         assertTrue(deletable.contains("data-name=\"詳細の問題\""));
         assertTrue(deletable.contains(">削除</button>"));
+    }
+
+    @Test
+    void 一覧に管理用の名称と作成者と使う大会を文字として表示する() throws Exception {
+        when(userService.toViewModel(any())).thenReturn(new UserViewModel());
+        QuestionTournamentViewModel tournament = new QuestionTournamentViewModel();
+        tournament.setId(12);
+        tournament.setName("夏<大会>");
+        tournament.setStatusLabel("開催中");
+        QuestionListItemViewModel used = question("used");
+        used.setManagementName("<b>2027年夏</b>");
+        used.setCreatedUserName("山田");
+        used.setTournaments(List.of(tournament));
+        QuestionListItemViewModel unused = question("unused");
+        unused.setCreatedUserName("佐藤");
+        QuestionListItemViewModel draft = question("draft");
+        draft.setManagementName("下書き用");
+        draft.setCreatedUserName("鈴木");
+        QuestionListItemViewModel requested = question("requested");
+        requested.setStatusLabel("判定待ち");
+        requested.setManagementName("確認用");
+        requested.setCreatedUserName("田中");
+        when(questionService.getApprovedQuestions(any(), any(), any())).thenReturn(List.of(used, unused));
+        when(questionService.getDraftQuestions(any())).thenReturn(List.of(draft));
+        when(questionService.getRequestedQuestionGroups(any())).thenReturn(List.of(group(null, 0, requested)));
+
+        String html = html(get("/admin/questions").with(user(loginUser(2, false, true))));
+
+        assertTrue(html.contains("管理用: &lt;b&gt;2027年夏&lt;/b&gt;"));
+        assertTrue(html.contains("作成者: 山田") && html.contains("作成者: 佐藤"));
+        assertTrue(html.contains("管理用: 下書き用") && html.contains("作成者: 鈴木"));
+        assertTrue(html.contains("管理用: 確認用") && html.contains("作成者: 田中"));
+        // 未入力の問題には、名称の欄を出さない
+        assertEquals(4, html.split("管理用: ", -1).length);
+        assertTrue(html.contains("href=\"/admin/tournaments/12\""));
+        assertTrue(html.contains("夏&lt;大会&gt;</a>"));
+        assertTrue(html.contains("（開催中）"));
+        // 使う大会がない1問だけに「なし」を出す
+        assertEquals(2, html.split(">なし<", -1).length);
     }
 
     @Test

@@ -12,6 +12,10 @@ import java.time.OffsetDateTime;
 public class QuestionListItemDto {
     private int id;
     private String name;
+    /** 管理用の名称。なければ null */
+    private String managementName;
+    /** 作成者の名前 */
+    private String createdUserName;
     private String difficultyName;
     /** 問題文の先頭。承認済みのタブだけ */
     private String statementSummary;
