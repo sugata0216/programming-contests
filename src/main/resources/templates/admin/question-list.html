@@ -69,6 +69,7 @@
                 <tr>
                     <th scope="col">問題名</th>
                     <th scope="col">難易度</th>
+                    <th scope="col">使用する大会</th>
                     <th scope="col">操作</th>
                 </tr>
                 </thead>
@@ -77,6 +78,10 @@
                     <td class="question-name-cell">
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
+                        <p class="question-admin-info">
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
+                        </p>
                         <p class="question-summary" th:text="${item.statementSummary}">標準入力から受け取った2つの整数の和を出力してください。</p>
                     </td>
                     <td class="question-difficulty-cell">
@@ -86,6 +91,14 @@
                                               : item.difficultyName == '上級' ? 'difficulty-badge--advanced'
                                               : item.difficultyName == '超級' ? 'difficulty-badge--expert' : ''}"
                               th:text="${item.difficultyName}">初級</span>
+                    </td>
+                    <td class="question-tournament-cell">
+                        <div th:each="tournament : ${item.tournaments}">
+                            <a class="question-tournament-link" th:href="@{/admin/tournaments/{id}(id=${tournament.id})}"
+                               th:text="${tournament.name}" href="tournament-detail.html">夏のアルゴリズム大会</a><span
+                               th:text="|（${tournament.statusLabel}）|">（終了）</span>
+                        </div>
+                        <span th:if="${#lists.isEmpty(item.tournaments)}">なし</span>
                     </td>
                     <td class="question-actions">
                         <form class="delete-form" method="post" id="delete-1" th:if="${item.deletable}" th:id="|delete-${item.id}|"
@@ -97,7 +110,7 @@
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(approvedQuestions)}">
-                    <td colspan="3">問題がありません</td>
+                    <td colspan="4">問題がありません</td>
                 </tr>
                 </tbody>
             </table>
@@ -124,6 +137,10 @@
                     <td class="question-name-cell">
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
+                        <p class="question-admin-info">
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
+                        </p>
                     </td>
                     <td class="question-difficulty-cell">
                         <span class="difficulty-badge"
@@ -186,6 +203,10 @@
                     <td class="question-name-cell">
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
+                        <p class="question-admin-info">
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
+                        </p>
                         <div class="question-meta">
                             <span class="difficulty-badge"
                                   th:classappend="${item.difficultyName == '初級' ? 'difficulty-badge--beginner'

@@ -2,6 +2,7 @@ package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
+import com.example.programmingcontests.dto.QuestionTournamentDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.Language;
 import com.example.programmingcontests.entity.ModelAnswer;
@@ -37,6 +38,7 @@ import com.example.programmingcontests.util.ImageType;
 import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
+import com.example.programmingcontests.viewmodel.QuestionTournamentViewModel;
 import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -146,6 +148,54 @@ class QuestionServiceTest {
         questionService.getApprovedQuestions(null, null, admin());
 
         verify(questionRepository).getApprovedListItems("", null);
+    }
+
+    private QuestionTournamentDto usedBy(int questionId, int tournamentId, String status, boolean published) {
+        QuestionTournamentDto tournament = new QuestionTournamentDto();
+        tournament.setQuestionId(questionId);
+        tournament.setTournamentId(tournamentId);
+        tournament.setTournamentName("大会" + tournamentId);
+        tournament.setStatus(status);
+        tournament.setPublished(published);
+        return tournament;
+    }
+
+    @Test
+    void 承認済みには問題ごとに使う大会と状態を渡す() {
+        QuestionListItemDto used = listItem(null, null, false);
+        QuestionListItemDto unused = listItem(null, null, false);
+        unused.setId(4);
+        when(questionRepository.getApprovedListItems("", null)).thenReturn(List.of(used, unused));
+        when(questionRepository.getQuestionTournaments()).thenReturn(List.of(usedBy(3, 14, "before", false),
+                usedBy(3, 13, "before", true), usedBy(99, 20, "ongoing", true),
+                usedBy(3, 12, "ongoing", true), usedBy(3, 11, "after", true)));
+
+        List<QuestionListItemViewModel> items = questionService.getApprovedQuestions(null, null, organizer());
+
+        List<QuestionTournamentViewModel> tournaments = items.get(0).getTournaments();
+        assertEquals(List.of(14, 13, 12, 11), tournaments.stream().map(QuestionTournamentViewModel::getId).toList());
+        assertEquals("大会14", tournaments.get(0).getName());
+        assertEquals(List.of("下書き", "公開済み", "開催中", "終了"),
+                tournaments.stream().map(QuestionTournamentViewModel::getStatusLabel).toList());
+        assertTrue(items.get(1).getTournaments().isEmpty());
+    }
+
+    @Test
+    void どのタブにも管理用の名称と作成者を渡す() {
+        QuestionListItemDto item = listItem("not_reviewed", null, false);
+        item.setManagementName("2027年夏作成");
+        item.setCreatedUserName("山田");
+        when(questionRepository.getApprovedListItems("", null)).thenReturn(List.of(item));
+        when(questionRepository.getDraftListItems(2)).thenReturn(List.of(item));
+        when(questionRepository.getRequestedListItems(2)).thenReturn(List.of(item));
+
+        for (QuestionListItemViewModel viewModel : List.of(
+                questionService.getApprovedQuestions(null, null, organizer()).get(0),
+                questionService.getDraftQuestions(organizer()).get(0),
+                questionService.getRequestedQuestionGroups(organizer()).get(0).getQuestions().get(0))) {
+            assertEquals("2027年夏作成", viewModel.getManagementName());
+            assertEquals("山田", viewModel.getCreatedUserName());
+        }
     }
 
     // admin() の id は 1、organizer() の id は 2
@@ -426,6 +476,33 @@ class QuestionServiceTest {
     void createQuestion_duplicateName_throws() {
         when(questionRepository.existsQuestionByName("問題1")).thenReturn(true);
         assertInvalid(validForm());
+    }
+
+    private String savedManagementName(String input) {
+        clearInvocations(questionRepository);
+        QuestionForm form = validForm();
+        form.setManagementName(input);
+        questionService.createQuestion(form, admin());
+        ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
+        verify(questionRepository).insertQuestion(captor.capture());
+        return captor.getValue().getManagementName();
+    }
+
+    @Test
+    void 管理用の名称は前後の空白を除き空白だけなら未入力として保存する() {
+        assertEquals("2027年夏作成", savedManagementName(" 2027年夏作成\u3000"));
+        assertNull(savedManagementName(null));
+        assertNull(savedManagementName(""));
+        assertNull(savedManagementName(" \u3000"));
+    }
+
+    @Test
+    void 管理用の名称は255文字まででコードポイントで数える() {
+        QuestionForm form = validForm();
+        form.setManagementName("あ".repeat(256));
+        assertInvalidWithMessage(form, "管理用の名称は255文字以内で入力してください");
+
+        assertEquals("😀".repeat(255), savedManagementName("😀".repeat(255)));
     }
 
     @Test
@@ -988,6 +1065,7 @@ class QuestionServiceTest {
     void 編集_画面には今の値を入れたフォームを返す() {
         Question question = question(true, 2);
         question.setName("問題5");
+        question.setManagementName("2027年夏作成");
         question.setDifficulty(1);
         question.setNotes("備考");
         question.setStatement("問題文");
@@ -1014,6 +1092,7 @@ class QuestionServiceTest {
         QuestionForm form = questionService.getQuestionForm(5, admin());
 
         assertEquals("問題5", form.getName());
+        assertEquals("2027年夏作成", form.getManagementName());
         assertEquals(1, form.getDifficulty());
         assertEquals("備考", form.getNotes());
         assertEquals("問題文", form.getStatement());

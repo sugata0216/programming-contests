@@ -1,6 +1,7 @@
 package com.example.programmingcontests.mapper;
 
 import com.example.programmingcontests.dto.QuestionListItemDto;
+import com.example.programmingcontests.dto.QuestionTournamentDto;
 import com.example.programmingcontests.entity.Question;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -226,6 +227,46 @@ class QuestionMapperTest {
     }
 
     @Test
+    void 一覧の3つのタブに管理用の名称と作成者の名前が入る() {
+        jdbcTemplate.update("UPDATE questions SET management_name = '管理-' || name WHERE created_user_id = ?", ownerId);
+
+        for (List<QuestionListItemDto> items : List.of(questionMapper.getApprovedListItems("", null),
+                questionMapper.getDraftListItems(null), questionMapper.getRequestedListItems(null))) {
+            // どのタブも、1件目は owner、2件目は other の問題
+            assertEquals("管理-" + items.get(0).getName(), items.get(0).getManagementName());
+            assertEquals("owner", items.get(0).getCreatedUserName());
+            assertNull(items.get(1).getManagementName());
+            assertEquals("other", items.get(1).getCreatedUserName());
+        }
+    }
+
+    private int insertTournament(String name, String status, boolean published, boolean deleted, int daysAgo) {
+        int id = jdbcTemplate.queryForObject(
+                "INSERT INTO tournaments (name, date, description, time_limit, status, url, is_published, is_deleted)"
+                        + " VALUES (?, current_timestamp - make_interval(days => ?), 'd', 60, ?, ?, ?, ?) RETURNING id",
+                Integer.class, name, daysAgo, status, UUID.randomUUID().toString(), published, deleted);
+        jdbcTemplate.update("INSERT INTO question_list (tournament_id, question_id, question_order) VALUES (?, ?, 1)",
+                id, idOf("approved"));
+        return id;
+    }
+
+    @Test
+    void 問題を使う大会は削除済みを除き開催日時の新しい順に返す() {
+        int oldId = insertTournament("古い", "after", true, false, 10);
+        int draftId = insertTournament("下書き", "before", false, false, -10);
+        insertTournament("削除済み", "before", false, true, 0);
+        int ongoingId = insertTournament("開催中", "ongoing", true, false, 0);
+
+        List<QuestionTournamentDto> items = questionMapper.getQuestionTournaments();
+
+        assertEquals(List.of(draftId, ongoingId, oldId), items.stream().map(QuestionTournamentDto::getTournamentId).toList());
+        assertEquals(List.of("下書き", "開催中", "古い"), items.stream().map(QuestionTournamentDto::getTournamentName).toList());
+        assertEquals(List.of("before", "ongoing", "after"), items.stream().map(QuestionTournamentDto::getStatus).toList());
+        assertEquals(List.of(false, true, true), items.stream().map(QuestionTournamentDto::isPublished).toList());
+        assertEquals(idOf("approved"), items.get(0).getQuestionId());
+    }
+
+    @Test
     void 一覧の承認済みを問題名の一部と難易度で絞り込む() {
         int hardId = jdbcTemplate.queryForObject(
                 "INSERT INTO difficulty (name, estimated_duration) VALUES ('hard', 60) RETURNING id", Integer.class);
@@ -256,9 +297,25 @@ class QuestionMapperTest {
         q.setExplanationInput("i"); q.setExplanationOutput("o"); q.setCreatedUserId(ownerId);
         questionMapper.insertQuestion(q);
         assertTrue(q.getId() > 0);
+        assertNull(questionMapper.getQuestionById(q.getId()).getManagementName());
         Map<String, Object> row = jdbcTemplate.queryForMap("SELECT is_draft, is_approved FROM questions WHERE id = ?", q.getId());
         assertEquals(true, row.get("is_draft"));
         assertEquals(false, row.get("is_approved"));
+    }
+
+    @Test
+    void 管理用の名称を登録し更新で変えられる() {
+        Question q = new Question();
+        q.setName("new-question"); q.setDifficulty(difficultyId); q.setStatement("s");
+        q.setExplanationInput("i"); q.setExplanationOutput("o"); q.setCreatedUserId(ownerId);
+        q.setManagementName("2027年夏作成");
+        questionMapper.insertQuestion(q);
+        assertEquals("2027年夏作成", questionMapper.getQuestionById(q.getId()).getManagementName());
+
+        q.setUpdatedUserId(ownerId);
+        q.setManagementName(null);
+        assertEquals(1, questionMapper.updateQuestion(q, false));
+        assertNull(questionMapper.getQuestionById(q.getId()).getManagementName());
     }
 
     @Test

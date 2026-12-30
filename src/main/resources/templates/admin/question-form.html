@@ -49,6 +49,14 @@
             <input type="text" class="text-input" name="name" th:value="${questionForm.name}">
         </div>
 
+        <!-- 管理用の名称 -->
+        <div class="form-group">
+            <label for="managementName">管理用の名称 <span class="optional">任意</span></label>
+            <input type="text" class="text-input" id="managementName" name="managementName" placeholder="例: 2027年夏作成"
+                   aria-describedby="managementNameNote" th:value="${questionForm.managementName}">
+            <p class="form-note" id="managementNameNote">運営側の問題一覧だけに表示します。利用者には表示されません。</p>
+        </div>
+
         <!-- 難易度 -->
         <div class="form-group">
             <label>難易度 <span class="required">必須</span></label>

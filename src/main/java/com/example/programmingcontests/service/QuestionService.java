@@ -2,6 +2,7 @@ package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.dto.QuestionListItemDto;
 import com.example.programmingcontests.dto.QuestionRequestHistoryDto;
+import com.example.programmingcontests.dto.QuestionTournamentDto;
 import com.example.programmingcontests.entity.Difficulty;
 import com.example.programmingcontests.entity.ModelAnswer;
 import com.example.programmingcontests.entity.Question;
@@ -37,6 +38,7 @@ import com.example.programmingcontests.viewmodel.QuestionDetailViewModel;
 import com.example.programmingcontests.viewmodel.QuestionImageViewModel;
 import com.example.programmingcontests.viewmodel.QuestionListItemViewModel;
 import com.example.programmingcontests.viewmodel.QuestionRequestHistoryViewModel;
+import com.example.programmingcontests.viewmodel.QuestionTournamentViewModel;
 import com.example.programmingcontests.viewmodel.RequestedQuestionGroupViewModel;
 import com.example.programmingcontests.viewmodel.SectionViewModel;
 import com.example.programmingcontests.viewmodel.TestcaseViewModel;
@@ -53,6 +55,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -102,8 +105,29 @@ public class QuestionService {
     // 承認済みの問題は、大会運営も管理者もすべて見られる。keyword（問題名の一部）と difficulty は、なければ絞り込まない
     public List<QuestionListItemViewModel> getApprovedQuestions(String keyword, Integer difficulty,
                                                                 LoginUserDetails loginUser) {
+        // 問題の数だけ問い合わせないように、使う大会はまとめて取り、問題ごとに分ける
+        Map<Integer, List<QuestionTournamentViewModel>> tournaments = questionRepository.getQuestionTournaments().stream()
+                .collect(Collectors.groupingBy(QuestionTournamentDto::getQuestionId,
+                        Collectors.mapping(this::toTournamentViewModel, Collectors.toList())));
         return questionRepository.getApprovedListItems(keyword == null ? "" : keyword.strip(), difficulty).stream()
-                .map(item -> toOperableItemViewModel(item, true, loginUser)).toList();
+                .map(item -> {
+                    QuestionListItemViewModel viewModel = toOperableItemViewModel(item, true, loginUser);
+                    viewModel.setTournaments(tournaments.getOrDefault(item.getId(), List.of()));
+                    return viewModel;
+                }).toList();
+    }
+
+    // 状態の決め方は大会一覧（TournamentService）と同じ
+    private QuestionTournamentViewModel toTournamentViewModel(QuestionTournamentDto tournament) {
+        QuestionTournamentViewModel viewModel = new QuestionTournamentViewModel();
+        viewModel.setId(tournament.getTournamentId());
+        viewModel.setName(tournament.getTournamentName());
+        viewModel.setStatusLabel(switch (tournament.getStatus()) {
+            case "ongoing" -> "開催中";
+            case "after" -> "終了";
+            default -> tournament.isPublished() ? "公開済み" : "下書き";
+        });
+        return viewModel;
     }
 
     // 仮保存の問題は、管理者はすべて、それ以外（大会運営）は自分が作った問題だけ見られる
@@ -196,6 +220,8 @@ public class QuestionService {
         QuestionListItemViewModel viewModel = new QuestionListItemViewModel();
         viewModel.setId(item.getId());
         viewModel.setName(item.getName());
+        viewModel.setManagementName(item.getManagementName());
+        viewModel.setCreatedUserName(item.getCreatedUserName());
         viewModel.setDifficultyName(item.getDifficultyName());
         viewModel.setStatementSummary(item.getStatementSummary());
         return viewModel;
@@ -378,6 +404,7 @@ public class QuestionService {
 
         QuestionForm form = new QuestionForm();
         form.setName(question.getName());
+        form.setManagementName(question.getManagementName());
         form.setDifficulty(question.getDifficulty());
         form.setNotes(question.getNotes());
         form.setStatement(question.getStatement());
@@ -468,6 +495,7 @@ public class QuestionService {
     private Question toQuestion(QuestionForm form) {
         Question question = new Question();
         question.setName(form.getName());
+        question.setManagementName(normalizeManagementName(form.getManagementName()));
         question.setDifficulty(form.getDifficulty());
         question.setNotes(form.getNotes());
         question.setStatement(form.getStatement());
@@ -623,6 +651,10 @@ public class QuestionService {
         if (duplicated) {
             throw new InvalidQuestionInputException("この問題名はすでに使われています");
         }
+        String managementName = normalizeManagementName(form.getManagementName());
+        if (managementName != null && length(managementName) > NAME_MAX_LENGTH) {
+            throw new InvalidQuestionInputException("管理用の名称は" + NAME_MAX_LENGTH + "文字以内で入力してください");
+        }
         if (form.getDifficulty() == null) {
             throw new InvalidQuestionInputException("難易度を選択してください");
         }
@@ -632,6 +664,11 @@ public class QuestionService {
         validateText("問題文", form.getStatement());
         validateText("入力の説明", form.getExplanationInput());
         validateText("出力の説明", form.getExplanationOutput());
+    }
+
+    // 前後の空白を除く。未入力と空白だけの入力は null にする
+    private String normalizeManagementName(String value) {
+        return isBlank(value) ? null : value.strip();
     }
 
     private void validateText(String label, String value) {

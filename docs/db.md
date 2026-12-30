@@ -52,6 +52,7 @@
 | --- | --- | --- | --- |
 | id | integer | PK | |
 | name | varchar(255) | NN, UNIQUE | 問題名 |
+| management_name | varchar(255) | 既定 null | 管理用の名称（例: 2027年夏作成）。運営側だけに表示する |
 | difficulty | integer | NN | → difficulty.id |
 | notes | text | 既定 null | 備考 |
 | statement | text | NN | 問題文。`char_length(statement) < 50000` |

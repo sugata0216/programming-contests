@@ -9,6 +9,8 @@ import java.util.List;
 @Data
 public class QuestionForm {
     private String name;
+    // 管理用の名称（任意）
+    private String managementName;
     // 難易度の id
     private Integer difficulty;
     private String notes;
