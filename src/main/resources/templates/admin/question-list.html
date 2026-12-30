@@ -6,6 +6,8 @@
     <link rel="stylesheet" th:href="@{/css/admin/question-list.css}" href="../../static/css/admin/question-list.css">
     <script src="../../static/js/admin/question-list.js"
             th:src="@{/js/admin/question-list.js}" defer></script>
+    <script src="../../static/js/admin/question-delete.js"
+            th:src="@{/js/admin/question-delete.js}" defer></script>
 </head>
 <body>
 <main class="question-page">
@@ -86,8 +88,12 @@
                               th:text="${item.difficultyName}">初級</span>
                     </td>
                     <td class="question-actions">
+                        <form class="delete-form" method="post" id="delete-1" th:if="${item.deletable}" th:id="|delete-${item.id}|"
+                              th:action="@{/admin/questions/{id}/delete(id=${item.id})}" th:data-name="${item.name}"></form>
                         <a class="action-button action-button--edit" th:if="${item.editable}"
                            th:href="@{/admin/questions/{id}/edit(id=${item.id})}" href="question-form.html">編集</a>
+                        <button type="submit" class="action-button action-button--delete" form="delete-1"
+                                th:if="${item.deletable}" th:attr="form=|delete-${item.id}|">削除</button>
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(approvedQuestions)}">
@@ -131,8 +137,12 @@
                         <span class="state-badge state-badge--unrequested">未リクエスト</span>
                     </td>
                     <td class="question-actions">
+                        <form class="delete-form" method="post" id="delete-1" th:if="${item.deletable}" th:id="|delete-${item.id}|"
+                              th:action="@{/admin/questions/{id}/delete(id=${item.id})}" th:data-name="${item.name}"></form>
                         <a class="action-button action-button--edit" th:if="${item.editable}"
                            th:href="@{/admin/questions/{id}/edit(id=${item.id})}" href="question-form.html">編集</a>
+                        <button type="submit" class="action-button action-button--delete" form="delete-1"
+                                th:if="${item.deletable}" th:attr="form=|delete-${item.id}|">削除</button>
                     </td>
                 </tr>
                 <tr th:if="${#lists.isEmpty(draftQuestions)}">

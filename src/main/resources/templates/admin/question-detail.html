@@ -5,6 +5,9 @@
     <title>問題詳細(大会運営・管理者側)</title>
     <link rel="stylesheet" href="../../static/css/admin/question-detail.css"
           th:href="@{/css/admin/question-detail.css}">
+    <!-- 外部の Monaco を待たずに削除の確認が働くように、先に読み込む -->
+    <script src="../../static/js/admin/question-delete.js"
+            th:src="@{/js/admin/question-delete.js}" defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.52.2/min/vs/loader.min.js" defer></script>
     <script src="../../static/js/admin/question-detail.js"
             th:src="@{/js/admin/question-detail.js}" defer></script>
@@ -27,7 +30,11 @@
         <span class="role-badge" th:text="${loginUser != null ? loginUser.roleLabel : '管理者'}">管理者</span>
         <a class="back-list-button" th:if="${question.editable}"
            th:href="@{/admin/questions/{id}/edit(id=${question.id})}" href="question-form.html">編集</a>
+        <button type="submit" class="judge-action-button judge-action-button--reject" form="deleteForm"
+                th:if="${question.deletable}">削除</button>
     </div>
+    <form class="delete-form" id="deleteForm" method="post" th:if="${question.deletable}"
+          th:action="@{/admin/questions/{id}/delete(id=${question.id})}" th:data-name="${question.name}"></form>
 
     <div class="status-banner" role="status" th:if="${successMessage}">
         <span class="status-banner-title" th:text="${successMessage}">判断を保存しました</span>

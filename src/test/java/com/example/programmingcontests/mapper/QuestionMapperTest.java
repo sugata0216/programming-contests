@@ -289,6 +289,17 @@ class QuestionMapperTest {
     }
 
     @Test
+    void 一覧の承認済みには開催前か開催中の大会で出題するかが入る() {
+        addToTournament("approved", "after", false);
+        addToTournament("approved", "before", true);
+        addToTournament("approved-other", "before", false);
+        addToTournament("approved-draft", "ongoing", false);
+
+        assertEquals(List.of(false, true, true), questionMapper.getApprovedListItems("", null).stream()
+                .map(QuestionListItemDto::isInUpcomingTournament).toList());
+    }
+
+    @Test
     void 開催前の大会に入っていれば開催前の大会がある() {
         addToTournament("approved", "before", false);
         assertTrue(questionMapper.isQuestionInUpcomingTournament(idOf("approved")));
