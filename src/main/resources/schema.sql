@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS languages (
 CREATE TABLE IF NOT EXISTS questions (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name varchar(255) NOT NULL UNIQUE, -- 問題名
+    management_name varchar(255), -- 管理用の名称（運営側だけに表示する）
     difficulty integer NOT NULL REFERENCES difficulty (id), -- 難易度
     notes text, -- 備考
     statement text NOT NULL CHECK(char_length(statement) < 50000), -- 問題文
@@ -57,6 +58,8 @@ CREATE TABLE IF NOT EXISTS questions (
     updated_user_id integer REFERENCES users (id), -- 更新者
     is_deleted boolean NOT NULL DEFAULT false -- 削除フラグ
 );
+-- 管理用の名称がない既存のテーブルに足す
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS management_name varchar(255);
 
 -- 問題文のセクション
 CREATE TABLE IF NOT EXISTS sections (

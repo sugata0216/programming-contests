@@ -759,6 +759,7 @@ class AdminQuestionControllerTest {
     private QuestionForm filledForm() {
         QuestionForm form = new QuestionForm();
         form.setName("合計\"値\"");
+        form.setManagementName("夏<作成>");
         form.setDifficulty(2);
         form.setNotes("備考の値");
         form.setStatement("</textarea><script>alert(1)</script>");
@@ -810,6 +811,8 @@ class AdminQuestionControllerTest {
         assertTrue(html.contains("action=\"/admin/questions/5/edit\""));
         assertTrue(html.contains(">編集</span>"));
         assertTrue(html.contains("value=\"合計&quot;値&quot;\""));
+        assertTrue(html.contains("name=\"managementName\""));
+        assertTrue(html.contains("value=\"夏&lt;作成&gt;\""));
         assertTrue(html.contains("name=\"difficulty\" value=\"2\""));
         assertTrue(html.contains("class=\"difficulty-option selected\" data-id=\"2\""));
         assertTrue(html.contains("&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt;"));

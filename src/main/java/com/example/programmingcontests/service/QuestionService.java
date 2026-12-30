@@ -378,6 +378,7 @@ public class QuestionService {
 
         QuestionForm form = new QuestionForm();
         form.setName(question.getName());
+        form.setManagementName(question.getManagementName());
         form.setDifficulty(question.getDifficulty());
         form.setNotes(question.getNotes());
         form.setStatement(question.getStatement());
@@ -468,6 +469,7 @@ public class QuestionService {
     private Question toQuestion(QuestionForm form) {
         Question question = new Question();
         question.setName(form.getName());
+        question.setManagementName(normalizeManagementName(form.getManagementName()));
         question.setDifficulty(form.getDifficulty());
         question.setNotes(form.getNotes());
         question.setStatement(form.getStatement());
@@ -623,6 +625,10 @@ public class QuestionService {
         if (duplicated) {
             throw new InvalidQuestionInputException("この問題名はすでに使われています");
         }
+        String managementName = normalizeManagementName(form.getManagementName());
+        if (managementName != null && length(managementName) > NAME_MAX_LENGTH) {
+            throw new InvalidQuestionInputException("管理用の名称は" + NAME_MAX_LENGTH + "文字以内で入力してください");
+        }
         if (form.getDifficulty() == null) {
             throw new InvalidQuestionInputException("難易度を選択してください");
         }
@@ -632,6 +638,11 @@ public class QuestionService {
         validateText("問題文", form.getStatement());
         validateText("入力の説明", form.getExplanationInput());
         validateText("出力の説明", form.getExplanationOutput());
+    }
+
+    // 前後の空白を除く。未入力と空白だけの入力は null にする
+    private String normalizeManagementName(String value) {
+        return isBlank(value) ? null : value.strip();
     }
 
     private void validateText(String label, String value) {

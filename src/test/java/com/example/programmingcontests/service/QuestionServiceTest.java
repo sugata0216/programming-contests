@@ -428,6 +428,33 @@ class QuestionServiceTest {
         assertInvalid(validForm());
     }
 
+    private String savedManagementName(String input) {
+        clearInvocations(questionRepository);
+        QuestionForm form = validForm();
+        form.setManagementName(input);
+        questionService.createQuestion(form, admin());
+        ArgumentCaptor<Question> captor = ArgumentCaptor.forClass(Question.class);
+        verify(questionRepository).insertQuestion(captor.capture());
+        return captor.getValue().getManagementName();
+    }
+
+    @Test
+    void 管理用の名称は前後の空白を除き空白だけなら未入力として保存する() {
+        assertEquals("2027年夏作成", savedManagementName(" 2027年夏作成\u3000"));
+        assertNull(savedManagementName(null));
+        assertNull(savedManagementName(""));
+        assertNull(savedManagementName(" \u3000"));
+    }
+
+    @Test
+    void 管理用の名称は255文字まででコードポイントで数える() {
+        QuestionForm form = validForm();
+        form.setManagementName("あ".repeat(256));
+        assertInvalidWithMessage(form, "管理用の名称は255文字以内で入力してください");
+
+        assertEquals("😀".repeat(255), savedManagementName("😀".repeat(255)));
+    }
+
     @Test
     void createQuestion_noDifficulty_throws() {
         QuestionForm form = validForm();
@@ -988,6 +1015,7 @@ class QuestionServiceTest {
     void 編集_画面には今の値を入れたフォームを返す() {
         Question question = question(true, 2);
         question.setName("問題5");
+        question.setManagementName("2027年夏作成");
         question.setDifficulty(1);
         question.setNotes("備考");
         question.setStatement("問題文");
@@ -1014,6 +1042,7 @@ class QuestionServiceTest {
         QuestionForm form = questionService.getQuestionForm(5, admin());
 
         assertEquals("問題5", form.getName());
+        assertEquals("2027年夏作成", form.getManagementName());
         assertEquals(1, form.getDifficulty());
         assertEquals("備考", form.getNotes());
         assertEquals("問題文", form.getStatement());

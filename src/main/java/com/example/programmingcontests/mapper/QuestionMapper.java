@@ -63,8 +63,8 @@ public interface QuestionMapper {
     List<QuestionListItemDto> getRequestedListItems(@Param("createdUserId") Integer createdUserId);
 
     // 採番された id は question.id に入る
-    @Insert("INSERT INTO questions (name, difficulty, notes, statement, explanation_input, explanation_output, created_user_id)"
-            + " VALUES (#{name}, #{difficulty}, #{notes}, #{statement}, #{explanationInput}, #{explanationOutput}, #{createdUserId})")
+    @Insert("INSERT INTO questions (name, management_name, difficulty, notes, statement, explanation_input, explanation_output, created_user_id)"
+            + " VALUES (#{name}, #{managementName}, #{difficulty}, #{notes}, #{statement}, #{explanationInput}, #{explanationOutput}, #{createdUserId})")
     @Options(useGeneratedKeys = true, keyProperty = "id", keyColumn = "id")
     void insertQuestion(Question question);
 
@@ -130,7 +130,7 @@ public interface QuestionMapper {
 
     // 問題の内容を更新し、更新件数を返す。状態(is_draft・is_approved)は変えない。
     // 承認済みは管理者(admin = true)だけ、未承認は作成者本人だけが更新でき、開催中・終了した大会の問題は更新しない
-    @Update("UPDATE questions SET name = #{q.name}, difficulty = #{q.difficulty}, notes = #{q.notes},"
+    @Update("UPDATE questions SET name = #{q.name}, management_name = #{q.managementName}, difficulty = #{q.difficulty}, notes = #{q.notes},"
             + " statement = #{q.statement}, explanation_input = #{q.explanationInput}, explanation_output = #{q.explanationOutput},"
             + " updated_at = current_timestamp, updated_user_id = #{q.updatedUserId}"
             + " WHERE id = #{q.id} AND is_deleted = false"

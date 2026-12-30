@@ -256,9 +256,25 @@ class QuestionMapperTest {
         q.setExplanationInput("i"); q.setExplanationOutput("o"); q.setCreatedUserId(ownerId);
         questionMapper.insertQuestion(q);
         assertTrue(q.getId() > 0);
+        assertNull(questionMapper.getQuestionById(q.getId()).getManagementName());
         Map<String, Object> row = jdbcTemplate.queryForMap("SELECT is_draft, is_approved FROM questions WHERE id = ?", q.getId());
         assertEquals(true, row.get("is_draft"));
         assertEquals(false, row.get("is_approved"));
+    }
+
+    @Test
+    void 管理用の名称を登録し更新で変えられる() {
+        Question q = new Question();
+        q.setName("new-question"); q.setDifficulty(difficultyId); q.setStatement("s");
+        q.setExplanationInput("i"); q.setExplanationOutput("o"); q.setCreatedUserId(ownerId);
+        q.setManagementName("2027年夏作成");
+        questionMapper.insertQuestion(q);
+        assertEquals("2027年夏作成", questionMapper.getQuestionById(q.getId()).getManagementName());
+
+        q.setUpdatedUserId(ownerId);
+        q.setManagementName(null);
+        assertEquals(1, questionMapper.updateQuestion(q, false));
+        assertNull(questionMapper.getQuestionById(q.getId()).getManagementName());
     }
 
     @Test
