@@ -361,6 +361,7 @@ body {
   font-size: var(--text-xs);
   line-height: 1.8;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .question-tournament-link {

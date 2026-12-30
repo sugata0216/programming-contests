@@ -331,7 +331,7 @@ class AdminQuestionControllerTest {
         QuestionListItemViewModel unused = question("unused");
         unused.setCreatedUserName("佐藤");
         QuestionListItemViewModel draft = question("draft");
-        draft.setManagementName("下書き用");
+        draft.setManagementName("no"); // Thymeleaf が偽として扱う文字列
         draft.setCreatedUserName("鈴木");
         QuestionListItemViewModel requested = question("requested");
         requested.setStatusLabel("判定待ち");
@@ -345,7 +345,7 @@ class AdminQuestionControllerTest {
 
         assertTrue(html.contains("管理用: &lt;b&gt;2027年夏&lt;/b&gt;"));
         assertTrue(html.contains("作成者: 山田") && html.contains("作成者: 佐藤"));
-        assertTrue(html.contains("管理用: 下書き用") && html.contains("作成者: 鈴木"));
+        assertTrue(html.contains("管理用: no") && html.contains("作成者: 鈴木"));
         assertTrue(html.contains("管理用: 確認用") && html.contains("作成者: 田中"));
         // 未入力の問題には、名称の欄を出さない
         assertEquals(4, html.split("管理用: ", -1).length);

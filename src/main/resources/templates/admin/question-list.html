@@ -79,7 +79,7 @@
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
                         <p class="question-admin-info">
-                            <span th:if="${item.managementName}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
                             <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
                         </p>
                         <p class="question-summary" th:text="${item.statementSummary}">標準入力から受け取った2つの整数の和を出力してください。</p>
@@ -138,7 +138,7 @@
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
                         <p class="question-admin-info">
-                            <span th:if="${item.managementName}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
                             <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
                         </p>
                     </td>
@@ -204,7 +204,7 @@
                         <a class="question-name-link" th:href="@{/admin/questions/{id}(id=${item.id})}"
                            th:text="${item.name}" href="question-detail.html">2つの整数の足し算</a>
                         <p class="question-admin-info">
-                            <span th:if="${item.managementName}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
+                            <span th:if="${item.managementName != null}" th:text="|管理用: ${item.managementName}|">管理用: 2027年夏作成</span>
                             <span th:text="|作成者: ${item.createdUserName}|">作成者: 山田</span>
                         </p>
                         <div class="question-meta">

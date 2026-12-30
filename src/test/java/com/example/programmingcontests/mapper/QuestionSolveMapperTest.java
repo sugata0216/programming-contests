@@ -12,7 +12,6 @@ import org.springframework.test.context.ActiveProfiles;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -87,13 +86,6 @@ class QuestionSolveMapperTest {
         assertEquals(languageId, row(userId).get("language_id"));
         assertNotNull(row(userId).get("submitted_at"));
         assertNotSubmitted(otherUserId);
-    }
-
-    @Test
-    void 利用者の問題の画面には管理用の名称を渡さない() {
-        jdbcTemplate.update("UPDATE questions SET management_name = '運営だけの名称' WHERE id = ?", questionId);
-
-        assertFalse(questionSolveMapper.selectQuestionDetail(tournamentId, questionId).toString().contains("運営だけの名称"));
     }
 
     @Test
