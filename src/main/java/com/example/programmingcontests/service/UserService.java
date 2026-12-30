@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.RoleCountDto;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.InvalidPasswordChangeInputException;
 import com.example.programmingcontests.exception.InvalidRoleException;
@@ -9,6 +10,7 @@ import com.example.programmingcontests.form.PasswordChangeForm;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.viewmodel.UserPageViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,9 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.stream.IntStream;
 
 @Service
 public class UserService {
+    private static final int PAGE_SIZE = 8;
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
@@ -28,10 +33,46 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    // 全ユーザーを一覧に表示するための値に詰め替える
-    // loginUserId は絞り込みには使わず、本人の行に self = true の印を付けるためだけに使う
-    public List<UserViewModel> getAllUserViewModels(int loginUserId) {
-        return userRepository.getAllUsers().stream().map(user -> {
+    // ユーザー管理画面の1ページ分。keyword は名前かメールアドレスの一部で、なければ絞り込まない。
+    // roleFilter は、admin・organizer・user のどれでもなければ絞り込まない。page が範囲外なら、最初か最後のページを返す
+    public UserPageViewModel getUserPage(String keyword, String roleFilter, int page, int loginUserId) {
+        String searchKeyword = keyword == null ? "" : keyword.strip();
+        String role = isRole(roleFilter) ? roleFilter : "";
+
+        int matchedCount = userRepository.countUsers(searchKeyword, role);
+        // 切り上げの割り算。0人でも1ページとする
+        int totalPages = Math.max(1, (matchedCount + PAGE_SIZE - 1) / PAGE_SIZE);
+        int currentPage = Math.max(1, Math.min(page, totalPages));
+        List<User> users = userRepository.selectUsers(searchKeyword, role, PAGE_SIZE, (currentPage - 1) * PAGE_SIZE);
+        RoleCountDto roleCount = userRepository.countUsersByRole();
+
+        UserPageViewModel viewModel = new UserPageViewModel();
+        viewModel.setUsers(toListViewModels(users, loginUserId));
+        viewModel.setKeyword(searchKeyword);
+        viewModel.setRoleFilter(role);
+        viewModel.setUserCount(roleCount.getUserCount());
+        viewModel.setOrganizerCount(roleCount.getOrganizerCount());
+        viewModel.setAdminCount(roleCount.getAdminCount());
+        viewModel.setCurrentPage(currentPage);
+        viewModel.setTotalPages(totalPages);
+        viewModel.setPageNumbers(pageNumbers(currentPage, totalPages));
+        return viewModel;
+    }
+
+    // 今のページを中心に最大3つ。端のページでは寄せて3つにする
+    private List<Integer> pageNumbers(int currentPage, int totalPages) {
+        int first = Math.max(1, Math.min(currentPage - 1, totalPages - 2));
+        int last = Math.min(totalPages, first + 2);
+        return IntStream.rangeClosed(first, last).boxed().toList();
+    }
+
+    private boolean isRole(String role) {
+        return "user".equals(role) || "organizer".equals(role) || "admin".equals(role);
+    }
+
+    // loginUserId は、本人の行に self = true の印を付けるためだけに使う
+    private List<UserViewModel> toListViewModels(List<User> users, int loginUserId) {
+        return users.stream().map(user -> {
             UserViewModel viewModel = new UserViewModel();
             viewModel.setId(user.getId());
             viewModel.setMail(user.getMail());
@@ -40,6 +81,7 @@ public class UserService {
             viewModel.setRole(role);
             viewModel.setRoleLabel(toRoleLabel(role));
             viewModel.setSelf(user.getId() == loginUserId);
+            viewModel.setMailVerified(user.isActive());
             return viewModel;
         }).toList();
     }
@@ -51,7 +93,7 @@ public class UserService {
         if (role == null || role.isBlank()) {
             throw new InvalidRoleException("ロールを選んでください。");
         }
-        if (!role.equals("user") && !role.equals("organizer") && !role.equals("admin")) {
+        if (!isRole(role)) {
             throw new InvalidRoleException("ロールの値が正しくありません。");
         }
         if (userId == loginUserId) {

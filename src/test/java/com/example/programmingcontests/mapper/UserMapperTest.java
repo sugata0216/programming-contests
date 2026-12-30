@@ -1,5 +1,6 @@
 package com.example.programmingcontests.mapper;
 
+import com.example.programmingcontests.dto.RoleCountDto;
 import com.example.programmingcontests.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,9 +39,69 @@ class UserMapperTest {
         adminId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE mail = 'admin@example.com'", Integer.class);
     }
 
+    private void insertUser(String mail, String name, boolean isAdmin, boolean isOrganizer) {
+        jdbcTemplate.update("INSERT INTO users (mail, name, password, is_admin, is_organizer) VALUES (?, ?, 'x', ?, ?)",
+                mail, name, isAdmin, isOrganizer);
+    }
+
+    private List<String> searchMails(String keyword, String role) {
+        List<String> mails = userMapper.selectUsers(keyword, role, 8, 0).stream().map(User::getMail).toList();
+        // 人数は、一覧と同じ条件で数える
+        assertEquals(mails.size(), userMapper.countUsers(keyword, role));
+        return mails;
+    }
+
+    @Test
+    void 名前かメールアドレスの一部で大文字と小文字を区別せずに探す() {
+        insertUser("hanako@example.com", "山田 Hana", false, false);
+        insertUser("jiro@example.com", "山田 次郎", false, false);
+
+        assertEquals(List.of("hanako@example.com", "jiro@example.com"), searchMails("山田", ""));
+        assertEquals(List.of("jiro@example.com"), searchMails("JIRO@", ""));
+        assertEquals(List.of("hanako@example.com"), searchMails("hANA", ""));
+        assertEquals(List.of(), searchMails("いない人", ""));
+    }
+
+    @Test
+    void 検索語の記号は文字のまま探す() {
+        insertUser("a_b@example.com", "100%", false, false);
+
+        assertEquals(List.of("a_b@example.com"), searchMails("%", ""));
+        assertEquals(List.of("a_b@example.com"), searchMails("_", ""));
+    }
+
+    @Test
+    void ロールで絞り込み両方のフラグが立つ行は管理者として扱う() {
+        insertUser("organizer@example.com", "運営", false, true);
+        insertUser("both@example.com", "兼任", true, true);
+
+        assertEquals(List.of("user@example.com"), searchMails("", "user"));
+        assertEquals(List.of("organizer@example.com"), searchMails("", "organizer"));
+        assertEquals(List.of("admin@example.com", "both@example.com"), searchMails("", "admin"));
+        // 検索語とロールの両方に合う人だけ
+        assertEquals(List.of("both@example.com"), searchMails("兼任", "admin"));
+        assertEquals(List.of(), searchMails("兼任", "organizer"));
+
+        RoleCountDto count = userMapper.countUsersByRole();
+        assertEquals(1, count.getUserCount());
+        assertEquals(1, count.getOrganizerCount());
+        assertEquals(2, count.getAdminCount());
+    }
+
+    @Test
+    void 一覧は指定した範囲だけをid順に返す() {
+        insertUser("third@example.com", "3人目", false, false);
+
+        assertEquals(List.of("user@example.com", "admin@example.com"),
+                userMapper.selectUsers("", "", 2, 0).stream().map(User::getMail).toList());
+        assertEquals(List.of("third@example.com"),
+                userMapper.selectUsers("", "", 2, 2).stream().map(User::getMail).toList());
+        assertEquals(3, userMapper.countUsers("", ""));
+    }
+
     @Test
     void 一覧はid順で無効なユーザーも含みパスワードは取らない() {
-        List<User> users = userMapper.getAllUsers();
+        List<User> users = userMapper.selectUsers("", "", 8, 0);
 
         assertEquals(2, users.size());
         User user = users.get(0);

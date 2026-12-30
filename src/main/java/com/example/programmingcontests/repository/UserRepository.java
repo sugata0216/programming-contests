@@ -1,5 +1,6 @@
 package com.example.programmingcontests.repository;
 
+import com.example.programmingcontests.dto.RoleCountDto;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.mapper.UserMapper;
 import org.springframework.stereotype.Repository;
@@ -14,8 +15,16 @@ public class UserRepository {
         this.userMapper = userMapper;
     }
 
-    public List<User> getAllUsers() {
-        return userMapper.getAllUsers();
+    public List<User> selectUsers(String keyword, String role, int limit, int offset) {
+        return userMapper.selectUsers(keyword, role, limit, offset);
+    }
+
+    public int countUsers(String keyword, String role) {
+        return userMapper.countUsers(keyword, role);
+    }
+
+    public RoleCountDto countUsersByRole() {
+        return userMapper.countUsersByRole();
     }
 
     public User getUserByMail(String mail) {

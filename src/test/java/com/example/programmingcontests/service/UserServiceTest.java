@@ -1,5 +1,6 @@
 package com.example.programmingcontests.service;
 
+import com.example.programmingcontests.dto.RoleCountDto;
 import com.example.programmingcontests.entity.User;
 import com.example.programmingcontests.exception.InvalidPasswordChangeInputException;
 import com.example.programmingcontests.exception.InvalidRoleException;
@@ -9,6 +10,7 @@ import com.example.programmingcontests.form.PasswordChangeForm;
 import com.example.programmingcontests.form.UserRoleForm;
 import com.example.programmingcontests.repository.UserRepository;
 import com.example.programmingcontests.security.LoginUserDetails;
+import com.example.programmingcontests.viewmodel.UserPageViewModel;
 import com.example.programmingcontests.viewmodel.UserViewModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -104,12 +106,14 @@ class UserServiceTest {
 
     @Test
     void 一覧の各ユーザーをロールと本人かどうかつきで詰め替える() {
-        when(userRepository.getAllUsers()).thenReturn(List.of(
+        when(userRepository.countUsers("", "")).thenReturn(3);
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(1, 1, 1));
+        when(userRepository.selectUsers("", "", 8, 0)).thenReturn(List.of(
                 listUser(1, "a@example.com", "太郎", true, false),
                 listUser(2, "b@example.com", "次郎", false, true),
                 listUser(3, "c@example.com", "三郎", false, false)));
 
-        List<UserViewModel> result = userService.getAllUserViewModels(1);
+        List<UserViewModel> result = userService.getUserPage(null, null, 1, 1).getUsers();
 
         assertEquals(3, result.size());
         assertEquals(1, result.get(0).getId());
@@ -124,6 +128,94 @@ class UserServiceTest {
         assertEquals("USER", result.get(2).getRole());
         assertEquals("利用者", result.get(2).getRoleLabel());
         assertFalse(result.get(2).isSelf());
+    }
+
+    private RoleCountDto roleCount(int users, int organizers, int admins) {
+        RoleCountDto count = new RoleCountDto();
+        count.setUserCount(users);
+        count.setOrganizerCount(organizers);
+        count.setAdminCount(admins);
+        return count;
+    }
+
+    @Test
+    void 有効フラグが立つユーザーだけを認証済みにする() {
+        User verified = listUser(1, "a@example.com", "太郎", false, false);
+        verified.setActive(true);
+        User unverified = listUser(2, "b@example.com", "次郎", false, false);
+        when(userRepository.countUsers("", "")).thenReturn(2);
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(2, 0, 0));
+        when(userRepository.selectUsers("", "", 8, 0)).thenReturn(List.of(verified, unverified));
+
+        List<UserViewModel> result = userService.getUserPage("", "", 1, 9).getUsers();
+
+        assertTrue(result.get(0).isMailVerified());
+        assertFalse(result.get(1).isMailVerified());
+    }
+
+    @Test
+    void 検索語の前後の空白を除きロールと合わせて絞り込む() {
+        when(userRepository.countUsers("太郎", "organizer")).thenReturn(1);
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(10, 3, 2));
+        when(userRepository.selectUsers("太郎", "organizer", 8, 0))
+                .thenReturn(List.of(listUser(1, "a@example.com", "太郎", false, true)));
+
+        UserPageViewModel result = userService.getUserPage(" 太郎　", "organizer", 1, 9);
+
+        assertEquals(1, result.getUsers().size());
+        assertEquals("太郎", result.getKeyword());
+        assertEquals("organizer", result.getRoleFilter());
+        // 人数は絞り込みに関係なく全体の人数
+        assertEquals(10, result.getUserCount());
+        assertEquals(3, result.getOrganizerCount());
+        assertEquals(2, result.getAdminCount());
+    }
+
+    @Test
+    void 知らないロールなら絞り込まない() {
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(0, 0, 0));
+
+        assertEquals("", userService.getUserPage("", "teacher", 1, 9).getRoleFilter());
+
+        verify(userRepository).selectUsers("", "", 8, 0);
+    }
+
+    @Test
+    void 範囲外のページなら最初か最後のページにする() {
+        when(userRepository.countUsers("", "")).thenReturn(33);
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(33, 0, 0));
+
+        UserPageViewModel last = userService.getUserPage("", "", 99, 9);
+        assertEquals(5, last.getCurrentPage());
+        assertEquals(5, last.getTotalPages());
+        assertEquals(List.of(3, 4, 5), last.getPageNumbers());
+        verify(userRepository).selectUsers("", "", 8, 32);
+
+        UserPageViewModel first = userService.getUserPage("", "", 0, 9);
+        assertEquals(1, first.getCurrentPage());
+        assertEquals(List.of(1, 2, 3), first.getPageNumbers());
+        assertEquals(List.of(2, 3, 4), userService.getUserPage("", "", 3, 9).getPageNumbers());
+    }
+
+    @Test
+    void 八人までは1ページで九人から2ページになる() {
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(9, 0, 0));
+
+        when(userRepository.countUsers("", "")).thenReturn(8);
+        assertEquals(1, userService.getUserPage("", "", 1, 9).getTotalPages());
+        when(userRepository.countUsers("", "")).thenReturn(9);
+        assertEquals(2, userService.getUserPage("", "", 1, 9).getTotalPages());
+    }
+
+    @Test
+    void 該当者がいなくても1ページとする() {
+        when(userRepository.countUsersByRole()).thenReturn(roleCount(1, 0, 0));
+
+        UserPageViewModel result = userService.getUserPage("いない人", "", 1, 9);
+
+        assertTrue(result.getUsers().isEmpty());
+        assertEquals(1, result.getTotalPages());
+        assertEquals(List.of(1), result.getPageNumbers());
     }
 
     private LoginUserDetails loginUserDetails(boolean isAdmin, boolean isOrganizer) {

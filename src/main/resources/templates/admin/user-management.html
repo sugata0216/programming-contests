@@ -24,20 +24,35 @@
             <dl class="role-summary" aria-label="ロール別ユーザー数">
                 <div class="role-summary__item">
                     <dt>利用者</dt>
-                    <dd>1人</dd>
+                    <dd th:text="|${userPage.userCount}人|">1人</dd>
                 </div>
                 <div class="role-summary__item">
                     <dt>大会運営</dt>
-                    <dd>3人</dd>
+                    <dd th:text="|${userPage.organizerCount}人|">3人</dd>
                 </div>
                 <div class="role-summary__item">
                     <dt>管理者</dt>
-                    <dd>3人</dd>
+                    <dd th:text="|${userPage.adminCount}人|">3人</dd>
                 </div>
             </dl>
         </section>
 
         <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+        <p role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
+
+        <form class="user-search" th:action="@{/admin/users}" method="get">
+            <label class="visually-hidden" for="userKeyword">ユーザー名・メールアドレスで検索</label>
+            <input id="userKeyword" class="user-search__input" type="search" name="keyword"
+                placeholder="ユーザー名・メールアドレスで検索" th:value="${userPage.keyword}">
+            <button type="submit" class="user-search__button">検索</button>
+            <label class="user-search__label" for="roleFilter">ロール</label>
+            <select id="roleFilter" class="user-search__select" name="roleFilter">
+                <option value="">すべて</option>
+                <option value="user" th:selected="${userPage.roleFilter == 'user'}">利用者</option>
+                <option value="organizer" th:selected="${userPage.roleFilter == 'organizer'}">大会運営</option>
+                <option value="admin" th:selected="${userPage.roleFilter == 'admin'}">管理者</option>
+            </select>
+        </form>
 
         <div class="user-table-wrapper">
             <table class="user-table">
@@ -45,21 +60,29 @@
                     <tr>
                         <th scope="col">ユーザー名</th>
                         <th scope="col">メールアドレス</th>
+                        <th scope="col">認証状態</th>
                         <th scope="col">現在のロール</th>
                         <th scope="col">ロール変更</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <tr th:each="u : ${users}">
+                    <tr th:if="${userPage.users.isEmpty()}">
+                        <td colspan="5">該当するユーザーはいません</td>
+                    </tr>
+                    <tr th:each="u : ${userPage.users}">
                         <td>
                             <span class="user-table__name" th:text="${u.name}">空条 承太郎</span>
                             <span class="user-table__self" th:if="${u.self}">あなた</span>
                         </td>
                         <td th:text="${u.mail}">j.kujo.desi27@morijyobi.ac.jp</td>
+                        <td th:text="${u.mailVerified} ? '認証済み' : '未認証'">認証済み</td>
                         <td><span class="role-badge" th:text="${u.roleLabel}"
                                 th:classappend="${u.role == 'ADMIN'} ? 'role-badge--admin' : (${u.role == 'ORGANIZER'} ? 'role-badge--organizer' : '')">管理者</span></td>
                         <td>
                             <form th:if="${!u.self}" th:action="@{/admin/users/{id}/role(id=${u.id})}" method="post">
+                                <input type="hidden" name="keyword" th:value="${userPage.keyword}">
+                                <input type="hidden" name="roleFilter" th:value="${userPage.roleFilter}">
+                                <input type="hidden" name="page" th:value="${userPage.currentPage}">
                                 <div class="role-change">
                                     <label class="visually-hidden" th:for="|role-${u.id}|" th:text="|${u.name}のロール|">花京 院典明のロール</label>
                                     <select name="role" th:id="|role-${u.id}|">
@@ -88,12 +111,17 @@
             </table>
         </div>
 
-        <nav class="pagination" aria-label="ページ送り">
-            <button type="button" aria-current="page">1</button>
-            <button type="button" disabled>2</button>
-            <button type="button" disabled>3</button>
-            <span aria-hidden="true">…</span>
-            <button type="button" disabled>次へ</button>
+        <nav class="pagination" aria-label="ページ送り" th:if="${userPage.totalPages > 1}"
+            th:with="current=${userPage.currentPage}, total=${userPage.totalPages}, numbers=${userPage.pageNumbers}">
+            <a th:if="${current > 1}"
+                th:href="@{/admin/users(keyword=${userPage.keyword},roleFilter=${userPage.roleFilter},page=${current - 1})}" href="#">前へ</a>
+            <span aria-hidden="true" th:if="${numbers[0] > 1}">…</span>
+            <a th:each="number : ${numbers}"
+                th:href="@{/admin/users(keyword=${userPage.keyword},roleFilter=${userPage.roleFilter},page=${number})}" href="#"
+                th:attr="aria-current=${number == current ? 'page' : null}" th:text="${number}">1</a>
+            <span aria-hidden="true" th:if="${numbers[numbers.size() - 1] < total}">…</span>
+            <a th:if="${current < total}"
+                th:href="@{/admin/users(keyword=${userPage.keyword},roleFilter=${userPage.roleFilter},page=${current + 1})}" href="#">次へ</a>
         </nav>
 
         <a class="back-link">管理者TOP画面へ戻る</a>
