@@ -1,10 +1,13 @@
 package com.example.programmingcontests.service;
 
 import com.example.programmingcontests.entity.Tournament;
+import com.example.programmingcontests.repository.RankingRepository;
 import com.example.programmingcontests.repository.TournamentEntryRepository;
 import com.example.programmingcontests.repository.TournamentRepository;
 import com.example.programmingcontests.viewmodel.TournamentDetailViewModel;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -15,17 +18,21 @@ import org.springframework.transaction.annotation.Transactional;
 /** 利用者側の大会詳細、エントリー、辞退を担当する。 */
 @Service
 public class TournamentEntryService {
+    private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy年M月d日(E) HH:mm", Locale.JAPANESE);
 
     private final TournamentRepository tournamentRepository;
     private final TournamentEntryRepository tournamentEntryRepository;
+    private final RankingRepository rankingRepository;
 
     public TournamentEntryService(
             TournamentRepository tournamentRepository,
-            TournamentEntryRepository tournamentEntryRepository) {
+            TournamentEntryRepository tournamentEntryRepository,
+            RankingRepository rankingRepository) {
         this.tournamentRepository = tournamentRepository;
         this.tournamentEntryRepository = tournamentEntryRepository;
+        this.rankingRepository = rankingRepository;
     }
 
     @Transactional(readOnly = true)
@@ -37,6 +44,8 @@ public class TournamentEntryService {
 
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime confirmationTime = tournament.getDate().minusMinutes(30);
+        ZonedDateTime start = tournament.getDate().atZoneSameInstant(JST);
+        boolean finished = "after".equals(tournament.getStatus());
         boolean entered = tournamentEntryRepository.isEntered(url, userId);
         List<String> languages = tournamentRepository.selectAllLanguageNames();
 
@@ -45,9 +54,8 @@ public class TournamentEntryService {
         viewModel.setName(tournament.getName());
         viewModel.setUrl(tournament.getUrl());
         viewModel.setStartDate(tournament.getDate());
-        viewModel.setDateText(tournament.getDate().format(DATE_FORMAT) + "～"
-                + tournament.getDate().plusMinutes(tournament.getTimeLimit())
-                .format(DATE_FORMAT));
+        viewModel.setDateText(start.format(DATE_FORMAT) + "～"
+                + start.plusMinutes(tournament.getTimeLimit()).format(DATE_FORMAT));
         viewModel.setLanguagesText(languages.stream()
                 .collect(Collectors.joining("・")));
         viewModel.setTimeLimit(tournament.getTimeLimit());
@@ -60,6 +68,8 @@ public class TournamentEntryService {
                 && "before".equals(tournament.getStatus())
                 && now.isBefore(confirmationTime));
         viewModel.setOngoing("ongoing".equals(tournament.getStatus()));
+        viewModel.setFinished(finished);
+        viewModel.setResultPublished(finished && rankingRepository.existsPublishedRanking(tournament.getId()));
         return viewModel;
     }
 

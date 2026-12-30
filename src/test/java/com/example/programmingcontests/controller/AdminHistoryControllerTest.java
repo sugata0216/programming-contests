@@ -249,6 +249,29 @@ class AdminHistoryControllerTest {
     }
 
     @Test
+    void 開ける問題だけ問題詳細へのリンクにする() throws Exception {
+        TournamentHistoryDetailViewModel detail = detail(List.of(first()), false);
+        TournamentQuestionViewModel question = detail.getQuestions().get(0);
+        question.setId(12);
+        question.setLinkable(true);
+        when(historyService.getDetail("spring")).thenReturn(detail);
+
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/admin/questions/12\"")))
+                .andExpect(content().string(containsString("class=\"arrow\"")));
+
+        question.setLinkable(false);
+        mockMvc.perform(get("/admin/history/spring").with(user(organizer())))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("FizzBuzz")))
+                .andExpect(content().string(containsString("初級")))
+                .andExpect(content().string(not(containsString("/admin/questions/"))))
+                .andExpect(content().string(not(containsString("href=\"#\""))))
+                .andExpect(content().string(not(containsString("class=\"arrow\""))));
+    }
+
+    @Test
     void 公開済みならお知らせを出さない() throws Exception {
         when(historyService.getDetail("spring")).thenReturn(detail(List.of(first()), true));
 

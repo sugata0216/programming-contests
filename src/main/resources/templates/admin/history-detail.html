@@ -84,12 +84,13 @@
             </div>
 
             <div class="problem-list">
-                <!-- リンク先(問題の詳細)は、運営側に画面がまだないので # のまま -->
-                <a href="#" class="problem-item" th:each="q : ${detail.questions}">
+                <!-- 開けない問題(削除済みなど)は、href と矢印を付けずに問題名だけを出す -->
+                <a class="problem-item" th:each="q : ${detail.questions}"
+                   th:attr="href=${q.linkable} ? @{/admin/questions/{id}(id=${q.id})}">
                     <span class="problem-number" th:text="|問${q.number}|">問1</span>
                     <span class="problem-name" th:text="${q.name}">偶数の合計値の計算</span>
                     <span class="difficulty" th:classappend="${q.difficultyClass}" th:text="${q.difficultyName}">初級</span>
-                    <span class="arrow">→</span>
+                    <span class="arrow" th:if="${q.linkable}">→</span>
                 </a>
 
             </div>
